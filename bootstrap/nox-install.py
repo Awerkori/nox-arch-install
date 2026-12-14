@@ -34,15 +34,15 @@ from pathlib import Path
 from typing import Any
 
 NOX_RELEASE_VERSION = "v1.1.0"
-OFFICIAL_CONFIG_COMMIT = "e50bab32d642dee85ede329100ba451d2f82f491"
+OFFICIAL_CONFIG_COMMIT = "548f9ce3aca89813aa959d8e84c61132e8e448c9"
 DEFAULT_CONFIG_URL = (
     f"https://raw.githubusercontent.com/Awerkori/nox-arch-install/{OFFICIAL_CONFIG_COMMIT}/user_configuration.json"
 )
-OFFICIAL_CONFIG_SHA256 = "c7c27cbb719d2dce415c68b2c1926fcafd4656045cfe966ebb3331fb2ffe8775"
+OFFICIAL_CONFIG_SHA256 = "8ae44c9cdc7ae32dc14bd531a0900d20cb72480588540e1e1ca3414ec40c5f64"
 OFFICIAL_PAYLOAD_URL = (
     "https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz"
 )
-OFFICIAL_PAYLOAD_SHA256 = "723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774"
+OFFICIAL_PAYLOAD_SHA256 = "ae656607bc3a3abe0b54cdf2f0ad54a89f5c90dc05b8e0a5beab134fcc891473"
 
 LEGACY_RC_TAG = "v1.0.0-rc10"
 LEGACY_RC_PREFIX = "v1.0.0-rc"
