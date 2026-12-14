@@ -17,6 +17,7 @@ if ! findmnt /boot >/dev/null 2>&1 && findmnt /efi >/dev/null 2>&1; then
 fi
 
 # 1. Install linux-cachyos, headers, firmware, microcode, Limine and limine-mkinitcpio-hook
+nox_step "Instalando kernel linux-cachyos e Limine" "linux-cachyos, limine, sbctl"
 nox_info "Instalando linux-cachyos, headers, limine e limine-mkinitcpio-hook..."
 pacman -S --needed --noconfirm \
   linux-cachyos linux-cachyos-headers amd-ucode linux-firmware \
@@ -78,6 +79,7 @@ os.replace(tmp, p)
 PY
 
 # 3. Clean up bootstrap kernels and Archinstall's legacy Limine artifacts
+nox_step "Removendo kernel temporario e configurando Limine" "linux-zen -> linux-cachyos"
 for old_k in linux-zen linux-zen-headers linux linux-headers linux-lts linux-lts-headers; do
   if pacman -Qq "$old_k" >/dev/null 2>&1; then
     nox_info "Removendo kernel temporario '$old_k' via pacman -Rns..."

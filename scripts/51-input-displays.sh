@@ -9,44 +9,62 @@ if $NOX_DRY_RUN; then
   exit 0
 fi
 
-# 1. Install helper tools
+nox_step "Configurando idioma, teclado, monitores e Greeter" "locale, xkb, umbriel, greetd"
+# 1. Install helper tools & peripheral udev rules
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-display-profile" "${NOX_LIBEXEC_DIR}/nox-display-profile"
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-first-boot" "${NOX_LIBEXEC_DIR}/nox-first-boot"
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-session-init" "${NOX_LIBEXEC_DIR}/nox-session-init"
 ln -sf "${NOX_LIBEXEC_DIR}/nox-display-profile" /usr/local/bin/nox-display-profile
+nox_atomic_install 0644 "${NOX_ROOT}/configs/udev/71-8bitdo-u2w.rules" /etc/udev/rules.d/71-8bitdo-u2w.rules
 
-# 2. System locale = en_CA.UTF-8 (with en_US.UTF-8 fallback), Timezone = America/Sao_Paulo, Keyboard = us/intl + Cedilla (.XCompose)
+# 2. System locale, Timezone, Keyboard + Cedilla (.XCompose) — honors install-choices.json or Nox defaults
+NOX_LOCALE="$(nox_read_install_choice "locale" "en_CA.UTF-8")"
+NOX_TIMEZONE="$(nox_read_install_choice "timezone" "America/Sao_Paulo")"
+NOX_VCONSOLE_KEYMAP="$(nox_read_install_choice "vconsole_keymap" "us-acentos")"
+NOX_XKB_LAYOUT="$(nox_read_install_choice "xkb_layout" "us")"
+NOX_XKB_VARIANT="$(nox_read_install_choice "xkb_variant" "intl")"
+NOX_XKB_OPTIONS="$(nox_read_install_choice "xkb_options" "")"
+
+if [[ "$NOX_LOCALE" == en_CA* ]]; then
+  NOX_LANGUAGE="en_CA:en_US:en"
+elif [[ "$NOX_LOCALE" == pt_BR* ]]; then
+  NOX_LANGUAGE="pt_BR:pt:en_US:en"
+else
+  NOX_LANGUAGE="${NOX_LOCALE%%.*}:en_US:en"
+fi
+
 if [[ -f /etc/locale.gen ]]; then
-  for loc in "en_CA.UTF-8 UTF-8" "en_US.UTF-8 UTF-8"; do
-    sed -i "s/^#[[:space:]]*\(${loc//./\\.}\)/\1/" /etc/locale.gen
-    if ! grep -Eq "^[[:space:]]*${loc//./\\.}" /etc/locale.gen; then
+  for loc in "${NOX_LOCALE} UTF-8" "en_US.UTF-8 UTF-8"; do
+    loc_esc="${loc//./\\.}"
+    sed -i "s/^#[[:space:]]*\(${loc_esc}\)/\1/" /etc/locale.gen
+    if ! grep -Eq "^[[:space:]]*${loc_esc}" /etc/locale.gen; then
       printf '%s\n' "$loc" >>/etc/locale.gen
     fi
   done
 fi
-if ! locale -a 2>/dev/null | grep -qiE '^en_CA\.utf-?8$' || ! locale -a 2>/dev/null | grep -qiE '^en_US\.utf-?8$'; then
-  locale-gen
-fi
-cat >/etc/locale.conf <<'EOF'
-LANG=en_CA.UTF-8
-LC_MESSAGES=en_CA.UTF-8
-LANGUAGE=en_CA:en_US:en
+locale-gen >/dev/null 2>&1 || locale-gen
+cat >/etc/locale.conf <<EOF
+LANG=${NOX_LOCALE}
+LC_MESSAGES=${NOX_LOCALE}
+LANGUAGE=${NOX_LANGUAGE}
 EOF
 chmod 0644 /etc/locale.conf
 
-if [[ -f /usr/share/zoneinfo/America/Sao_Paulo ]]; then
+if [[ -f "/usr/share/zoneinfo/${NOX_TIMEZONE}" ]]; then
+  ln -sf "/usr/share/zoneinfo/${NOX_TIMEZONE}" /etc/localtime
+elif [[ -f /usr/share/zoneinfo/America/Sao_Paulo ]]; then
   ln -sf /usr/share/zoneinfo/America/Sao_Paulo /etc/localtime
 fi
 
 # System-wide session environment (language + RADV + Qt theme + large shader cache)
 touch /etc/environment
-python3 - /etc/environment <<'PY'
+python3 - /etc/environment "$NOX_LOCALE" "$NOX_LANGUAGE" <<'PY'
 import os, re, sys
-p = sys.argv[1]
+p, lang_val, language_val = sys.argv[1], sys.argv[2], sys.argv[3]
 desired = {
-    "LANG": "en_CA.UTF-8",
-    "LC_MESSAGES": "en_CA.UTF-8",
-    "LANGUAGE": "en_CA:en_US:en",
+    "LANG": lang_val,
+    "LC_MESSAGES": lang_val,
+    "LANGUAGE": language_val,
     "QT_QPA_PLATFORMTHEME": "qt5ct:qt6ct",
     "AMD_VULKAN_ICD": "RADV",
     "MESA_SHADER_CACHE_MAX_SIZE": "12G",
@@ -71,13 +89,13 @@ with open(tmp, "w", encoding="utf-8") as f:
 os.replace(tmp, p)
 PY
 
-# Console keymap (valid kbd map for US International) & localectl X11 keymap
-cat >/etc/vconsole.conf <<'EOF'
-KEYMAP=us-acentos
+# Console keymap & localectl X11 keymap
+cat >/etc/vconsole.conf <<EOF
+KEYMAP=${NOX_VCONSOLE_KEYMAP}
 FONT=default8x16
 EOF
 
-# Cedilla support (' + c -> ç) for en_US.UTF-8 with US International dead keys
+# Cedilla support (' + c -> ç) for US International dead keys
 cat >/etc/skel/.XCompose <<'EOF'
 include "%L"
 <dead_acute> <C> : "Ç" Ccedilla
@@ -86,12 +104,12 @@ EOF
 chmod 0644 /etc/skel/.XCompose
 
 mkdir -p /etc/X11/xorg.conf.d
-cat >/etc/X11/xorg.conf.d/00-keyboard.conf <<'EOF'
+cat >/etc/X11/xorg.conf.d/00-keyboard.conf <<EOF
 Section "InputClass"
         Identifier "system-keyboard"
         MatchIsKeyboard "on"
-        Option "XkbLayout" "us"
-        Option "XkbVariant" "intl"
+        Option "XkbLayout" "${NOX_XKB_LAYOUT}"
+        Option "XkbVariant" "${NOX_XKB_VARIANT}"
 EndSection
 EOF
 
@@ -113,6 +131,29 @@ printf 'kitty.desktop\n' >/etc/skel/.config/xdg-terminals.list
 
 # 4. Umbriel main configuration + safe outputs.toml baseline + optional local override template
 nox_atomic_install 0644 "${NOX_ROOT}/configs/umbriel/config.toml" /etc/skel/.config/umbriel/config.toml
+python3 - /etc/skel/.config/umbriel/config.toml "$NOX_LOCALE" "$NOX_LANGUAGE" "$NOX_XKB_LAYOUT" "$NOX_XKB_VARIANT" "$NOX_XKB_OPTIONS" <<'PY'
+import os, re, sys
+p, loc, lang_chain, k_layout, k_variant, k_opts = sys.argv[1:]
+txt = open(p, "r", encoding="utf-8").read()
+txt = re.sub(r'(?m)^LANG = ".*"$', f'LANG = "{loc}"', txt, count=1)
+txt = re.sub(r'(?m)^LC_MESSAGES = ".*"$', f'LC_MESSAGES = "{loc}"', txt, count=1)
+txt = re.sub(r'(?m)^LANGUAGE = ".*"$', f'LANGUAGE = "{lang_chain}"', txt, count=1)
+txt = re.sub(
+    r'(?ms)(\[input\.keyboard\]\n)(.*?)(?=\n\[)',
+    lambda m: m.group(1)
+    + re.sub(r'(?m)^variant = ".*"$', f'variant = "{k_variant}"',
+      re.sub(r'(?m)^options = ".*"$', f'options = "{k_opts}"',
+        re.sub(r'(?m)^layout = ".*"$', f'layout = "{k_layout}"', m.group(2), count=1),
+      count=1),
+    count=1),
+    txt,
+    count=1,
+)
+tmp = p + ".nox.tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    f.write(txt)
+os.replace(tmp, p)
+PY
 cat >/etc/skel/.config/umbriel/outputs.local.toml <<'EOF'
 # Optional manual monitor overrides (loaded after outputs.toml, preserved across updates/logins).
 # Uncomment and adjust if you need a fine vertical offset on physical hardware:
@@ -134,7 +175,7 @@ fi
 while IFS=: read -r uname uid gid uhome _shell; do
   [[ -n "$uname" && -d "$uhome" ]] || continue
   install -d -m 0755 -o "$uid" -g "$gid" "${uhome}/.config/umbriel" "${uhome}/.config/kitty"
-  nox_atomic_install 0644 "${NOX_ROOT}/configs/umbriel/config.toml" "${uhome}/.config/umbriel/config.toml"
+  nox_atomic_install 0644 /etc/skel/.config/umbriel/config.toml "${uhome}/.config/umbriel/config.toml"
   chown "${uid}:${gid}" "${uhome}/.config/umbriel/config.toml"
   if [[ -f /etc/skel/.config/umbriel/outputs.toml ]]; then
     nox_atomic_install 0644 /etc/skel/.config/umbriel/outputs.toml "${uhome}/.config/umbriel/outputs.toml"

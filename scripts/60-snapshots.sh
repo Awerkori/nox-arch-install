@@ -10,6 +10,7 @@ if $NOX_DRY_RUN; then
 fi
 
 nox_wait_pacman_lock
+nox_step "Configurando Snapper, snap-pac e limine-snapper-sync" "snapper, snap-pac, limine-snapper-sync"
 # Skip pre/post snap-pac hooks during initial installation before root snapper config and /etc/snap-pac.ini exist.
 SNAP_PAC_SKIP=y pacman -S --needed --noconfirm snapper snap-pac limine-snapper-sync inotify-tools xxhash
 

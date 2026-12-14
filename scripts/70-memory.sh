@@ -9,6 +9,7 @@ if $NOX_DRY_RUN; then
   exit 0
 fi
 
+nox_step "Configurando ZRAM, subvolume @swap e OOMD" "zram, swapfile, systemd-oomd"
 # 1. Remove Archinstall's capped /etc/systemd/zram-generator.conf if present so cachyos-settings (zram-size=ram, zstd, prio=100) owns ZRAM cleanly without duplication
 if [[ -f /etc/systemd/zram-generator.conf ]]; then
   if grep -q 'zram-size' /etc/systemd/zram-generator.conf; then

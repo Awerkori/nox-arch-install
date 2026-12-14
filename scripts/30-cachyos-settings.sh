@@ -12,6 +12,7 @@ fi
 nox_wait_pacman_lock
 
 # 1. Install Paru strictly from [cachyos] repo + CachyOS optimization stack
+nox_step "Instalando Paru e otimizacoes CachyOS" "paru, scx-scheds, ananicy-cpp, gamemode"
 nox_info "Instalando paru (CachyOS) e pacotes de otimizacao..."
 pacman -S --needed --noconfirm \
   cachyos/paru \

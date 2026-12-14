@@ -11,6 +11,7 @@ fi
 
 nox_wait_pacman_lock
 
+nox_step "Instalando PipeWire, WirePlumber e BlueZ" "pipewire, wireplumber, bluez"
 pacman -S --needed --noconfirm \
   pipewire \
   pipewire-pulse \
@@ -69,11 +70,15 @@ nox_atomic_install 0644 "${NOX_ROOT}/configs/wireplumber/51-bluetooth-priority.c
   /etc/xdg/wireplumber/wireplumber.conf.d/51-bluetooth-priority.conf
 nox_atomic_install 0644 "${NOX_ROOT}/configs/wireplumber/52-fuxi-h3-profile.conf" \
   /etc/xdg/wireplumber/wireplumber.conf.d/52-fuxi-h3-profile.conf
+install -d -m 0755 /etc/skel/.config/wireplumber/wireplumber.conf.d
+nox_atomic_install 0644 "${NOX_ROOT}/configs/wireplumber/99-fuxi-h3-mic.conf" \
+  /etc/skel/.config/wireplumber/wireplumber.conf.d/99-fuxi-h3-mic.conf
 
-# Install dynamic Fuxi H3 helper + udev hotplug path watcher
+# Install dynamic Fuxi H3 helper + udev power/hotplug rules
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-fuxi-h3-fix" "${NOX_LIBEXEC_DIR}/nox-fuxi-h3-fix"
 ln -sf "${NOX_LIBEXEC_DIR}/nox-fuxi-h3-fix" /usr/local/bin/nox-fuxi-h3-fix
 nox_atomic_install 0644 "${NOX_ROOT}/configs/udev/85-nox-fuxi-h3.rules" /etc/udev/rules.d/85-nox-fuxi-h3.rules
+nox_atomic_install 0644 "${NOX_ROOT}/configs/udev/99-fuxi-h3-power.rules" /etc/udev/rules.d/99-fuxi-h3-power.rules
 nox_atomic_install 0644 "${NOX_ROOT}/configs/systemd/nox-fuxi-h3.path" /etc/systemd/user/nox-fuxi-h3.path
 nox_atomic_install 0644 "${NOX_ROOT}/configs/systemd/nox-fuxi-h3.service" /etc/systemd/user/nox-fuxi-h3.service
 mkdir -p /etc/systemd/user/umbriel-session.target.wants
@@ -86,8 +91,14 @@ pkill -f 'hushmic/filter-chain\.conf' >/dev/null 2>&1 || true
 rm -f "${NOX_LIBEXEC_DIR}/nox-hushmic-setup" /usr/local/bin/nox-hushmic-setup
 rm -rf /etc/skel/.config/hushmic
 rm -f /etc/skel/.config/autostart/hushmic*.desktop
-while IFS=: read -r uname _uid _gid uhome _shell; do
+while IFS=: read -r uname uid gid uhome _shell; do
   [[ -n "$uname" && -d "$uhome" ]] || continue
+  install -d -m 0755 -o "$uid" -g "$gid" "${uhome}/.config/wireplumber" "${uhome}/.config/wireplumber/wireplumber.conf.d"
+  if [[ ! -f "${uhome}/.config/wireplumber/wireplumber.conf.d/99-fuxi-h3-mic.conf" ]]; then
+    nox_atomic_install 0644 /etc/skel/.config/wireplumber/wireplumber.conf.d/99-fuxi-h3-mic.conf \
+      "${uhome}/.config/wireplumber/wireplumber.conf.d/99-fuxi-h3-mic.conf"
+    chown "${uid}:${gid}" "${uhome}/.config/wireplumber/wireplumber.conf.d/99-fuxi-h3-mic.conf"
+  fi
   rm -rf "${uhome}/.config/hushmic"
   rm -f "${uhome}/.config/autostart"/hushmic*.desktop
   if [[ -f "${uhome}/.local/state/wireplumber/default-nodes" ]] &&

@@ -79,6 +79,7 @@ nox_aur_install_pkg() {
 EOF
   chown -R "${NOX_AUR_USER}:${NOX_AUR_USER}" "$workdir" "${NOX_AUR_HOME}/.gitconfig"
 
+  nox_step "Clonando pacote AUR" "$pkgname"
   nox_info "Clonando AUR '$pkgname' como usuario nao-root '$NOX_AUR_USER'..."
   local clone_ok=false attempt
   for attempt in 1 2 3; do
@@ -169,6 +170,7 @@ PY
     pacman -S --needed --noconfirm "${repo_deps[@]}"
   fi
 
+  nox_step "Compilando pacote AUR via makepkg" "$pkgname"
   nox_info "Compilando '$pkgname' via makepkg sem root..."
   local build_ok=false b_attempt
   for b_attempt in 1 2 3; do
@@ -197,6 +199,7 @@ PY
     nox_die "Nenhum pacote compilado encontrado para '$pkgname'."
   fi
 
+  nox_step "Instalando pacote AUR compilado" "$pkgname"
   nox_wait_pacman_lock
   pacman -U --noconfirm "${built_pkgs[@]}"
   rm -rf "$workdir"

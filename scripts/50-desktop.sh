@@ -72,6 +72,7 @@ PKGS=(
   proton-cachyos-slr
 )
 
+nox_step "Instalando pilha grafica e desktop" "umbriel, noctalia, mesa, firefox-pure, protonplus"
 nox_info "Instalando stack desktop oficial (Umbriel + Noctalia + Greeter + Kitty + Firefox Pure + Btop + Fastfetch + ProtonPlus + Proton-CachyOS SLR + Mesa)..."
 pacman -S --needed --noconfirm "${PKGS[@]}"
 
@@ -124,10 +125,12 @@ nox_log_missing_lib_diagnostics() {
   done
 }
 
+nox_step "Verificando integridade ABI/SONAME dos binarios" "ldd, mpvpaper, ffmpeg"
 if nox_core_bins_missing_libs; then
   nox_warn "Detectada dessincronizacao de SONAME/ABI apos instalacao do desktop; registrando diagnostico e executando apenas atualizacao completa coerente (pacman -Syyu)..."
   nox_log_missing_lib_diagnostics
   pacman -Syyu --noconfirm
+  nox_step "Verificando integridade ABI/SONAME dos binarios" "ldd, mpvpaper, ffmpeg"
   if nox_core_bins_missing_libs; then
     nox_log_missing_lib_diagnostics
     nox_die "Incompatibilidade de SONAME/ABI persiste apos pacman -Syyu completo. Abortando sem aplicar promocao seletiva/parcial de pacotes."
@@ -139,9 +142,8 @@ mpvpaper --help >/dev/null 2>&1 || nox_die "Falha funcional ao carregar mpvpaper
 mpv --version >/dev/null 2>&1 || nox_die "Falha funcional ao carregar mpv."
 ffmpeg -version >/dev/null 2>&1 || nox_die "Falha funcional ao carregar ffmpeg."
 
-# Build & install Luciole, Topgrade, and Discord Game Presence from AUR as unprivileged user (noxbuild)
+# Build & install Luciole and Discord Game Presence from AUR as unprivileged user (noxbuild)
 nox_aur_install_pkg "luciole-git"
-nox_aur_install_pkg "topgrade-bin"
 nox_aur_install_pkg "discord-game-presence"
 nox_aur_cleanup_user
 
@@ -163,7 +165,7 @@ done < <(nox_list_human_users)
 
 # Verify firefox-pure is installed as sole browser and no forbidden desktops/tools crept in
 pacman -Qq firefox-pure >/dev/null 2>&1 || nox_die "firefox-pure nao foi instalado!"
-for forbidden in hyprland sddm nemo plasma-desktop gnome-shell chromium steam discord htop glances neofetch macchina hushmic-bin; do
+for forbidden in hyprland sddm nemo plasma-desktop gnome-shell chromium steam discord htop glances neofetch macchina hushmic-bin topgrade topgrade-bin; do
   if pacman -Qq "$forbidden" >/dev/null 2>&1; then
     nox_die "Pacote proibido detectado no alvo: $forbidden"
   fi
