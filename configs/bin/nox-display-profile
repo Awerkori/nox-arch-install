@@ -82,49 +82,171 @@ def load_outputs_from_sysfs(drm_root: Path = Path("/sys/class/drm")) -> list[dic
     return outputs
 
 
-def pick_best_mode(advertised: list[Any], wanted: str, fallback: str | None = None) -> str | None:
-    if not advertised:
-        return None
-    str_modes: list[str] = []
+def _format_hz(hz_val: float) -> str:
+    return f"{hz_val:.3f}".rstrip("0").rstrip(".")
+
+
+def _parse_advertised_modes(advertised: list[Any]) -> tuple[list[tuple[str, float, str]], list[str]]:
+    """Parse mode entries from strings or Umbriel JSON dicts (including refresh_mhz)."""
+    hz_modes: list[tuple[str, float, str]] = []
+    bare_modes: list[str] = []
+    seen_hz: set[str] = set()
+    seen_bare: set[str] = set()
+
     for m in advertised:
         if isinstance(m, str):
-            str_modes.append(m)
+            raw = m.strip()
+            if not raw:
+                continue
+            if "@" in raw:
+                base, hz_part = raw.split("@", 1)
+                try:
+                    hz_val = float(hz_part)
+                    if raw not in seen_hz:
+                        hz_modes.append((base, hz_val, raw))
+                        seen_hz.add(raw)
+                except ValueError:
+                    pass
+                if base not in seen_bare:
+                    bare_modes.append(base)
+                    seen_bare.add(base)
+            else:
+                if raw not in seen_bare:
+                    bare_modes.append(raw)
+                    seen_bare.add(raw)
         elif isinstance(m, dict):
             w, h = m.get("width"), m.get("height")
-            hz = m.get("refresh_hz") or m.get("refresh") or m.get("refresh_rate")
-            if w and h:
-                if hz:
-                    hz_val = float(hz)
-                    if hz_val > 1000:
-                        hz_val /= 1000.0
-                    str_modes.append(f"{w}x{h}@{hz_val:.3f}".rstrip("0").rstrip("."))
-                str_modes.append(f"{w}x{h}")
-    if wanted in str_modes:
-        return wanted
+            if not (w and h):
+                continue
+            base = f"{int(w)}x{int(h)}"
+            if base not in seen_bare:
+                bare_modes.append(base)
+                seen_bare.add(base)
+            hz_raw = m.get("refresh_mhz")
+            if hz_raw is not None:
+                hz_val = float(hz_raw) / 1000.0
+            else:
+                hz_alt = m.get("refresh_hz") or m.get("refresh") or m.get("refresh_rate")
+                hz_val = float(hz_alt) if hz_alt is not None else None
+                if hz_val is not None and hz_val > 1000.0:
+                    hz_val /= 1000.0
+            if hz_val is not None and hz_val > 0:
+                mode_str = f"{base}@{_format_hz(hz_val)}"
+                if mode_str not in seen_hz:
+                    hz_modes.append((base, hz_val, mode_str))
+                    seen_hz.add(mode_str)
+    return hz_modes, bare_modes
+
+
+def pick_best_mode(
+    advertised: list[Any],
+    wanted: str,
+    fallback: str | None = None,
+    preserve_wanted_on_bare: bool = False,
+) -> str | None:
+    if not advertised:
+        return None
+    hz_modes, bare_modes = _parse_advertised_modes(advertised)
+
+    # 1. Exact wanted match (e.g. 1920x1080@100)
+    for _base, _hz, mode_str in hz_modes:
+        if mode_str == wanted:
+            return mode_str
+
+    # 2. Match resolution with closest refresh rate within +-1.5 Hz (e.g. 2560x1440@164.835 for @165)
+    wanted_base = wanted.split("@", 1)[0]
     if "@" in wanted:
-        base, hz_str = wanted.split("@", 1)
         try:
-            target_hz = float(hz_str)
-            for m in str_modes:
-                if m.startswith(base + "@"):
-                    mhz = float(m.split("@", 1)[1])
-                    if abs(mhz - target_hz) <= 1.5:
-                        return m
+            target_hz = float(wanted.split("@", 1)[1])
+            near = [
+                (abs(hz - target_hz), -hz, mode_str)
+                for base, hz, mode_str in hz_modes
+                if base == wanted_base and abs(hz - target_hz) <= 1.5
+            ]
+            if near:
+                near.sort()
+                return near[0][2]
         except ValueError:
             pass
-    if fallback and fallback in str_modes:
-        return fallback
-    res_prefix = wanted.split("@", 1)[0]
-    for m in str_modes:
-        if m.startswith(res_prefix):
-            return m
-    return str_modes[0] if str_modes else None
+
+    # 3. If refresh-aware modes exist for wanted resolution, never silently fall back to lower preferred (e.g. 60Hz)
+    #    unless wanted Hz is genuinely absent; even then prefer highest refresh on wanted resolution before fallback.
+    same_res_hz = sorted(
+        ((hz, mode_str) for base, hz, mode_str in hz_modes if base == wanted_base),
+        reverse=True,
+    )
+    if same_res_hz:
+        if fallback:
+            for _base, _hz, mode_str in hz_modes:
+                if mode_str == fallback:
+                    # Prefer higher refresh rate than 60 Hz if advertised (e.g. 75 Hz) unless fallback matches highest
+                    return same_res_hz[0][1] if same_res_hz[0][0] > float(fallback.split("@", 1)[1]) else mode_str
+        return same_res_hz[0][1]
+
+    if fallback:
+        for _base, _hz, mode_str in hz_modes:
+            if mode_str == fallback:
+                return mode_str
+
+    # 4. Bare sysfs modes (WxH without @Hz): preserve explicit wanted @Hz if monitor EDID was matched
+    if wanted_base in bare_modes:
+        if preserve_wanted_on_bare and "@" in wanted:
+            return wanted
+        return wanted_base
+
+    if hz_modes:
+        return hz_modes[0][2]
+    return bare_modes[0] if bare_modes else None
+
+
+def _pick_highest_generic_mode(advertised: list[Any]) -> tuple[str | None, int]:
+    """Pick highest resolution and highest refresh rate for an unrelated generic monitor."""
+    hz_modes, bare_modes = _parse_advertised_modes(advertised)
+    if hz_modes:
+        def _res_key(item: tuple[str, float, str]) -> tuple[int, float]:
+            base, hz, _ = item
+            try:
+                w_s, h_s = base.lower().split("x", 1)
+                return (int(w_s) * int(h_s), hz)
+            except ValueError:
+                return (0, hz)
+
+        best = max(hz_modes, key=_res_key)
+        try:
+            width = int(best[0].lower().split("x", 1)[0])
+        except ValueError:
+            width = 1920
+        return best[2], width
+    if bare_modes:
+        def _bare_key(b: str) -> int:
+            try:
+                w_s, h_s = b.lower().split("x", 1)
+                return int(w_s) * int(h_s)
+            except ValueError:
+                return 0
+
+        best_b = max(bare_modes, key=_bare_key)
+        try:
+            width = int(best_b.lower().split("x", 1)[0])
+        except ValueError:
+            width = 1920
+        return best_b, width
+    return None, 1920
+
+
+def _identity_desc(out: dict[str, Any]) -> str:
+    return " ".join(
+        str(out.get(k, "")) for k in ("make", "model", "config_name", "description")
+    ).strip()
+
+
+def _has_hardware_identity(out: dict[str, Any]) -> bool:
+    desc = _identity_desc(out)
+    return bool(desc and desc.lower() != "unknown")
 
 
 def _match_by_keywords(out: dict[str, Any], spec: dict[str, Any]) -> bool:
-    desc = " ".join(
-        str(out.get(k, "")) for k in ("make", "model", "config_name", "description")
-    ).lower()
+    desc = _identity_desc(out).lower()
     keywords = [k.lower() for k in spec.get("match_model_keywords", [])]
     return bool(keywords and any(k in desc for k in keywords))
 
@@ -132,6 +254,8 @@ def _match_by_keywords(out: dict[str, Any], spec: dict[str, Any]) -> bool:
 def matches_output(out: dict[str, Any], spec: dict[str, Any]) -> bool:
     if _match_by_keywords(out, spec):
         return True
+    if _has_hardware_identity(out):
+        return False
     name = str(out.get("name", ""))
     return name in spec.get("preferred_connectors", [])
 
@@ -146,9 +270,12 @@ def _select_output(
     by_model = next((o for o in pool if _match_by_keywords(o, spec)), None)
     if by_model is not None:
         return by_model
-    # Priority 2: preferred_connectors in explicit priority order (e.g. DP-1 before DP-2)
+    # Priority 2: preferred_connectors only when output has no conflicting non-matching model identity
     for conn in spec.get("preferred_connectors", []):
-        by_conn = next((o for o in pool if str(o.get("name", "")) == conn), None)
+        by_conn = next(
+            (o for o in pool if str(o.get("name", "")) == conn and not _has_hardware_identity(o)),
+            None,
+        )
         if by_conn is not None:
             return by_conn
     return None
@@ -171,10 +298,15 @@ def render_outputs_toml(outputs: list[dict[str, Any]], profile: dict[str, Any]) 
     prim_out = _select_output(outputs, prim_spec)
     sec_out = _select_output(outputs, sec_spec, exclude=prim_out)
 
-    # Physical dual or primary match vs VM / single output fallback
+    # Physical dual or primary match vs unrelated monitors / VM fallback
     if prim_out and not str(prim_out.get("name", "")).startswith(("Virtual-", "VGA-")):
         pname = prim_out["name"]
-        pmode = pick_best_mode(prim_out.get("modes", []), prim_spec.get("mode", "2560x1440@165"))
+        prim_matched = _match_by_keywords(prim_out, prim_spec)
+        pmode = pick_best_mode(
+            prim_out.get("modes", []),
+            prim_spec.get("mode", "2560x1440@165"),
+            preserve_wanted_on_bare=prim_matched,
+        )
         lines.append("[general]")
         lines.append(f'xwayland_primary_output = "{pname}"')
         lines.append("")
@@ -191,10 +323,12 @@ def render_outputs_toml(outputs: list[dict[str, Any]], profile: dict[str, Any]) 
 
         if sec_out:
             sname = sec_out["name"]
+            sec_matched = _match_by_keywords(sec_out, sec_spec)
             smode = pick_best_mode(
                 sec_out.get("modes", []),
                 sec_spec.get("mode", "1920x1080@100"),
                 sec_spec.get("fallback_mode", "1920x1080@60"),
+                preserve_wanted_on_bare=sec_matched,
             )
             spos = sec_spec.get("position", [2560, -350])
             lines.append(f'[output."{sname}"]')
@@ -205,20 +339,50 @@ def render_outputs_toml(outputs: list[dict[str, Any]], profile: dict[str, Any]) 
             lines.append(f"scale = {float(sec_spec.get('scale', 1.0))}")
             lines.append(f'transform = "{sec_spec.get("transform", "90")}"')
             lines.append("")
+    elif sec_out and not str(sec_out.get("name", "")).startswith(("Virtual-", "VGA-")):
+        # Only AOC secondary connected without Samsung primary
+        sname = sec_out["name"]
+        sec_matched = _match_by_keywords(sec_out, sec_spec)
+        smode = pick_best_mode(
+            sec_out.get("modes", []),
+            sec_spec.get("mode", "1920x1080@100"),
+            sec_spec.get("fallback_mode", "1920x1080@60"),
+            preserve_wanted_on_bare=sec_matched,
+        )
+        lines.append("[general]")
+        lines.append(f'xwayland_primary_output = "{sname}"')
+        lines.append("")
+        lines.append(f'[output."{sname}"]')
+        lines.append("enabled = true")
+        if smode:
+            lines.append(f'mode = "{smode}"')
+        lines.append("position = [0, 0]")
+        lines.append(f"scale = {float(sec_spec.get('scale', 1.0))}")
+        lines.append('transform = "normal"')
+        lines.append("focus_at_startup = true")
+        lines.append("")
     else:
-        # Safe single-output / VM fallback: never hardcode disconnected DP-1/DP-2/HDMI-A-1
+        # Safe generic multi-monitor or VM fallback: never apply Samsung/AOC 90-deg profile to unrelated screens
         first = outputs[0]
         fname = first.get("name", "Virtual-1")
         lines.append("[general]")
         lines.append(f'xwayland_primary_output = "{fname}"')
         lines.append("")
-        lines.append(f'[output."{fname}"]')
-        lines.append("enabled = true")
-        lines.append("position = [0, 0]")
-        lines.append("scale = 1.0")
-        lines.append('transform = "normal"')
-        lines.append("focus_at_startup = true")
-        lines.append("")
+        x_offset = 0
+        for idx, out in enumerate(outputs):
+            oname = str(out.get("name") or f"Output-{idx}")
+            gmode, width = _pick_highest_generic_mode(out.get("modes", []))
+            lines.append(f'[output."{oname}"]')
+            lines.append("enabled = true")
+            if gmode and not oname.startswith(("Virtual-", "VGA-")):
+                lines.append(f'mode = "{gmode}"')
+            lines.append(f"position = [{x_offset}, 0]")
+            lines.append("scale = 1.0")
+            lines.append('transform = "normal"')
+            if idx == 0:
+                lines.append("focus_at_startup = true")
+            lines.append("")
+            x_offset += width
 
     return "\n".join(lines)
 
@@ -239,7 +403,18 @@ def main() -> int:
     if args.input_json:
         outputs = json.loads(args.input_json.read_text(encoding="utf-8"))
     else:
-        outputs = load_outputs_from_umbriel() or load_outputs_from_sysfs(args.drm_root)
+        u_outs = load_outputs_from_umbriel()
+        s_outs = load_outputs_from_sysfs(args.drm_root)
+        if u_outs:
+            # Merge sysfs EDID model fallback if Umbriel omits any field
+            by_name = {str(o.get("name", "")): o for o in s_outs if o.get("name")}
+            for o in u_outs:
+                nm = str(o.get("name", ""))
+                if not o.get("model") and nm in by_name and by_name[nm].get("model"):
+                    o["model"] = by_name[nm]["model"]
+            outputs = u_outs
+        else:
+            outputs = s_outs
 
     content = render_outputs_toml(outputs, profile)
     if args.dry_run:
