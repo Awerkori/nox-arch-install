@@ -1,0 +1,2 @@
+# HAVIT Fuxi H3 (040b:0897) — desativa autosuspend USB somente para este dongle
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="040b", ATTR{idProduct}=="0897", TEST=="power/control", ATTR{power/control}="on"

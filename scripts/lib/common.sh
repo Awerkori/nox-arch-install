@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # Shared logging, state tracking, context guards, and atomic file helpers.
 
-NOX_VERSION="1.0.2"
+NOX_VERSION="1.1.0"
 NOX_STATE_DIR="${NOX_STATE_DIR:-/var/lib/nox-archinstall}"
 NOX_LOG_DIR="${NOX_LOG_DIR:-/var/log/nox-archinstall}"
 NOX_CFG_DIR="${NOX_CFG_DIR:-/etc/nox-archinstall}"
 export NOX_LIBEXEC_DIR="/usr/local/libexec/nox"
 NOX_DRY_RUN="${NOX_DRY_RUN:-false}"
 NOX_PROFILE="${NOX_PROFILE:-zen4}"
+NOX_PROGRESS_IDX="${NOX_PROGRESS_IDX:-0}"
+NOX_PROGRESS_TOTAL="${NOX_PROGRESS_TOTAL:-13}"
+NOX_PROGRESS_STAGE="${NOX_PROGRESS_STAGE:-init}"
+NOX_PROGRESS_TITLE="${NOX_PROGRESS_TITLE:-Inicializacao}"
 
 nox_ts() {
   date -u +"%Y-%m-%dT%H:%M:%SZ"
@@ -35,8 +39,137 @@ nox_die() {
 }
 
 nox_init_dirs() {
-  mkdir -p "$NOX_STATE_DIR/stages" "$NOX_LOG_DIR" "$NOX_CFG_DIR"
-  chmod 755 "$NOX_STATE_DIR" "$NOX_STATE_DIR/stages" "$NOX_LOG_DIR" "$NOX_CFG_DIR"
+  mkdir -p "$NOX_STATE_DIR/stages" "$NOX_LOG_DIR" "$NOX_LOG_DIR/stages" "$NOX_CFG_DIR"
+  chmod 755 "$NOX_STATE_DIR" "$NOX_STATE_DIR/stages" "$NOX_LOG_DIR" "$NOX_LOG_DIR/stages" "$NOX_CFG_DIR"
+}
+
+nox_emit_progress() {
+  local idx="$1"
+  local total="$2"
+  local stage="$3"
+  local title="$4"
+  local state="$5"
+  local operation="$6"
+  local detail="${7:-}"
+  if $NOX_DRY_RUN; then
+    return 0
+  fi
+  mkdir -p "$NOX_STATE_DIR" 2>/dev/null || return 0
+  python3 - "$NOX_STATE_DIR/progress.jsonl" "$idx" "$total" "$stage" "$title" "$state" "$operation" "$detail" "$(nox_ts)" <<'PY' 2>/dev/null || true
+import json, sys
+out, idx, total, stage, title, state, op, detail, ts = sys.argv[1:]
+rec = {
+    "timestamp": ts,
+    "stage_index": int(idx),
+    "stage_total": int(total),
+    "stage": stage,
+    "title": title,
+    "state": state,
+    "operation": op,
+    "detail": detail,
+}
+with open(out, "a", encoding="utf-8") as f:
+    f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+PY
+}
+
+nox_step() {
+  local op="$1"
+  local detail="${2:-}"
+  if [[ -n "$detail" ]]; then
+    nox_info "[$NOX_PROGRESS_STAGE] $op ($detail)"
+  else
+    nox_info "[$NOX_PROGRESS_STAGE] $op"
+  fi
+  nox_emit_progress "$NOX_PROGRESS_IDX" "$NOX_PROGRESS_TOTAL" "$NOX_PROGRESS_STAGE" "$NOX_PROGRESS_TITLE" "running" "$op" "$detail"
+}
+
+nox_read_install_choice() {
+  local key="$1"
+  local default_val="${2:-}"
+  local choices_file="${NOX_CFG_DIR}/install-choices.json"
+  if [[ ! -f "$choices_file" ]]; then
+    printf '%s' "$default_val"
+    return 0
+  fi
+  python3 - "$choices_file" "$key" "$default_val" <<'PY' 2>/dev/null || printf '%s' "$default_val"
+import json, sys
+path, key, default_val = sys.argv[1:]
+try:
+    data = json.loads(open(path, "r", encoding="utf-8").read())
+    val = data
+    for part in key.split("."):
+        if isinstance(val, dict) and part in val:
+            val = val[part]
+        else:
+            val = None
+            break
+    print(default_val if val is None or val == "" else str(val))
+except Exception:
+    print(default_val)
+PY
+}
+
+nox_read_install_choice_lines() {
+  local key="$1"
+  local default_val="${2:-}"
+  local choices_file="${NOX_CFG_DIR}/install-choices.json"
+  if [[ ! -f "$choices_file" ]]; then
+    [[ -n "$default_val" ]] && printf '%s\n' "$default_val"
+    return 0
+  fi
+  python3 - "$choices_file" "$key" "$default_val" <<'PY' 2>/dev/null
+import json, sys
+path, key, default_val = sys.argv[1:]
+try:
+    data = json.loads(open(path, "r", encoding="utf-8").read())
+    val = data
+    for part in key.split("."):
+        if isinstance(val, dict) and part in val:
+            val = val[part]
+        else:
+            val = None
+            break
+    if isinstance(val, list):
+        items = [str(x).strip() for x in val if str(x).strip()]
+        if items:
+            for item in items:
+                print(item)
+        elif default_val:
+            print(default_val)
+    elif val not in (None, ""):
+        print(str(val))
+    elif default_val:
+        print(default_val)
+except Exception:
+    if default_val:
+        print(default_val)
+PY
+}
+
+nox_classify_error() {
+  local log_file="${1:-}"
+  [[ -f "$log_file" ]] || {
+    echo "desconhecido|Consulte os logs da etapa para detalhes completos."
+    return 0
+  }
+  local tail_txt
+  tail_txt="$(tail -n 120 "$log_file" 2>/dev/null || true)"
+  if grep -qiE 'could not resolve host|failed retrieving file|operation timed out|connection timed out|network is unreachable|ssl certificate|curl: \([0-9]+\)' <<<"$tail_txt"; then
+    echo "rede_mirror|Verifique internet/DNS e mirrors (ex: 'ping -c1 archlinux.org' ou 'reflector --latest 10 --sort rate --save /etc/pacman.d/mirrorlist') e execute --resume."
+  elif grep -qiE 'invalid or corrupted package \(PGP signature\)|unknown trust|marginal trust|signature from .* is invalid|gpg.*failed' <<<"$tail_txt"; then
+    echo "assinatura_gpg|Sincronize o relogio ('timedatectl set-ntp true') e atualize os keyrings ('pacman -Sy --noconfirm archlinux-keyring cachyos-keyring') antes de retomar."
+  elif grep -qiE 'breaks dependency|unresolvable package conflicts|soname|not found|could not satisfy dependencies' <<<"$tail_txt"; then
+    echo "dependencia_abi|Possivel dessincronizacao de mirror. Rode 'pacman -Syyu' no chroot e retome com --resume."
+  elif grep -qiE 'target not found|failed to clone|makepkg.*failed|nao foi encontrado|pacote .* nao encontrado' <<<"$tail_txt"; then
+    echo "pacote_indisponivel|Pacote ou repositorio AUR temporariamente indisponivel. Verifique conexao com aur.archlinux.org e mirrors antes de retomar."
+  elif grep -qiE 'nox-limine-integrity|nox-secureboot-verify|limine-install|sbctl status|stage 4/5 \(firmware status\)' <<<"$tail_txt"; then
+    echo "boot_secureboot|Verifique variaveis UEFI (/sys/firmware/efi/efivars), /boot/limine.conf e assinatura sbctl antes de retomar com --resume."
+  elif grep -qiE 'no space left on device|espaco livre insuficiente|nao e possivel|busy|montado' <<<"$tail_txt"; then
+    echo "disco_espaco|Verifique espaco disponivel e montagens em '/' e '/boot' com 'df -h' e 'findmnt'."
+  else
+    echo "erro_etapa|Consulte o log da etapa e o log principal para o erro exato antes de retomar com --resume."
+  fi
 }
 
 nox_is_chroot() {
@@ -163,8 +296,28 @@ nox_check_zen4_or_5() {
 }
 
 nox_sync_hidden_tech_desktops() {
-  # Hide technical/maintenance tools from Noctalia initial view via XDG user overlays
-  # without editing pacman-owned /usr/share/applications/*.desktop; searchable via nox-launcher.toml.
+  # Hide technical/maintenance tools from Noctalia normal view & global search via XDG overlays
+  # without editing pacman-owned /usr/share/applications/*.desktop.
+  if [[ -x "${NOX_LIBEXEC_DIR}/nox-launcher-filter" ]]; then
+    install -d -m 0755 /etc/skel/.local/share/applications /etc/skel/.config/nox
+    "${NOX_LIBEXEC_DIR}/nox-launcher-filter" sync \
+      --user-dir /etc/skel/.local/share/applications \
+      --policy /etc/skel/.config/nox/launcher-policy.toml || true
+
+    local uname uid gid uhome _shell
+    while IFS=: read -r uname uid gid uhome _shell; do
+      [[ -n "$uname" && -d "$uhome" ]] || continue
+      install -d -m 0755 -o "$uid" -g "$gid" \
+        "${uhome}/.local" "${uhome}/.local/share" "${uhome}/.local/share/applications" \
+        "${uhome}/.config" "${uhome}/.config/nox"
+      "${NOX_LIBEXEC_DIR}/nox-launcher-filter" sync \
+        --user-dir "${uhome}/.local/share/applications" \
+        --policy "${uhome}/.config/nox/launcher-policy.toml" || true
+      chown -R "${uid}:${gid}" "${uhome}/.local/share/applications" "${uhome}/.config/nox"
+    done < <(nox_list_human_users)
+    return 0
+  fi
+
   local -a hidden_tech_desktops=(
     dev.noctalia.Noctalia.desktop
     nwg-look.desktop
@@ -190,6 +343,7 @@ nox_sync_hidden_tech_desktops() {
 Type=Application
 Name=${dname}
 NoDisplay=true
+X-Nox-Managed-Hidden=true
 EOF
     chmod 0644 "/etc/skel/.local/share/applications/${dfile}"
   done

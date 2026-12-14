@@ -58,6 +58,15 @@ if [[ -f "$LIMINE_EFI" ]] && ! "$SBCTL_BIN" verify "$LIMINE_EFI" 2>/dev/null | g
   "$SBCTL_BIN" sign "$LIMINE_EFI" >/dev/null
 fi
 
+# Auto-sign any newly installed standard kernels on ESP (never touch linux-cachyos-eac, which uses CachyOS CA)
+while IFS= read -r kfile; do
+  [[ -n "$kfile" && -f "$kfile" ]] || continue
+  [[ "$kfile" == *linux-cachyos-eac* ]] && continue
+  if ! "$SBCTL_BIN" verify "$kfile" 2>/dev/null | grep -q 'is signed'; then
+    "$SBCTL_BIN" sign "$kfile" >/dev/null || true
+  fi
+done < <(find "$ESP" -maxdepth 3 -type f -name 'vmlinuz*' 2>/dev/null | sort)
+
 sync -f "$FALLBACK_EFI" 2>/dev/null || sync
 if [[ "${NOX_PRESERVE_DIRTY_MARKER:-0}" != "1" ]]; then
   rm -f "$DIRTY_MARKER"

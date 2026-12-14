@@ -5,7 +5,7 @@ set -Eeuo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="${REPO_ROOT}/dist"
 
-VERSION="v1.0.2"
+VERSION="v1.1.0"
 BASE_URL=""
 VERIFY_ONLY=false
 PIN_BOOTSTRAP_COMMIT=""

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Keep only the latest valid snap-pac PRE+POST pair on Snapper root config.
 
-Session-aware for Topgrade / Paru multi-transaction runs:
-- When multiple pacman transactions execute within the same active `topgrade`
-  or `paru` invocation (detected via /proc ancestry), preserve the initial PRE
+Session-aware for Paru multi-transaction runs:
+- When multiple pacman transactions execute within the same active `paru`
+  invocation (detected via /proc ancestry), preserve the initial PRE
   snapshot taken before Transaction 1 and consolidate the final POST snapshot
   directly onto that anchor PRE (`pre-number = anchor_pre`).
 - During direct single `pacman` / `paru` transactions or interrupted failures
@@ -57,9 +57,8 @@ def _read_proc_cmdline(pid: int) -> list[str]:
 
 
 def detect_update_session(start_pid: int | None = None, max_depth: int = 32) -> str | None:
-    """Walk /proc ancestry to identify an enclosing real `topgrade` or `paru` run."""
+    """Walk /proc ancestry to identify an enclosing real `paru` run."""
     pid = start_pid if start_pid is not None else os.getpid()
-    topgrade_hit: str | None = None
     paru_hit: str | None = None
 
     seen: set[int] = set()
@@ -74,15 +73,12 @@ def detect_update_session(start_pid: int | None = None, max_depth: int = 32) -> 
         cmdline = _read_proc_cmdline(pid)
         if cmdline:
             exe = os.path.basename(cmdline[0])
-            args = cmdline[1:]
-            if exe == "topgrade" and cmdline[0] == "/usr/bin/topgrade":
-                if not any(a in ("-n", "--dry-run", "--help", "-h", "-V", "--version") for a in args):
-                    topgrade_hit = f"topgrade:{pid}:{starttime}"
-            elif exe == "paru" and os.path.basename(cmdline[0]) == "paru":
+            if exe == "paru":
                 paru_hit = f"paru:{pid}:{starttime}"
+                break
         pid = ppid
 
-    return topgrade_hit or paru_hit
+    return paru_hit
 
 
 def _coerce_int(val: Any) -> int | None:
@@ -147,7 +143,7 @@ def plan_session_cleanup(
     session_id: str | None,
     saved_state: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """Compute cleanup or Topgrade/Paru multi-transaction consolidation plan cleanly."""
+    """Compute cleanup or Paru multi-transaction consolidation plan cleanly."""
     managed, latest_pair, status = _latest_complete_pair(entries)
     if latest_pair is None:
         return {"action": "noop", "reason": status, "delete": []}
@@ -395,7 +391,7 @@ def _main_locked(args: argparse.Namespace) -> int:
             "--cleanup-algorithm",
             "number",
             "--description",
-            "Project Nox Topgrade/Paru session POST",
+            "Project Nox Paru session POST",
             "--print-number",
             use_dbus=use_dbus,
             snapper_bin=args.snapper_bin,

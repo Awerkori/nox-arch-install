@@ -10,7 +10,8 @@
 
 <p align="center">
   <a href="https://github.com/Awerkori/nox-arch-install/actions/workflows/ci.yml"><img src="https://github.com/Awerkori/nox-arch-install/actions/workflows/ci.yml/badge.svg?branch=main" alt="Nox Archinstall CI" /></a>
-  <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2"><img src="https://img.shields.io/badge/release-v1.0.2%20est%C3%A1vel-7c3aed?style=flat-square" alt="Release estável v1.0.2" /></a>
+  <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/release-v1.1.0%20est%C3%A1vel-7c3aed?style=flat-square" alt="Release v1.1.0" /></a>
+  <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2"><img src="https://img.shields.io/badge/anterior-v1.0.2%20est%C3%A1vel-4c1d95?style=flat-square" alt="Release estável v1.0.2" /></a>
   <img src="https://img.shields.io/badge/arch-x86--64--v4%20%C2%B7%20linux--cachyos-5b21b6?style=flat-square" alt="Arquitetura x86-64-v4 e linux-cachyos" />
   <img src="https://img.shields.io/badge/boot-Limine%20%C2%B7%20BLAKE2B%20%C2%B7%20sbctl-a855f7?style=flat-square" alt="Limine BLAKE2B e sbctl" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-AGPL--3.0-1f1635?style=flat-square" alt="Licença AGPL-3.0" /></a>
@@ -41,34 +42,35 @@ Ele parte da **ISO oficial do Arch Linux** (`archinstall 4.5`) para garantir bas
 | Camada | Especificação Técnica |
 |---|---|
 | **Sistema Base** | Arch Linux oficial (`en_CA.UTF-8`, `America/Sao_Paulo`, `sudo` via `wheel`, `root` bloqueado) |
-| **Kernel** | `linux-cachyos` único otimizado para `x86-64-v4` (`znver4`), sem kernels concorrentes após instalação |
-| **Armazenamento** | GPT UEFI (`/boot` 4 GiB FAT32 + Btrfs `zstd:3`: `@`, `@home`, `@log`, `@pkg`, `@.snapshots`, `@swap` + `zram0`) |
-| **Boot** | **Limine** com verificação **BLAKE2B** de kernel/initramfs/`limine.conf` (`nox-limine-integrity`) |
+| **Kernel** | **`linux-cachyos` único** por padrão (`x86-64-v4` / `znver4`), com suporte pós-instalação a múltiplos kernels padrão no Limine (`nox-kernel-ctl`) e guia EAC Linux v2 ([`KERNELS-AND-EAC.md`](docs/KERNELS-AND-EAC.md)) |
+| **Armazenamento** | GPT UEFI (`/boot` 4 GiB FAT32 + Btrfs `zstd`: `@`, `@home`, `@log`, `@pkg`, `@.snapshots`, `@swap` + `zram0`; compressão/`@swap` ajustáveis opcionalmente) |
+| **Boot** | **Limine** com verificação **BLAKE2B** de kernel/initramfs/`limine.conf` (`nox-limine-integrity`), assinatura automática multi-kernel (`95-nox-sbctl-fallback`) |
 | **Segurança** | Chaves locais individuais via **`sbctl`**, `UMASK 022` isolado no alvo e verificações fail-closed |
-| **Snapshots** | **Snapshots PRE/POST automáticos** (`Snapper` `root` máx. 2 + `snap-pac` + `limine-snapper-sync`) e **restauração assistida** (`Limine` / `limine-snapper-restore`) |
-| **Desktop** | **Umbriel** (`dwindle`), **Noctalia Shell / Greeter / Lock Screen**, **Obsidian Purple** e `mpvpaper` |
-| **Aplicativos** | **Kitty**, **Bash**, **Luciole**, **Firefox Pure** (`CachyOS`), **btop**, **fastfetch**, `nox-topgrade`, **ProtonPlus** e **`discord-game-presence`** (instalado automaticamente; serviço `--user` inicia na sessão do usuário) |
+| **Snapshots** | **Snapshots PRE/POST automáticos** (`Snapper` `root` máx. 2, proteção `important=yes` + falha + consolidação multi-transação `paru` + `limine-snapper-sync`) e **restauração assistida** (`Limine` / `limine-snapper-restore`) |
+| **Desktop** | **Umbriel** (`dwindle`, `165 Hz` + `100 Hz` Samsung/AOC), **Noctalia Shell** (barra superior e dock transparentes reproduzidos do PC real), Greeter, Lock Screen e `mpvpaper` |
+| **Aplicativos e Launcher** | **Firefox Pure**, **Kitty**, **Luciole**, **btop**, **fastfetch**, **ProtonPlus** (`proton-cachyos-slr`), **`discord-game-presence`**, pacotes opcionais sob escolha (todos desmarcados por padrão), filtro inteligente (`nox-launcher-filter`: lista inicial limpa mantendo jogos Steam, apps Waydroid e ferramentas técnicas pesquisáveis globalmente sem duplicatas) e atualizações nativas via **`pacman`/`paru`** (sem Topgrade) |
+| **Periféricos** | Regras udev/WirePlumber dedicadas para headset **HAVIT Fuxi H3** (`040b:0897`) e controle **8BitDo Ultimate 2 Wireless** (`2dc8:6012` DInput / Steam Input) |
 
 ---
 
-## Como Instalar (`v1.0.2` Estável Publicada)
+## Como Instalar (`v1.1.0` Oficial · Anteriores `v1.0.2` / `v1.0.1` / `v1.0.0`)
 
-> **Estado das versões:** a release estável atual, publicada e protegida por imutabilidade no GitHub é a **[`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2)** (`Latest`, cadeia verificada em [`manifests/release.json`](manifests/release.json) — inclui integração obrigatória do **`discord-game-presence`** iniciando automaticamente na sessão do usuário). As versões anteriores **[`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1)** e **[`v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0)** permanecem preservadas integralmente no histórico de releases.
+> **Versão atual (`v1.1.0`):** release oficial publicada em [`v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0) (notas em [`docs/RELEASE-NOTES-v1.1.0.md`](docs/RELEASE-NOTES-v1.1.0.md), cadeia em [`manifests/release.json`](manifests/release.json)). As releases históricas **[`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2)**, **[`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1)** e **[`v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0)** permanecem preservadas integralmente.
 
 > **AVISO DESTRUTIVO:** O disco selecionado durante a instalação será **formatado integralmente** e **todos os dados existentes serão apagados permanentemente**. Faça backup antes de continuar.
 
-Na **ISO oficial do Arch Linux** (`archlinux-2026.11.01-x86_64.iso`, modo UEFI 64 bits, Secure Boot temporariamente desativado na BIOS e conexão de rede ativa), execute este **único comando público oficial da release publicada `v1.0.2`**:
+Na **ISO oficial do Arch Linux** (`archlinux-x86_64.iso` com **`archinstall 4.5`**, modo UEFI 64 bits, Secure Boot temporariamente desativado na BIOS e rede ativa), execute este **único comando oficial da `v1.1.0`**:
 
 ```bash
 sh -c 'set -eu; d=$(umask 077; mktemp -d); trap "rm -rf \"$d\"" EXIT INT TERM; \
-curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.0.2/nox-install.py -o "$d/nox-install.py"; \
-printf "%s  %s/nox-install.py\n" "6d0bf5a220badb5c67d057d7ae81947ff90fca6011c4de4b7a2f442bf8042ddf" "$d" | sha256sum -c -; \
-curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.0.2/user_configuration.json -o "$d/nox-cfg.json"; \
-printf "%s  %s/nox-cfg.json\n" "c7c27cbb719d2dce415c68b2c1926fcafd4656045cfe966ebb3331fb2ffe8775" "$d" | sha256sum -c -; \
+curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-install.py -o "$d/nox-install.py"; \
+printf "%s  %s/nox-install.py\n" "eabf47192b44e68a21fa2d91895999f6b788ddae3cf8b4e80bb74d820d86b5d9" "$d" | sha256sum -c -; \
+curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/user_configuration.json -o "$d/nox-cfg.json"; \
+printf "%s  %s/nox-cfg.json\n" "acf42fdf968d17d50d2f35026aee80e3ae897edc850c567dfa9d684391114921" "$d" | sha256sum -c -; \
 umask 022; python3 "$d/nox-install.py" --config "$d/nox-cfg.json"'
 ```
 
-O assistente exibe **4 etapas numeradas** (`[1/4]` seleção do disco → `[2/4]` confirmação exata do dispositivo → `[3/4]` usuário → `[4/4]` senha e confirmação) seguidas pela **confirmação destrutiva final (`[s/N]`)** antes de alterar qualquer partição. Ao concluir, execute `reboot`, remova a mídia USB e consulte [`docs/INSTALLATION.md`](docs/INSTALLATION.md) para detalhes completos (Wi-Fi `iwctl`, primeiro boot e inspeção passo a passo).
+O assistente **TUI Obsidian Purple** (com fallback em texto `--no-tui` / `NO_COLOR`) traz um menu principal enxuto e intuitivo com o perfil padrão **Nox Padrão (`linux-cachyos` único + Limine + Snapper + Umbriel/Noctalia)** pré-selecionado: você escolhe **Disco de Instalação** (com confirmação exata do dispositivo), **Conta de Usuário & Senha** (`sudo` automático, `root` bloqueado), **Nome do Computador (Hostname)** (sugestão `Nox-Device-PC`), **Idioma / Teclado / Fuso Horário** e, se desejar, ajusta extras pontuais em **Opções Adicionais** (apps opcionais categorizados, Btrfs/`@swap`, hardware e diagnóstico de rede) antes da **confirmação destrutiva final**, com progresso real (`1/13`–`13/13`) e retomada `--resume-chroot`. Consulte [`docs/INSTALLATION.md`](docs/INSTALLATION.md) e [`docs/KERNELS-AND-EAC.md`](docs/KERNELS-AND-EAC.md).
 
 ---
 
@@ -76,16 +78,19 @@ O assistente exibe **4 etapas numeradas** (`[1/4]` seleção do disco → `[2/4]
 
 | Guia | Assunto |
 |---|---|
-| [`docs/INSTALLATION.md`](docs/INSTALLATION.md) | Guia passo a passo na ISO, Wi-Fi `iwctl` e hashes congelados da `v1.0.2` (e histórico `v1.0.1`/`v1.0.0`) |
+| [`docs/INSTALLATION.md`](docs/INSTALLATION.md) | Guia passo a passo da TUI, Wi-Fi `iwctl` e hashes `v1.1.0` / `v1.0.2` / `v1.0.1` / `v1.0.0` |
+| [`docs/KERNELS-AND-EAC.md`](docs/KERNELS-AND-EAC.md) | Gerenciamento pós-instalação de múltiplos kernels no Limine (`nox-kernel-ctl`) e fluxo oficial EAC Linux v2 (`eac-setup`) |
+| [`docs/BOOTLOADER-ROADMAP.md`](docs/BOOTLOADER-ROADMAP.md) | Arquitetura atual **Limine** e análise de viabilidade para GRUB / systemd-boot |
 | [`docs/KEYBINDS_MIGRATION.md`](docs/KEYBINDS_MIGRATION.md) | Atalhos completos do compositor **Umbriel** e launcher **Noctalia** |
 | [`docs/SECURE-BOOT-MSI.md`](docs/SECURE-BOOT-MSI.md) | Guia físico para **MSI PRO B650M-P** (`FQ0001`, `--microsoft`, `JBAT1`, Fases A–F) |
 | [`docs/SECURE-BOOT.md`](docs/SECURE-BOOT.md) | Arquitetura geral de **Secure Boot**, `sbctl` e fluxo de 5 estágios |
-| [`docs/RECOVERY.md`](docs/RECOVERY.md) | Manual de recuperação em 10 cenários (snapshots, `limine.conf`, `arch-chroot`) |
-| [`docs/POST_INSTALL_CHECKS.md`](docs/POST_INSTALL_CHECKS.md) | Checklist físico pós-instalação (`RX 9060 XT`, monitores, `AX210`, `Fuxi H3`) |
+| [`docs/RECOVERY.md`](docs/RECOVERY.md) | Manual de recuperação em 10 cenários (`pacman`/`paru`, `limine.conf`, `arch-chroot`) |
+| [`docs/POST_INSTALL_CHECKS.md`](docs/POST_INSTALL_CHECKS.md) | Checklist físico pós-instalação (`RX 9060 XT`, monitores 165/100 Hz, `AX210`, `Fuxi H3`, `8BitDo`) |
 | [`docs/INSTALLED-COMPONENTS.md`](docs/INSTALLED-COMPONENTS.md) | Inventário de pacotes ([`INSTALLED-PACKAGES.tsv`](docs/INSTALLED-PACKAGES.tsv)) e unidades `systemd` |
-| [`docs/TOPGRADE-PROTON-INTEGRATION.md`](docs/TOPGRADE-PROTON-INTEGRATION.md) | Atualizações unificadas (`nox-topgrade` + `paru` + `ProtonPlus` + Proton-CachyOS) |
+| [`docs/TOPGRADE-PROTON-INTEGRATION.md`](docs/TOPGRADE-PROTON-INTEGRATION.md) | Aviso de remoção do Topgrade e fluxo vigente (`pacman` + `paru` + `ProtonPlus`) |
 | [`docs/FINAL-AUDIT-REPORT.md`](docs/FINAL-AUDIT-REPORT.md) | Relatório técnico de auditoria, testes de contrato e homologação em VMs limpas |
 | [`docs/CREDITS-AND-LICENSES.md`](docs/CREDITS-AND-LICENSES.md) | Autoria própria (`AGPL-3.0`) e créditos dos projetos upstream |
+| [`docs/RELEASE-NOTES-v1.1.0.md`](docs/RELEASE-NOTES-v1.1.0.md) | Notas da versão `v1.1.0` (TUI, remoção Topgrade, Noctalia/Umbriel, periféricos, launcher) |
 | [`docs/RELEASE-NOTES-v1.0.2.md`](docs/RELEASE-NOTES-v1.0.2.md) | Notas da release publicada `v1.0.2` (`discord-game-presence` + keyring PGP isolado AUR) |
 
 ---
@@ -93,12 +98,12 @@ O assistente exibe **4 etapas numeradas** (`[1/4]` seleção do disco → `[2/4]
 ## Limitações Conhecidas
 
 - **Hardware-alvo específico:** exige CPU **`x86-64-v4`** (AMD Zen 4 / Zen 5) e **UEFI 64 bits**; perfis calibrados para **MSI PRO B650M-P (`MS-7E27`)**, **Ryzen 5 7500F**, **Radeon RX 9060 XT**, **Intel AX210** e monitores Samsung Odyssey G5 (`DP-1`) + AOC 24B35 (`HDMI-A-1`).
-- **ISO homologada:** validado exclusivamente sobre a ISO oficial **`archlinux-2026.11.01-x86_64.iso`** com **`archinstall 4.5`**.
-- **Validação física pendente:** toda a validação ponta a ponta (incluindo Secure Boot ativo e rollback durável PRE com preservação de `@home`) foi comprovada em VMs QEMU/KVM OVMF; testes presenciais em hardware real (`RX 9060 XT`, monitores DP/HDMI, Wi-Fi/Bluetooth `AX210`, headset `Fuxi H3`, teclado `AULA F75` e política `FQ0001` na BIOS MSI PRO B650M-P) permanecem pendentes em [`docs/POST_INSTALL_CHECKS.md`](docs/POST_INSTALL_CHECKS.md).
+- **ISO homologada:** validado sobre a ISO oficial do Arch Linux com **`archinstall 4.5`** (`archlinux-2026.11.01-x86_64.iso` na `v1.0.1`/`v1.0.2` e ISO oficial atual `archlinux-x86_64.iso` com `archinstall 4.5` na `v1.1.0`).
+- **Validação física pendente:** toda a validação ponta a ponta (incluindo Boot 1 + Boot 2 na `v1.1.0` e Secure Boot ativo com rollback durável PRE na `v1.0.1`) foi comprovada em VMs QEMU/KVM OVMF; testes presenciais em hardware real (`RX 9060 XT`, taxas físicas `165 Hz`/`100 Hz` nos monitores DP/HDMI, Wi-Fi/Bluetooth `AX210`, dongle físico do headset `Fuxi H3`, botões traseiros/giroscópio físico do `8BitDo Ultimate 2 Wireless` no Steam Input, teclado `AULA F75` e política `FQ0001` na BIOS MSI PRO B650M-P) permanecem pendentes em [`docs/POST_INSTALL_CHECKS.md`](docs/POST_INSTALL_CHECKS.md).
 - **Modelo de confiança:** sem chave PGP offline pré-instalada na ISO do Arch Linux, a integridade baseia-se em HTTPS/TLSv1.2+ sem downgrade e verificação SHA-256 explícita antes da execução.
 
 ---
 
 ## Créditos e Licença
 
-Scripts, hooks, assistente e identidade visual originais deste repositório são licenciados sob **[GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)**. Créditos integrais dos componentes upstream pertencem aos projetos **Arch Linux**, **CachyOS**, **Limine**, **Umbriel**, **Noctalia Shell**, **sbctl**, **Snapper**, **snap-pac**, **limine-snapper-sync**, **Topgrade**, **ProtonPlus** e **discord-game-presence** ([`docs/CREDITS-AND-LICENSES.md`](docs/CREDITS-AND-LICENSES.md)).
+Scripts, hooks, assistente e identidade visual originais deste repositório são licenciados sob **[GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)**. Créditos integrais dos componentes upstream pertencem aos projetos **Arch Linux**, **CachyOS**, **Limine**, **Umbriel**, **Noctalia Shell**, **sbctl**, **Snapper**, **snap-pac**, **limine-snapper-sync**, **ProtonPlus** e **discord-game-presence** ([`docs/CREDITS-AND-LICENSES.md`](docs/CREDITS-AND-LICENSES.md)).

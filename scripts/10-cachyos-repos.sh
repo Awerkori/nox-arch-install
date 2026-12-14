@@ -15,6 +15,7 @@ fi
 
 nox_wait_pacman_lock
 
+nox_step "Verificando chave GPG e espelhos CachyOS" "$CACHYOS_KEY_ID"
 # 1. Import and verify FULL fingerprint of CachyOS GPG key
 if ! pacman-key --finger "$CACHYOS_KEY_ID" 2>/dev/null | tr -d ' ' | grep -qF "$CACHYOS_KEY_FP"; then
   nox_info "Importando chave GPG CachyOS (${CACHYOS_KEY_ID})..."
@@ -53,6 +54,7 @@ MIRROR_URL="$(resolve_pkg_url "cachyos-mirrorlist")"
 V4_MIRROR_URL="$(resolve_pkg_url "cachyos-v4-mirrorlist")"
 PACMAN_URL="$(resolve_pkg_url "pacman")"
 
+nox_step "Instalando keyring, mirrorlists e pacman CachyOS" "$CACHYOS_BASE_URL"
 nox_info "Instalando keyring, mirrorlists e pacman fork do CachyOS..."
 pacman -U --noconfirm "$KEYRING_URL" "$MIRROR_URL" "$V4_MIRROR_URL" "$PACMAN_URL"
 

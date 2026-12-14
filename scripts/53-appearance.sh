@@ -9,6 +9,7 @@ if $NOX_DRY_RUN; then
   exit 0
 fi
 
+nox_step "Aplicando identidade Obsidian Purple, barra e launcher" "noctalia, gtk, qt, fontes"
 # 1. Verify Luciole and Firefox Pure desktop entries exist
 LUCIOLE_DESKTOP=""
 for f in /usr/share/applications/dev.noctalia.luciole.desktop /usr/share/applications/luciole.desktop; do
@@ -45,7 +46,6 @@ install -d -m 0755 \
   /etc/skel/.config/btop/themes \
   /etc/skel/.config/fastfetch \
   /etc/skel/.config/umbriel \
-  /etc/skel/.config/topgrade.d \
   /etc/skel/.config/noctalia/palettes
 
 # Wallpapers (static masters + animated runtime WebM loops)
@@ -120,15 +120,8 @@ fi
 nox_atomic_install 0644 "${NOX_ROOT}/configs/noctalia/nox-launcher.toml" /etc/skel/.config/noctalia/nox-launcher.toml
 nox_atomic_install 0644 "${NOX_ROOT}/configs/noctalia/nox-power.toml" /etc/skel/.config/noctalia/nox-power.toml
 nox_atomic_install 0644 "${NOX_ROOT}/configs/noctalia/nox-theme.toml" /etc/skel/.config/noctalia/nox-theme.toml
+nox_atomic_install 0644 "${NOX_ROOT}/configs/noctalia/nox-appearance.toml" /etc/skel/.config/noctalia/nox-appearance.toml
 nox_atomic_install 0644 "${NOX_ROOT}/configs/noctalia/palettes/ObsidianPurple.json" /etc/skel/.config/noctalia/palettes/ObsidianPurple.json
-for tgcfg in 50-nox-arch.toml 98-disable-self-update.toml 99-disable-containers.toml; do
-  if [[ -f "${NOX_ROOT}/configs/topgrade/${tgcfg}" ]]; then
-    nox_atomic_install 0644 "${NOX_ROOT}/configs/topgrade/${tgcfg}" "/etc/skel/.config/topgrade.d/${tgcfg}"
-  fi
-done
-if [[ -f "${NOX_ROOT}/configs/bin/nox-topgrade" ]]; then
-  nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-topgrade" /usr/local/bin/topgrade
-fi
 if [[ -x "${NOX_LIBEXEC_DIR}/nox-noctalia-layout" ]]; then
   "${NOX_LIBEXEC_DIR}/nox-noctalia-layout" \
     --lockscreen-out /etc/skel/.config/noctalia/nox-lockscreen-widgets.toml \
@@ -136,6 +129,8 @@ if [[ -x "${NOX_LIBEXEC_DIR}/nox-noctalia-layout" ]]; then
 fi
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-system-tools-list" "${NOX_LIBEXEC_DIR}/nox-system-tools-list"
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-system-tools-launch" "${NOX_LIBEXEC_DIR}/nox-system-tools-launch"
+nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-launcher-filter" "${NOX_LIBEXEC_DIR}/nox-launcher-filter"
+ln -sf "${NOX_LIBEXEC_DIR}/nox-launcher-filter" /usr/local/bin/nox-launcher-filter
 
 # Pre-render Noctalia builtin Obsidian Purple templates into /etc/skel + shared Qt fallback
 install -d -m 0755 \
@@ -189,12 +184,19 @@ else
   rm -f "/etc/skel/.local/share/applications/${FIREFOX_DESKTOP}"
 fi
 
-# 4. Install user session unit globally for umbriel-session.target
+# 4. Install user session unit & event-driven launcher filter watcher globally for umbriel-session.target
 nox_atomic_install 0644 "${NOX_ROOT}/configs/systemd/nox-session-setup.service" \
   /etc/systemd/user/nox-session-setup.service
-mkdir -p /etc/systemd/user/umbriel-session.target.wants
+nox_atomic_install 0644 "${NOX_ROOT}/configs/systemd/nox-launcher-filter.service" \
+  /etc/systemd/user/nox-launcher-filter.service
+nox_atomic_install 0644 "${NOX_ROOT}/configs/systemd/nox-launcher-filter.path" \
+  /etc/systemd/user/nox-launcher-filter.path
+mkdir -p /etc/systemd/user/umbriel-session.target.wants /etc/systemd/user/default.target.wants
 ln -sf /etc/systemd/user/nox-session-setup.service \
   /etc/systemd/user/umbriel-session.target.wants/nox-session-setup.service
+rm -f /etc/systemd/user/umbriel-session.target.wants/nox-launcher-filter.path
+ln -sf /etc/systemd/user/nox-launcher-filter.path \
+  /etc/systemd/user/default.target.wants/nox-launcher-filter.path
 
 # 5. Apply to all existing human users
 while IFS=: read -r uname uid gid uhome _shell; do
@@ -220,6 +222,7 @@ while IFS=: read -r uname uid gid uhome _shell; do
     noctalia/nox-launcher.toml \
     noctalia/nox-power.toml \
     noctalia/nox-theme.toml \
+    noctalia/nox-appearance.toml \
     noctalia/nox-lockscreen-widgets.toml \
     noctalia/palettes/ObsidianPurple.json \
     mimeapps.list; do
@@ -227,13 +230,6 @@ while IFS=: read -r uname uid gid uhome _shell; do
     install -d -m 0755 -o "$uid" -g "$gid" "${uhome}/.config/$(dirname "$rel")"
     nox_atomic_install 0644 "/etc/skel/.config/${rel}" "${uhome}/.config/${rel}"
     chown "${uid}:${gid}" "${uhome}/.config/${rel}"
-  done
-  install -d -m 0755 -o "$uid" -g "$gid" "${uhome}/.config/topgrade.d"
-  for tgcfg in 50-nox-arch.toml 98-disable-self-update.toml 99-disable-containers.toml; do
-    if [[ -f "/etc/skel/.config/topgrade.d/${tgcfg}" && ! -f "${uhome}/.config/topgrade.d/${tgcfg}" ]]; then
-      nox_atomic_install 0644 "/etc/skel/.config/topgrade.d/${tgcfg}" "${uhome}/.config/topgrade.d/${tgcfg}"
-      chown "${uid}:${gid}" "${uhome}/.config/topgrade.d/${tgcfg}"
-    fi
   done
   for qtver in 5 6; do
     if [[ -f "${uhome}/.config/qt${qtver}ct/colors/noctalia.conf" && -f "${uhome}/.config/qt${qtver}ct/qt${qtver}ct.conf" ]]; then

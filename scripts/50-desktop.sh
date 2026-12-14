@@ -72,6 +72,7 @@ PKGS=(
   proton-cachyos-slr
 )
 
+nox_step "Instalando pilha grafica e desktop" "umbriel, noctalia, mesa, firefox-pure, protonplus"
 nox_info "Instalando stack desktop oficial (Umbriel + Noctalia + Greeter + Kitty + Firefox Pure + Btop + Fastfetch + ProtonPlus + Proton-CachyOS SLR + Mesa)..."
 pacman -S --needed --noconfirm "${PKGS[@]}"
 
@@ -124,10 +125,12 @@ nox_log_missing_lib_diagnostics() {
   done
 }
 
+nox_step "Verificando integridade ABI/SONAME dos binarios" "ldd, mpvpaper, ffmpeg"
 if nox_core_bins_missing_libs; then
   nox_warn "Detectada dessincronizacao de SONAME/ABI apos instalacao do desktop; registrando diagnostico e executando apenas atualizacao completa coerente (pacman -Syyu)..."
   nox_log_missing_lib_diagnostics
   pacman -Syyu --noconfirm
+  nox_step "Verificando integridade ABI/SONAME dos binarios" "ldd, mpvpaper, ffmpeg"
   if nox_core_bins_missing_libs; then
     nox_log_missing_lib_diagnostics
     nox_die "Incompatibilidade de SONAME/ABI persiste apos pacman -Syyu completo. Abortando sem aplicar promocao seletiva/parcial de pacotes."
@@ -139,9 +142,8 @@ mpvpaper --help >/dev/null 2>&1 || nox_die "Falha funcional ao carregar mpvpaper
 mpv --version >/dev/null 2>&1 || nox_die "Falha funcional ao carregar mpv."
 ffmpeg -version >/dev/null 2>&1 || nox_die "Falha funcional ao carregar ffmpeg."
 
-# Build & install Luciole, Topgrade, and Discord Game Presence from AUR as unprivileged user (noxbuild)
+# Build & install Luciole and Discord Game Presence from AUR as unprivileged user (noxbuild)
 nox_aur_install_pkg "luciole-git"
-nox_aur_install_pkg "topgrade-bin"
 nox_aur_install_pkg "discord-game-presence"
 nox_aur_cleanup_user
 
@@ -163,10 +165,32 @@ done < <(nox_list_human_users)
 
 # Verify firefox-pure is installed as sole browser and no forbidden desktops/tools crept in
 pacman -Qq firefox-pure >/dev/null 2>&1 || nox_die "firefox-pure nao foi instalado!"
-for forbidden in hyprland sddm nemo plasma-desktop gnome-shell chromium steam discord htop glances neofetch macchina hushmic-bin; do
+for forbidden in hyprland sddm nemo plasma-desktop gnome-shell chromium steam discord htop glances neofetch macchina hushmic-bin topgrade topgrade-bin; do
   if pacman -Qq "$forbidden" >/dev/null 2>&1; then
     nox_die "Pacote proibido detectado no alvo: $forbidden"
   fi
 done
+
+# Optional user-selected packages from the v1.1.0 TUI menu (default: empty / zero extra apps)
+mapfile -t OPTIONAL_PKGS < <(nox_read_install_choice_lines "optional_packages")
+APPROVED_OPTIONAL_PKGS=()
+for opt_pkg in "${OPTIONAL_PKGS[@]}"; do
+  [[ -n "$opt_pkg" ]] || continue
+  case "$opt_pkg" in
+    chromium | discord | steam | obs-studio | mangohud | gamescope | openrgb | waydroid | flatpak | scrcpy | code | jdk21-openjdk | kotlin | gradle | nodejs | npm | yarn | android-tools | vlc | gimp | libreoffice-fresh)
+      APPROVED_OPTIONAL_PKGS+=("$opt_pkg")
+      ;;
+    *)
+      nox_die "Pacote opcional fora do catalogo confiavel Nox: ${opt_pkg}"
+      ;;
+  esac
+done
+
+if ((${#APPROVED_OPTIONAL_PKGS[@]} > 0)); then
+  nox_step "Instalando pacotes opcionais selecionados pelo usuario" "${APPROVED_OPTIONAL_PKGS[*]}"
+  pacman -S --needed --noconfirm "${APPROVED_OPTIONAL_PKGS[@]}"
+else
+  nox_info "Nenhum pacote opcional extra selecionado (perfil Nox Padrao limpo)."
+fi
 
 nox_info "Stack desktop base instalado e auditado com sucesso."

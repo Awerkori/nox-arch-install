@@ -11,6 +11,7 @@ fi
 
 nox_wait_pacman_lock
 
+nox_step "Instalando NetworkManager, iwd e BBR" "networkmanager, iwd"
 pacman -S --needed --noconfirm networkmanager iwd iw ethtool
 
 # Ensure only NetworkManager manages Wi-Fi via iwd backend (do not enable standalone iwd.service)

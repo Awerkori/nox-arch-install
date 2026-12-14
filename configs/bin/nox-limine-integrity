@@ -45,8 +45,17 @@ if [[ ! -f "$CONF" ]]; then
 fi
 
 _is_config_normalized() {
-  ! grep -Eq '^[[:space:]]*//linux-cachyos$|^[[:space:]]*///[0-9]+[[:space:]]*\||^[[:space:]]*/\+Snapshots\b' "$CONF" || return 1
+  local def_kernel="linux-cachyos"
+  if [[ -f /etc/nox-archinstall/default-kernel ]]; then
+    local k_val
+    k_val="$(tr -d '[:space:]' </etc/nox-archinstall/default-kernel 2>/dev/null || true)"
+    [[ -n "$k_val" ]] && def_kernel="$k_val"
+  fi
+  ! grep -Eq "^[[:space:]]*//${def_kernel}\$|^[[:space:]]*///[0-9]+[[:space:]]*\\||^[[:space:]]*/\\+Snapshots\\b" "$CONF" || return 1
   if grep -Eq '^[[:space:]]*/\+Arch Linux' "$CONF" && ! grep -Eq '^[[:space:]]*//Project Nox$' "$CONF"; then
+    return 1
+  fi
+  if grep -Eq '^[[:space:]]*//linux-cachyos-eac$' "$CONF"; then
     return 1
   fi
   if [[ -f "${ESP}/nox-limine-wallpaper.png" ]] && grep -q '^wallpaper: boot():/nox-limine-wallpaper\.png#' "$CONF"; then

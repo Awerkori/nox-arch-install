@@ -46,6 +46,9 @@
   "audio": {
     "fuxi_h3": {
       "card_id": "FuxiH3",
+      "usb_vendor_id": "040b",
+      "usb_product_id": "0897",
+      "alsa_input_node": "alsa_input.usb-XiiSound_Technology_Corporation_Fuxi-H3-00.mono-fallback",
       "vendor_match": "XiiSound",
       "model_match": "Fuxi-H3",
       "preferred_profile": "output:iec958-stereo+input:mono-fallback",
@@ -53,6 +56,17 @@
       "mixer_control_name": "PCM Playback Volume",
       "mixer_control_index": 1,
       "mixer_digital_value": 100
+    }
+  },
+  "peripherals": {
+    "gamepad_8bitdo_u2w": {
+      "name": "8BitDo Ultimate 2 Wireless",
+      "usb_vendor_id": "2dc8",
+      "dinput_product_id": "6012",
+      "xinput_product_id": "310b",
+      "receiver_idle_product_id": "6013",
+      "dinput_boot_combo": "B + Home",
+      "udev_rule": "/etc/udev/rules.d/71-8bitdo-u2w.rules"
     }
   },
   "network": {

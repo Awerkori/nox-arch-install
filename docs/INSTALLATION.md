@@ -1,10 +1,10 @@
-# Guia de Instalação Passo a Passo — Nox Archinstall (`v1.0.1` Estável)
+# Guia de Instalação Passo a Passo — Nox Archinstall (`v1.1.0`)
 
 Este guia explica, do começo ao fim e sem exigir experiência avançada com o `archinstall`, como instalar o **Nox Archinstall (Project Nox)** a partir da mídia oficial do Arch Linux mantendo verificação criptográfica de integridade em todos os estágios.
 
 O fluxo completo resume-se a:
 
-> **ISO oficial do Arch Linux → Conexão com a Internet → Comando Oficial Verificado (SHA-256) → `[1/4]` Seleção do Disco → `[2/4]` Confirmação do Disco → `[3/4]` Usuário → `[4/4]` Senha → Confirmação Destrutiva Final → Instalação Automática → Reinicialização.**
+> **ISO oficial do Arch Linux → Conexão com a Internet → Comando Oficial Verificado (SHA-256) → Assistente TUI Obsidian Purple (Diagnóstico de Rede → Disco + Confirmação → Usuário + Senha → Hostname, Idioma, Teclado, Fuso, CPU e Bootloader Limine → Resumo e Confirmação Destrutiva Final) → Progresso em Tempo Real (`1/13`–`13/13`) → Reinicialização.**
 
 ---
 
@@ -81,17 +81,17 @@ curl -I https://archlinux.org
 ## 3. Cadeia de Confiança e Comando Oficial de Instalação
 
 > **Estado das versões no GitHub:**
-> - **Release estável atual (`v1.0.2` — `Latest` e Imutável):** publicada em [`releases/tag/v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2) com cadeia verificada em [`manifests/release.json`](../manifests/release.json) e notas em [`RELEASE-NOTES-v1.0.2.md`](RELEASE-NOTES-v1.0.2.md). **Este é o comando oficial vigente para execução imediata na ISO.**
-> - **Releases anteriores preservadas (`v1.0.1` e `v1.0.0`):** mantidas intactas para referência histórica em [`releases/tag/v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1) e [`releases/tag/v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0).
+> - **Versão atual (`v1.1.0`):** release oficial publicada em [`releases/tag/v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0), notas em [`RELEASE-NOTES-v1.1.0.md`](RELEASE-NOTES-v1.1.0.md) e manifesto [`manifests/release.json`](../manifests/release.json).
+> - **Releases históricas preservadas (`v1.0.2`, `v1.0.1` e `v1.0.0`):** mantidas intactas para referência histórica.
 
-### Comando Oficial Verificado — Release Estável Publicada `v1.0.2` (Vigente)
+### Comando Oficial Verificado — Versão `v1.1.0`
 
-| Artefato (`v1.0.2` Publicada) | Origem Congelada | SHA-256 Verificado |
+| Artefato (`v1.1.0`) | Origem Congelada | SHA-256 Verificado |
 |---|---|---|
-| `nox-install.py` | [`releases/download/v1.0.2/nox-install.py`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.0.2/nox-install.py) | `6d0bf5a220badb5c67d057d7ae81947ff90fca6011c4de4b7a2f442bf8042ddf` |
-| `user_configuration.json` | [`releases/download/v1.0.2/user_configuration.json`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.0.2/user_configuration.json) | `c7c27cbb719d2dce415c68b2c1926fcafd4656045cfe966ebb3331fb2ffe8775` |
-| `nox-archinstall-payload-v1.0.2.tar.gz` | [`releases/download/v1.0.2/nox-archinstall-payload-v1.0.2.tar.gz`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.0.2/nox-archinstall-payload-v1.0.2.tar.gz) | `723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774` |
-| `nox-archinstall-payload-v1.0.2.tar.gz.sha256` | [`releases/download/v1.0.2/nox-archinstall-payload-v1.0.2.tar.gz.sha256`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.0.2/nox-archinstall-payload-v1.0.2.tar.gz.sha256) | `249dd2367c6b7bec1f7145b798a8577f8988f0c2c02ef8603c61f27d71969d1f` |
+| `nox-install.py` | [`releases/download/v1.1.0/nox-install.py`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-install.py) | `eabf47192b44e68a21fa2d91895999f6b788ddae3cf8b4e80bb74d820d86b5d9` |
+| `user_configuration.json` | [`releases/download/v1.1.0/user_configuration.json`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/user_configuration.json) | `acf42fdf968d17d50d2f35026aee80e3ae897edc850c567dfa9d684391114921` |
+| `nox-archinstall-payload-v1.1.0.tar.gz` | [`releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz) | `d7169aba595a483848193598dc35d7409e78c62ace35327e77caab3f3065951c` |
+| `nox-archinstall-payload-v1.1.0.tar.gz.sha256` | [`releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz.sha256`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz.sha256) | `41ce9d306293775ba0f73ba7872c54d67808f8c68dbf2c4a6dc3bbe44f91d8d7` |
 
 > **AVISO DESTRUTIVO:** O disco selecionado durante a instalação será **formatado integralmente** e **todos os dados existentes serão apagados permanentemente**.
 
@@ -99,24 +99,25 @@ Execute na ISO oficial do Arch Linux (**recomendado**, usando diretório tempor�
 
 ```bash
 sh -c 'set -eu; d=$(umask 077; mktemp -d); trap "rm -rf \"$d\"" EXIT INT TERM; \
-curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.0.2/nox-install.py -o "$d/nox-install.py"; \
-printf "%s  %s/nox-install.py\n" "6d0bf5a220badb5c67d057d7ae81947ff90fca6011c4de4b7a2f442bf8042ddf" "$d" | sha256sum -c -; \
-curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.0.2/user_configuration.json -o "$d/nox-cfg.json"; \
-printf "%s  %s/nox-cfg.json\n" "c7c27cbb719d2dce415c68b2c1926fcafd4656045cfe966ebb3331fb2ffe8775" "$d" | sha256sum -c -; \
+curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-install.py -o "$d/nox-install.py"; \
+printf "%s  %s/nox-install.py\n" "eabf47192b44e68a21fa2d91895999f6b788ddae3cf8b4e80bb74d820d86b5d9" "$d" | sha256sum -c -; \
+curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/user_configuration.json -o "$d/nox-cfg.json"; \
+printf "%s  %s/nox-cfg.json\n" "acf42fdf968d17d50d2f35026aee80e3ae897edc850c567dfa9d684391114921" "$d" | sha256sum -c -; \
 umask 022; python3 "$d/nox-install.py" --config "$d/nox-cfg.json"'
 ```
 
 > **Nota sobre `umask` e modelo de confiança:** O download é feito em subshell com `umask 077` para manter os temporários restritos (`0600`), os dois arquivos passam por `sha256sum -c -` antes de executar código Python, e `umask 022` é garantido antes de invocar o `archinstall`. Sem chave pública offline pré-instalada na ISO do Arch Linux, a autenticidade apoia-se em HTTPS/TLSv1.2+ sem downgrade para HTTP e pinagem criptográfica SHA-256 explícita.
 
-### Cadeia Acíclica `v1.0.2` e Releases Anteriores Preservadas (`v1.0.1` e `v1.0.0`)
+### Cadeia Acíclica `v1.1.0` e Releases Anteriores Preservadas (`v1.0.2`, `v1.0.1` e `v1.0.0`)
 
-A cadeia congelada completa da **`v1.0.2`** (`Latest` em [`manifests/release.json`](../manifests/release.json)) utiliza (`i` `761725f7279fc11b086f76ab806bef204aec5eba` → `bootstrap/nox-install.py` `f9f6c46ba7461d5b6166d34706a5bd868ad628c6` → `user_configuration.json` `e50bab32d642dee85ede329100ba451d2f82f491` → `nox-archinstall-payload-v1.0.2.tar.gz`) com isolamento interno de `umask 022`:
-- `i`: `a517cb46a9a1079a1370234dd1be6c9b37a87782be055364932ed58571e7ba05`
-- `nox-install.py`: `6d0bf5a220badb5c67d057d7ae81947ff90fca6011c4de4b7a2f442bf8042ddf`
-- `user_configuration.json`: `c7c27cbb719d2dce415c68b2c1926fcafd4656045cfe966ebb3331fb2ffe8775`
-- `nox-archinstall-payload-v1.0.2.tar.gz`: `723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774` (`sha256` `.sha256`: `249dd2367c6b7bec1f7145b798a8577f8988f0c2c02ef8603c61f27d71969d1f`)
+A cadeia congelada completa da **`v1.1.0`** em [`manifests/release.json`](../manifests/release.json) utiliza (`i` `eed4d6b7a7ed15b9d1c277f8ed480f9b5d84546e` → `bootstrap/nox-install.py` `eb51c51ea8ed1cc1b05faa4fdd9a843c4754ff3d` → `user_configuration.json` `ee5dd2a4cfe9d3cab717f797fd881f8c340d9e7b` → `nox-archinstall-payload-v1.1.0.tar.gz`) com isolamento interno de `umask 022`:
+- `i`: `bb0103f18d83f9c0b7b94c8a4d479e2cdb40a1600f8e2a316ac8d94ab691560e`
+- `nox-install.py`: `eabf47192b44e68a21fa2d91895999f6b788ddae3cf8b4e80bb74d820d86b5d9`
+- `user_configuration.json`: `acf42fdf968d17d50d2f35026aee80e3ae897edc850c567dfa9d684391114921`
+- `nox-archinstall-payload-v1.1.0.tar.gz`: `d7169aba595a483848193598dc35d7409e78c62ace35327e77caab3f3065951c` (`sha256` `.sha256`: `41ce9d306293775ba0f73ba7872c54d67808f8c68dbf2c4a6dc3bbe44f91d8d7`)
 
 Para conferência histórica, os digests originais das releases anteriores permanecem intactos:
+- **`v1.0.2`** ([`releases/tag/v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2)): `i` `a517cb46a9a1079a1370234dd1be6c9b37a87782be055364932ed58571e7ba05` (commit `761725f7279fc11b086f76ab806bef204aec5eba`), `nox-install.py` `6d0bf5a220badb5c67d057d7ae81947ff90fca6011c4de4b7a2f442bf8042ddf` (commit `f9f6c46ba7461d5b6166d34706a5bd868ad628c6`), `user_configuration.json` `c7c27cbb719d2dce415c68b2c1926fcafd4656045cfe966ebb3331fb2ffe8775` (commit `e50bab32d642dee85ede329100ba451d2f82f491`), `nox-archinstall-payload-v1.0.2.tar.gz` `723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774` (`.sha256` `249dd2367c6b7bec1f7145b798a8577f8988f0c2c02ef8603c61f27d71969d1f`)
 - **`v1.0.1`** ([`releases/tag/v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1)): `nox-install.py` `fa6c2a3b1ee86cd60976857555326bf6a63c341914e9c061f557a62a74e03b47`, `user_configuration.json` `9cb32121cb9a87b54b7c07749a92d3b8cb6cffcf6e4dadc502f3fa9a3da3a867`, `nox-archinstall-payload-v1.0.1.tar.gz` `52008f9c454c8b39c91d6e51b3546f6a76546f021c3c6a0850dc7a55d5bf92b2`
 - **`v1.0.0`** ([`releases/tag/v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0)):
 - `nox-install.py`: `fce3f9a83e2b8c13666cf583f143096de37b8dd312e59dd8c6af4acbabb82f10`
@@ -131,31 +132,26 @@ Para conferência histórica, os digests originais das releases anteriores perma
 
 ---
 
-## 4. As 4 Etapas Numeradas e Confirmação Destrutiva Final
+## 4. Assistente TUI Obsidian Purple, Personalizações e Retomada Segura
 
-> **AVISO CRÍTICO:** O disco selecionado na etapa `[1/4]` terá **todas as suas partições e dados apagados permanentemente**. Nunca tente adivinhar qual disco escolher.
+> **AVISO CRÍTICO:** O disco selecionado na etapa de armazenamento terá **todas as suas partições e dados apagados permanentemente**. Nunca tente adivinhar qual disco escolher.
 
-### 4.1. Como identificar o SSD correto na lista (`[1/4]`)
-O assistente exibe cada disco elegível com quatro informações claras:
-1. **Tipo e barramento:** `[INTERNO]` vs `[USB/REMOVIVEL]` e o protocolo (`[nvme]`, `[sata]`, `[usb]`). O pendrive da própria ISO do Arch Linux já é filtrado automaticamente para não aparecer como destino.
-2. **Caminho do dispositivo:** por exemplo, `/dev/nvme0n1` ou `/dev/sda`.
-3. **Capacidade total em GiB:** por exemplo, `(931.5 GiB)` para um SSD de 1 TB ou `(465.8 GiB)` para um SSD de 500 GB.
-4. **Modelo físico e identificador persistente (`by-id`):** por exemplo, `Kingston KC3000`, `WD Black SN770`, `Samsung SSD 980`.
-
-### 4.2. Dupla confirmação de segurança (`[1/4]`, `[2/4]` e confirmação final)
-Para evitar qualquer formatação acidental por erro de digitação:
-1. **Escolha do SSD (`[1/4]`):** digite o **número** correspondente ao SSD na lista (por exemplo, `1`) — nenhum disco é selecionado automaticamente se você apenas apertar `Enter`.
-2. **Confirmação destrutiva do dispositivo (`[2/4]`):** o assistente mostra o resumo do disco escolhido e exige que você **digite exatamente o nome curto do dispositivo** (por exemplo, `nvme0n1` ou `vda`). Se o texto digitado não coincidir, a instalação é cancelada imediatamente sem alterar nada.
-3. **Confirmação final antes de formatar:** após informar usuário e senha, o assistente apresenta o quadro **`RESUMO FINAL ANTES DE FORMATAR`** e pergunta `Confirmar e iniciar a instalacao agora? [s/N]:`. Nenhuma partição é tocada antes de você responder `s` nessa última confirmação.
+Na `v1.1.0`, o assistente TUI em `curses` (com fallback em menu texto `--no-tui` / `NO_COLOR`) mantém a experiência simples, equilibrada e rápida do Project Nox, com o perfil padrão (**`linux-cachyos` único + Limine + Snapper + Umbriel/Noctalia**) pré-configurado:
+1. **Disco de Destino:** lista SSDs elegíveis (`>= 20 GiB`, protegendo discos montados/ISO) e exige digitar exatamente o nome curto do dispositivo (`nvme0n1`/`vda`).
+2. **Conta de Usuário & Senha:** usuário padrão com `sudo` automático (`wheel`, `root` bloqueado) e senha oculta armazenada apenas em `tmpfs` (`0700`/`0600`).
+3. **Nome do Computador (Hostname):** editável livremente (sugestão padrão `Nox-Device-PC`).
+4. **Idioma, Teclado e Fuso Horário:** presets + entrada manual validada (`en_CA.UTF-8`, `us-acentos`, `America/Sao_Paulo` como padrões).
+5. **Opções Adicionais (Discreto / Opcional):** agrupa aplicativos opcionais categorizados (todos desmarcados por padrão), compressão Btrfs (`zstd` / `zstd:1` / `zstd:6`) + `@swap`, perfil CPU/periféricos e diagnóstico de rede + resumo técnico (incluindo suporte futuro a múltiplos kernels no Limine e guia [`KERNELS-AND-EAC.md`](KERNELS-AND-EAC.md); GRUB/`systemd-boot` explicados em [`BOOTLOADER-ROADMAP.md`](BOOTLOADER-ROADMAP.md)).
+6. **Resumo Final, Progresso Real & Retomada (`--resume-chroot`):** confirma escolhas antes de formatar, acompanha as 13 etapas (`00-preflight`–`90-first-boot`) via `/var/lib/nox-archinstall/progress.jsonl`, grava logs em `/var/log/nox-archinstall/stages/` e permite retomada segura sem reformatar.
 
 ---
 
 ## 5. Usuário, Senha e Privilégios (`sudo`)
 
-Nas etapas `[3/4]` e `[4/4]`:
+Na etapa de conta:
 
-1. **Nome de usuário (`[3/4]`):**
-   - Digite o nome do seu usuário principal em letras minúsculas (por exemplo, `awerkori`).
+1. **Nome de usuário:**
+   - Digite o nome do seu usuário principal em letras minúsculas (por exemplo, `noxuser`).
    - O nome deve começar com letra minúscula ou `_` e conter apenas letras minúsculas, números, `_` ou `-` (máximo de 32 caracteres). Contas reservadas como `root`, `greeter` ou `noxbuild` são recusadas.
 2. **Definição e confirmação da senha (`[4/4]`):**
    - Digite sua senha e pressione `Enter`; em seguida, digite a mesma senha novamente para confirmar.
@@ -188,7 +184,7 @@ Nenhuma configuração manual é necessária após reiniciar:
    - O wallpaper animado entra em execução via `mpvpaper`.
    - Se os dois monitores de referência (Samsung Odyssey G5 em `DP-1` e AOC vertical em `HDMI-A-1`) estiverem conectados, o `nox-display-profile` aplica automaticamente as resoluções (`2560x1440@165Hz` e `1920x1080@100Hz` rotacionado a 90°) e sincroniza a animação entre ambos.
 4. **Atalhos principais para começar a usar:**
-   - `Super` ou `Super + R`: abre o **Launcher minimalista** do Noctalia (`Firefox`, `kitty`, `Luciole`, `ProtonPlus`, ou digite `/tools` para ferramentas técnicas).
+   - `Super` ou `Super + R`: abre o **Launcher minimalista** do Noctalia (`Firefox`, `kitty`, `Luciole`, `ProtonPlus` e apps convencionais na lista inicial limpa; digite o nome de ferramentas Java/SDK, jogos da Steam ou apps Waydroid para encontrá-los diretamente na pesquisa normal ou use `/tools`).
    - `Super + Q`: abre o terminal **Kitty** (exibindo o painel `nox-fastfetch`).
    - `Super + E` ou `Ctrl + E`: abre o gerenciador de arquivos **Luciole**.
    - `Super + C`: fecha a janela focada.
@@ -202,4 +198,4 @@ Nenhuma configuração manual é necessária após reiniciar:
    systemctl --failed
    systemctl --user --failed
    ```
-   Para verificações adicionais de hardware físico (GPU, áudio Fuxi H3, Wi-Fi AX210, Topgrade) e ativação futura do Secure Boot, consulte [`docs/POST_INSTALL_CHECKS.md`](POST_INSTALL_CHECKS.md) e [`docs/SECURE-BOOT-MSI.md`](SECURE-BOOT-MSI.md).
+   Para verificações adicionais de hardware físico (GPU, monitores 165/100 Hz, áudio Fuxi H3, controle 8BitDo U2W, Wi-Fi AX210, atualizações `pacman`/`paru`) e ativação futura do Secure Boot, consulte [`docs/POST_INSTALL_CHECKS.md`](POST_INSTALL_CHECKS.md) e [`docs/SECURE-BOOT-MSI.md`](SECURE-BOOT-MSI.md).

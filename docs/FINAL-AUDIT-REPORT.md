@@ -1,37 +1,41 @@
-# Relatório Final de Auditoria de Engenharia, Hardening de Segurança e Homologação — Nox Archinstall (`v1.0.1` + Preparação `v1.0.2`)
+# Relatório Final de Auditoria de Engenharia, Hardening de Segurança e Homologação — Nox Archinstall (`v1.1.0` + Histórico `v1.0.1` / `v1.0.2`)
 
 > **Histórico e versões:**
 > - Pré-release [`v1.0.0-rc10`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0-rc10): preservada integralmente em [`docs/history/FINAL-AUDIT-REPORT-v1.0.0-rc10.md`](history/FINAL-AUDIT-REPORT-v1.0.0-rc10.md).
 > - Release estável publicada [`v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0): documentada em [`docs/history/FINAL-AUDIT-REPORT-v1.0.0.md`](history/FINAL-AUDIT-REPORT-v1.0.0.md) (artefatos, tag e commit `73c21a171e4c672662feb35756dd7c46e54036c2` preservados sem alteração retroativa).
-> - Release estável publicada vigente (`Latest` / Imutável): [`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1) ([PR #1](https://github.com/Awerkori/nox-arch-install/pull/1), commit `efc8e9018a2c4bf15ff3493af1f36d0b7eddc84a`, payload SHA-256 `52008f9c454c8b39c91d6e51b3546f6a76546f021c3c6a0850dc7a55d5bf92b2`).
-> - Revisão atual publicada (`Latest` / Imutável): [`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2) ([PR #3](https://github.com/Awerkori/nox-arch-install/pull/3), commit `badeda3120d107c0a43deab53c25c808cd38f1f5`) — integra `discord-game-presence` (`0.2-1`, AUR), serviço `--user` por usuário humano e suporte AUR a `checkdepends` + `validpgpkeys` isolados, com evidências em [`docs/evidence/v1.0.2/`](evidence/v1.0.2/MANIFEST.sha256) e [`docs/RELEASE-NOTES-v1.0.2.md`](RELEASE-NOTES-v1.0.2.md).
+> - Release estável publicada [`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1) ([PR #1](https://github.com/Awerkori/nox-arch-install/pull/1), commit `efc8e9018a2c4bf15ff3493af1f36d0b7eddc84a`, payload SHA-256 `52008f9c454c8b39c91d6e51b3546f6a76546f021c3c6a0850dc7a55d5bf92b2`).
+> - Release estável publicada [`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2) ([PR #3](https://github.com/Awerkori/nox-arch-install/pull/3), commit `badeda3120d107c0a43deab53c25c808cd38f1f5`) — integra `discord-game-presence` (`0.2-1`, AUR), serviço `--user` por usuário humano e suporte AUR a `checkdepends` + `validpgpkeys` isolados, com evidências em [`docs/evidence/v1.0.2/`](evidence/v1.0.2/MANIFEST.sha256) e [`docs/RELEASE-NOTES-v1.0.2.md`](RELEASE-NOTES-v1.0.2.md).
+> - Release estável publicada **[`v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0)** ([PR #5](https://github.com/Awerkori/nox-arch-install/pull/5)): implementa integralmente o refinamento final (TUI Obsidian Purple enxuta com `Opções Adicionais` discretas, kernel único `linux-cachyos` com infraestrutura futura multi-kernel no Limine e guia EAC v2, remoção completa do Topgrade preservando `pacman`/`paru` + Snapper, reprodução visual do Noctalia, monitores Samsung `165 Hz` + AOC `100 Hz` no Umbriel, regras Fuxi H3, permissões DInput 8BitDo U2W e filtro inteligente do launcher Noctalia com lista inicial limpa e pesquisa global sem duplicatas) em [`docs/RELEASE-NOTES-v1.1.0.md`](RELEASE-NOTES-v1.1.0.md).
 
 ---
 
-## 1. Identificação da Revisão Analisada (`v1.0.2` — Publicada em `main` como `Latest`)
+## 1. Identificação da Versão Analisada (`v1.1.0` Candidata + Cadeias Preservadas)
 
 - **Projeto:** Nox Archinstall / Project Nox (`https://github.com/Awerkori/nox-arch-install`)
-- **Versão vigente publicada (`Latest`):** `v1.0.2` (`immutable: true`)
-- **Integração:** [PR #3](https://github.com/Awerkori/nox-arch-install/pull/3) (`feat/discord-game-presence-v1.0.2` integrado em `main` no commit `badeda3120d107c0a43deab53c25c808cd38f1f5`)
-- **ISO oficial homologada:** `archlinux-2026.11.01-x86_64.iso` (`SHA-256: 01bcdcf01af2f7d58f2794899c834770d25c9bfc945bd092b32bb66672a4a216`, `archinstall 4.5`)
+- **Versão em validação (`v1.1.0`):** branch `feat/v1.1.0-installer-refinement` (manifesto em [`manifests/release.json`](../manifests/release.json), schema v2)
+- **ISO oficial homologada:** `archlinux-2026.11.01-x86_64.iso` (`v1.0.1`/`v1.0.2`) e ISO oficial Arch Linux `archlinux-x86_64.iso` (`archinstall 4.5` — homologação `v1.1.0`)
 - **Manifesto de integridade:** [`manifests/release.json`](../manifests/release.json) (schema v2)
 - **Evidências públicas sanitizadas:** [`docs/evidence/v1.0.1/`](evidence/v1.0.1/MANIFEST.sha256) e [`docs/evidence/v1.0.2/`](evidence/v1.0.2/MANIFEST.sha256)
 
-### Cadeia Acíclica de Commits Imutáveis e Hashes SHA-256 (`v1.0.2` Congelada em `manifests/release.json`)
+### Cadeia Acíclica de Commits Imutáveis e Hashes SHA-256 (`v1.1.0` em `manifests/release.json`)
 
 | Estágio | Artefato | Commit de Origem Imutável | SHA-256 |
 |---|---|---|---|
-| **Estágio 1 (Iniciador)** | [`i`](../i) | `761725f7279fc11b086f76ab806bef204aec5eba` | `a517cb46a9a1079a1370234dd1be6c9b37a87782be055364932ed58571e7ba05` |
-| **Estágio 2 (Bootstrap)** | [`bootstrap/nox-install.py`](../bootstrap/nox-install.py) | `f9f6c46ba7461d5b6166d34706a5bd868ad628c6` | `6d0bf5a220badb5c67d057d7ae81947ff90fca6011c4de4b7a2f442bf8042ddf` |
-| **Estágio 3 (Configuração)** | [`user_configuration.json`](../user_configuration.json) | `e50bab32d642dee85ede329100ba451d2f82f491` | `c7c27cbb719d2dce415c68b2c1926fcafd4656045cfe966ebb3331fb2ffe8775` |
-| **Estágio 4 (Payload)** | `nox-archinstall-payload-v1.0.2.tar.gz` | `e50bab32d642dee85ede329100ba451d2f82f491` | `723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774` |
-| **Arquivo `.sha256`** | `nox-archinstall-payload-v1.0.2.tar.gz.sha256` | `—` | `249dd2367c6b7bec1f7145b798a8577f8988f0c2c02ef8603c61f27d71969d1f` |
+| **Estágio 1 (Iniciador)** | [`i`](../i) | `eed4d6b7a7ed15b9d1c277f8ed480f9b5d84546e` | `bb0103f18d83f9c0b7b94c8a4d479e2cdb40a1600f8e2a316ac8d94ab691560e` |
+| **Estágio 2 (Bootstrap)** | [`bootstrap/nox-install.py`](../bootstrap/nox-install.py) | `eb51c51ea8ed1cc1b05faa4fdd9a843c4754ff3d` | `eabf47192b44e68a21fa2d91895999f6b788ddae3cf8b4e80bb74d820d86b5d9` |
+| **Estágio 3 (Configuração)** | [`user_configuration.json`](../user_configuration.json) | `ee5dd2a4cfe9d3cab717f797fd881f8c340d9e7b` | `acf42fdf968d17d50d2f35026aee80e3ae897edc850c567dfa9d684391114921` |
+| **Estágio 4 (Payload)** | `nox-archinstall-payload-v1.1.0.tar.gz` | `ee5dd2a4cfe9d3cab717f797fd881f8c340d9e7b` | `d7169aba595a483848193598dc35d7409e78c62ace35327e77caab3f3065951c` |
+| **Arquivo `.sha256`** | `nox-archinstall-payload-v1.1.0.tar.gz.sha256` | `—` | `41ce9d306293775ba0f73ba7872c54d67808f8c68dbf2c4a6dc3bbe44f91d8d7` |
 
-*(Cadeia publicada e imutável da `v1.0.1` preservada: `i` `978c1f1892d19a42d3b1eb3bc0c2a9f1e9b093db` (`ebd6a651...`) → `bootstrap/nox-install.py` `46d3835b05ab43252454ce1648dd054f110857d5` (`fa6c2a3b...`) → `user_configuration.json` `83624813f3f32fd8608ee881b21b7ab6ec92cf3e` (`9cb32121...`) → `nox-archinstall-payload-v1.0.1.tar.gz` (`52008f9c...`), `.sha256` `c6d52792...`.)*
+*(Cadeia publicada e imutável da **`v1.0.2`** preservada: `i` `761725f7279fc11b086f76ab806bef204aec5eba` (`a517cb46a9a1079a1370234dd1be6c9b37a87782be055364932ed58571e7ba05`) → `bootstrap/nox-install.py` `f9f6c46ba7461d5b6166d34706a5bd868ad628c6` (`6d0bf5a220badb5c67d057d7ae81947ff90fca6011c4de4b7a2f442bf8042ddf`) → `user_configuration.json` `e50bab32d642dee85ede329100ba451d2f82f491` (`c7c27cbb719d2dce415c68b2c1926fcafd4656045cfe966ebb3331fb2ffe8775`) → `nox-archinstall-payload-v1.0.2.tar.gz` (`723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774`), `.sha256` `249dd2367c6b7bec1f7145b798a8577f8988f0c2c02ef8603c61f27d71969d1f`.)*
 
-### Validação Limpa da Revisão `v1.0.2` (`dev1-v102`)
-- **Instalação limpa (`ISO → vda`):** `EXIT_CODE=0`, `717` pacotes medidos (`102` explícitos, `615` dependências, `3` AUR via `pacman -Qm`: `luciole-git`, `topgrade-bin`, `discord-game-presence`), `0` ocorrências de `lookup self`.
-- **Login gráfico e reboot consecutivo (`boot1` + `boot2`):** `discord-game-presence.service` `enabled` por usuário (`~/.config/systemd/user/default.target.wants/` e `/etc/skel/`, ausente de `/etc/systemd/user/default.target.wants/`), `active` (`Loaded 25388 games`), `steam` e `discord` ausentes, `0` falhas (`system` e `user`), `nox-limine-integrity --verify` e `nox-secureboot-verify` `PASS`.
+*(Cadeia publicada e imutável da **`v1.0.1`** preservada: `i` `978c1f1892d19a42d3b1eb3bc0c2a9f1e9b093db` (`ebd6a651...`) → `bootstrap/nox-install.py` `46d3835b05ab43252454ce1648dd054f110857d5` (`fa6c2a3b...`) → `user_configuration.json` `83624813f3f32fd8608ee881b21b7ab6ec92cf3e` (`9cb32121...`) → `nox-archinstall-payload-v1.0.1.tar.gz` (`52008f9c...`), `.sha256` `c6d52792...`.)*
+
+### Validação Limpa da Revisão `v1.1.0` (QEMU/KVM OVMF SecBoot — Instalação Limpa + Boot 1 + Boot 2 + Testes Unitários)
+- **TUI PTY smoke + Instalação limpa (`ISO → vda` com `hostname=Nox-VM-Homolog`):** `TUI_HAS_NOX=True`, `TUI_HAS_MENU=True`, `TUI_HAS_EXTRAS=True`, `INSTALL_EXIT_CODE=0`, `13/13` etapas `.done`, `status.json = SUCCESS`, `progress.jsonl` populado, `install-choices.json` com `kernels=["linux-cachyos"]` e `optional_packages=[]`, `user_credentials.json` ausente de `/mnt/var/log/archinstall/`.
+- **Boot 1 (`linux-cachyos 7.3.8-1`, `0` falhas `systemd`):** `DEFAULT_SINGLE_KERNEL=PASS`, `NO_EXTRA_DEFAULT_KERNELS=PASS`, `LIMINE_INTEGRITY=PASS`, `SBCTL_STAGE3=PASS`, `TOPGRADE_ABSENT=PASS`, `TOPGRADE_BIN_ABSENT=PASS`, `TOPGRADE_WRAPPER_ABSENT=PASS`, `TOPGRADE_DIR_ABSENT=PASS`, `UNREQUESTED_APPS_ABSENT=PASS`, teste real multi-kernel (`pacman -S linux-lts` → `MULTI_KERNEL_ADD=PASS` mantendo `default_entry: Arch Linux/Project Nox` + remoção limpa `pacman -Rns linux-lts` removendo `//linux-lts`), transação `paru -S ed` + remoção com Snapper PRE/POST máx. 2 snapshots (`#5`/`#6`, `#7`/`#8`) + `LIMINE_POST_TXN=PASS` + `SBCTL_POST_TXN=PASS`, `noctalia config validate` `PASS` (`background_opacity = 0.0`, dock limpo), `umbriel config validate` `PASS` (`VM_NO_FORCED_90=PASS`, fixture Samsung/AOC emitindo `2560x1440@164.835` e `1920x1080@100`), regras Fuxi H3 (`040b:0897`) e 8BitDo (`2dc8:6012`), filtro inteligente e pesquisa global Noctalia (`LAUNCHER_GLOBAL_TRUE=PASS`, `nox-launcher-filter.path` `enabled`/`active`, `AUTO_PATH_WATCHER=PASS`, `NEW_APP_VISIBLE=PASS`, `SEARCH_STEAM_GAME=PASS`, `SEARCH_WAYDROID_APP=PASS`, `SEARCH_JAVA_TOOL=PASS`, `SEARCH_KOTLIN_TOOL=PASS`, `SEARCH_ANDROID_DISAMBIG=PASS`, `SEARCH_NO_DUPLICATES=PASS`, `SAFE_LAUNCH_DRYRUN=PASS`, `ALLOW_EXCEPTION=PASS`, `ALLOW_NO_DUPLICATE_IN_SEARCH=PASS`, `MAIN_APPS_VISIBLE=PASS`).
+- **Boot 2 consecutivo:** `BOOT2_LIMINE=PASS`, `BOOT2_NOCTALIA=PASS`, `BOOT2_UMBRIEL=PASS`, `BOOT2_ALLOW_PERSIST=PASS`, `BOOT2_STEAM_HIDDEN_PERSIST=PASS`, `BOOT2_WAYDROID_HIDDEN_PERSIST=PASS`, `BOOT2_SEARCH_PERSIST=PASS`, `BOOT2_UDEV_PERSIST=PASS`, `0` falhas `systemd`.
+- **Suite unitária e de contratos:** `74/74` testes aprovados (`tests/unit/test_nox.py`).
 
 ---
 
@@ -157,9 +161,10 @@ Todas as evidências abaixo foram verificadas quanto à ausência de senhas, tok
 Os itens abaixo dependem exclusivamente do hardware físico de destino (`PENDENTE-HARDWARE`, procedimento detalhado em [`docs/POST_INSTALL_CHECKS.md`](POST_INSTALL_CHECKS.md)):
 
 - [ ] **GPU ASRock AMD Radeon RX 9060 XT:** aceleração Vulkan/RADV real (`vulkaninfo`, `rocm-smi-lib`, `btop` GPU meter) e vídeo GOP no POST com Secure Boot ativo.
-- [ ] **Monitores Samsung Odyssey G5 (`DP-1`, `2560x1440@165Hz`) + AOC 24B35 (`HDMI-A-1`, `1920x1080@100Hz` vertical `90°`):** alinhamento `[2560, -350]` e travessia contínua do cursor.
+- [ ] **Monitores Samsung Odyssey G5 (`DP-1`, `2560x1440@165Hz`) + AOC 24B35 (`HDMI-A-1`, `1920x1080@100Hz` vertical `90°`):** alinhamento `[2560, -350]` e confirmação presencial das taxas reais de `165 Hz` e `100 Hz` após login físico (a VM QEMU valida apenas saída `Virtual-1` e simulação sobre `--input-json`).
 - [ ] **Placa Wi-Fi / Bluetooth Intel AX210 (`iwlwifi` + `iwd`):** conexão Wi-Fi real, `regdomain BR` e pareamento Bluetooth A2DP.
-- [ ] **Headset HAVIT Fuxi H3:** ciclo real de conexão USB/2.4GHz validando `nox-fuxi-h3-fix` (`PCM Playback Volume` = 100 e unmute de captura).
+- [ ] **Headset HAVIT Fuxi H3:** teste físico prolongado no dongle `040b:0897` confirmando estabilidade sem suspensão USB (`power/control=on`) nem suspensão de microfone no WirePlumber (`session.suspend-timeout-seconds = 0`), além de `PCM Playback Volume` = 100.
+- [ ] **Controle 8BitDo Ultimate 2 Wireless:** pareamento/inicialização física em modo DInput (`B + Home` fora da base) validando botões traseiros (`PL`/`PR`), `L4`/`R4` e giroscópio no Steam Input (a VM valida apenas presença e sintaxe de `/etc/udev/rules.d/71-8bitdo-u2w.rules`).
 - [ ] **Microfone analógico P2:** detecção e seleção padrão no WirePlumber sem dispositivo virtual residual.
 - [ ] **Teclado AULA F75:** layout `us(intl)` e cedilha (`' + c → ç`) sem chattering.
 - [ ] **Secure Boot efetivamente ativo na UEFI da MSI PRO B650M-P (`MS-7E27`, BIOS `1.I2`):** execução presencial das Fases A–E de [`docs/SECURE-BOOT-MSI.md`](SECURE-BOOT-MSI.md), política `FQ0001` (`Deny Execute`) e rejeição física de mídia não assinada.

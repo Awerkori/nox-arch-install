@@ -2,7 +2,15 @@
 # User session initializer: display profile, dark mode, Noctalia animated/lockscreen layout, Firefox Pure CSS, XDG mime, Fuxi H3.
 set -Eeuo pipefail
 
-# 1. Generate dynamic display outputs.toml for Umbriel
+# 1. Generate dynamic display outputs.toml for Umbriel (wait briefly for live compositor outputs)
+if command -v umbriel >/dev/null 2>&1 && [[ -n "${UMBRIEL_SOCKET:-}" ]]; then
+  for _ in $(seq 1 15); do
+    if umbriel outputs --json >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.25
+  done
+fi
 /usr/local/libexec/nox/nox-display-profile || true
 if command -v umbriel >/dev/null 2>&1 && [[ -n "${UMBRIEL_SOCKET:-}" ]]; then
   umbriel msg config-reload >/dev/null 2>&1 || true
@@ -109,17 +117,10 @@ if command -v xdg-settings >/dev/null 2>&1 && [[ -f /usr/share/applications/fire
   xdg-settings set default-web-browser firefox.desktop >/dev/null 2>&1 || true
 fi
 
-# 6. Seed missing topgrade drop-ins without overwriting user preferences
-if [[ -d /etc/skel/.config/topgrade.d ]]; then
-  mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/topgrade.d"
-  for tgcfg in /etc/skel/.config/topgrade.d/*.toml; do
-    [[ -f "$tgcfg" ]] || continue
-    base="$(basename "$tgcfg")"
-    if [[ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/topgrade.d/${base}" ]]; then
-      install -m 0644 "$tgcfg" "${XDG_CONFIG_HOME:-$HOME/.config}/topgrade.d/${base}"
-    fi
-  done
-fi
-
-# 7. Dynamic Fuxi H3 fix (skips cleanly if headset absent)
+# 6. Dynamic Fuxi H3 fix (skips cleanly if headset absent)
 /usr/local/libexec/nox/nox-fuxi-h3-fix >/dev/null 2>&1 || true
+
+# 7. Sync smart Noctalia launcher visibility rules (non-destructive)
+if [[ -x /usr/local/libexec/nox/nox-launcher-filter ]]; then
+  /usr/local/libexec/nox/nox-launcher-filter sync >/dev/null 2>&1 || true
+fi

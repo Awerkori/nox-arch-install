@@ -1,27 +1,57 @@
 #!/usr/bin/env python3
-"""List hidden technical system tools for Noctalia's global search dmenu provider.
+"""Index Nox-hidden apps/tools for Noctalia's un-prefixed global search & /tools.
 
-Reads ~/.local/share/applications/*.desktop entries marked NoDisplay=true and
-resolves their corresponding system /usr/share/applications/<id> metadata so
-technical tools stay out of the initial launcher list while remaining searchable
-and launchable by name whenever installed.
+Reads both XDG user overlays and hidden user-native entries (such as Steam game
+shortcuts, Waydroid Android exports, Java consoles, Android SDK helpers, and
+technical tools managed by nox-launcher-filter) so initial launcher view stays
+clean while every hidden entry remains searchable and launchable without duplicates.
 """
 from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
+MANAGED_MARKER = "# Managed-by: nox-launcher-filter"
+MANAGED_KEY = "X-Nox-Managed-Hidden"
 
-def parse_desktop_entry(path: Path) -> dict[str, str]:
+DEFAULT_SYSTEM_DIRS = (
+    Path("/usr/share/applications"),
+    Path("/usr/local/share/applications"),
+    Path("/var/lib/flatpak/exports/share/applications"),
+)
+
+
+def default_source_dirs() -> tuple[Path, ...]:
+    user_flatpak = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "flatpak/exports/share/applications"
+    return (*DEFAULT_SYSTEM_DIRS, user_flatpak)
+
+
+CONCISE_SUBTITLES = {
+    "btop.desktop": "System resource monitor",
+    "dev.noctalia.Noctalia.desktop": "Noctalia desktop shell settings",
+    "limine-snapper-restore.desktop": "Restore Btrfs snapshot",
+    "nwg-look.desktop": "GTK3 appearance editor",
+    "org.pulseaudio.pavucontrol.desktop": "Audio volume mixer",
+    "qt5ct.desktop": "Qt5 configuration utility",
+    "qt6ct.desktop": "Qt6 configuration utility",
+    "qv4l2.desktop": "Video4Linux test utility",
+    "qvidcap.desktop": "Video4Linux capture viewer",
+    "uad-ng.desktop": "Universal Android Debloater (Android SDK)",
+    "zaproxy.desktop": "OWASP ZAP security scanner",
+}
+
+
+def parse_desktop_entry(path: Path) -> tuple[dict[str, str], str]:
     data: dict[str, str] = {}
     in_main = False
     try:
-        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        raw_text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return data
-    for raw in lines:
+        return data, ""
+    for raw in raw_text.splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
@@ -35,55 +65,169 @@ def parse_desktop_entry(path: Path) -> dict[str, str]:
             key = k.strip()
             if "[" not in key and key not in data:
                 data[key] = v.strip()
-    return data
+    return data, raw_text
 
 
-CONCISE_SUBTITLES = {
-    "btop.desktop": "System resource monitor",
-    "dev.noctalia.Noctalia.desktop": "Desktop shell settings",
-    "limine-snapper-restore.desktop": "Restore Btrfs snapshot",
-    "nwg-look.desktop": "GTK3 appearance editor",
-    "org.pulseaudio.pavucontrol.desktop": "Audio volume mixer",
-    "qt5ct.desktop": "Qt5 configuration utility",
-    "qt6ct.desktop": "Qt6 configuration utility",
-    "qv4l2.desktop": "Video4Linux test utility",
-    "qvidcap.desktop": "Video4Linux capture viewer",
-}
+def _is_nox_managed(raw_text: str, data: dict[str, str]) -> bool:
+    return MANAGED_MARKER in raw_text or data.get(MANAGED_KEY, "").lower() == "true"
 
 
-def collect_hidden_tools(user_dir: Path, sys_dir: Path) -> list[tuple[str, str, str]]:
+def _categorize_hidden(desktop_id: str, data: dict[str, str]) -> tuple[str, str]:
+    """Return (kind_tag, searchable_subtitle) for a hidden entry."""
+    exec_cmd = data.get("Exec", "")
+    name = data.get("Name", "")
+    cats = data.get("Categories", "")
+    comment = data.get("Comment", "")
+    generic = data.get("GenericName", "")
+
+    if desktop_id in CONCISE_SUBTITLES:
+        return "tool", CONCISE_SUBTITLES[desktop_id]
+    if desktop_id.startswith("waydroid.") and ("X-WayDroid-App" in cats or "waydroid app launch" in exec_cmd):
+        return "android", "Waydroid Android App"
+    if "steam://rungameid/" in exec_cmd or comment == "Play this game on Steam":
+        return "steam", "Steam Game"
+    if re.search(r"(?:jconsole|jshell|policytool|jvisualvm|jmc|javaws|openjdk)", f"{desktop_id} {name} {exec_cmd}", re.I):
+        return "java", "Java / OpenJDK Tool"
+    if re.search(r"(?:android-sdk|sdkmanager|avdmanager|uiautomatorviewer|kotlinc|gradle|android|kotlin)", f"{desktop_id} {name} {exec_cmd} {comment}", re.I):
+        return "sdk", f"Android SDK / Dev Tool — {comment or generic or 'SDK utility'}"
+    if desktop_id.endswith("-console.desktop") or "(console)" in name.lower():
+        return "console", "Console Utility"
+    detail = generic or comment or "Technical Tool"
+    return "tool", detail
+
+
+def _disambiguate_label(
+    base_name: str,
+    kind: str,
+    desktop_id: str,
+    visible_names: set[str],
+    used_labels: set[str],
+) -> str:
+    tag_map = {
+        "android": "Android",
+        "steam": "Steam",
+        "java": "Java",
+        "sdk": "SDK",
+        "console": "Console",
+        "tool": "Tool",
+    }
+    candidate = base_name
+    if candidate.lower() in visible_names or candidate.lower() in used_labels:
+        candidate = f"{base_name} ({tag_map.get(kind, 'Tool')})"
+    if candidate.lower() in used_labels:
+        candidate = f"{base_name} [{desktop_id[:-8]}]"
+    used_labels.add(candidate.lower())
+    return candidate
+
+
+def collect_hidden_tools(
+    user_dir: Path,
+    sys_dirs: Path | tuple[Path, ...] | None = None,
+) -> list[dict[str, object]]:
+    """Collect searchable hidden entries with zero duplicates against visible launcher apps."""
     if not user_dir.is_dir():
         return []
-    entries: list[tuple[str, str, str]] = []
-    for ov in sorted(user_dir.glob("*.desktop")):
-        ov_data = parse_desktop_entry(ov)
-        if ov_data.get("NoDisplay", "").lower() != "true":
+    if sys_dirs is None:
+        resolved_sys = default_source_dirs()
+    elif isinstance(sys_dirs, Path):
+        resolved_sys = (sys_dirs,)
+    else:
+        resolved_sys = tuple(sys_dirs)
+
+    sys_map: dict[str, dict[str, str]] = {}
+    for sdir in resolved_sys:
+        if not sdir.is_dir():
             continue
-        sys_file = sys_dir / ov.name
-        if not sys_file.is_file():
+        for sf in sorted(sdir.glob("*.desktop")):
+            if sf.name not in sys_map:
+                sdata, _ = parse_desktop_entry(sf)
+                sys_map[sf.name] = sdata
+
+    user_map: dict[str, tuple[dict[str, str], str]] = {}
+    for uf in sorted(user_dir.glob("*.desktop")):
+        udata, uraw = parse_desktop_entry(uf)
+        user_map[uf.name] = (udata, uraw)
+
+    # First pass: compute visible app names/IDs so search results never duplicate visible apps
+    visible_ids: set[str] = set()
+    visible_names: set[str] = set()
+    for did, sdata in sys_map.items():
+        ut = user_map.get(did)
+        eff = ut[0] if (ut and "Exec" in ut[0]) else sdata
+        nd = (ut[0].get("NoDisplay") if ut and "NoDisplay" in ut[0] else sdata.get("NoDisplay", "")).lower()
+        hid = (ut[0].get("Hidden") if ut and "Hidden" in ut[0] else sdata.get("Hidden", "")).lower()
+        if nd != "true" and hid != "true" and eff.get("Exec"):
+            visible_ids.add(did)
+            if eff.get("Name"):
+                visible_names.add(eff["Name"].strip().lower())
+
+    for did, (udata, _uraw) in user_map.items():
+        if did in sys_map:
             continue
-        sys_data = parse_desktop_entry(sys_file)
-        if sys_data.get("NoDisplay", "").lower() == "true":
+        if udata.get("NoDisplay", "").lower() != "true" and udata.get("Hidden", "").lower() != "true" and udata.get("Exec"):
+            visible_ids.add(did)
+            if udata.get("Name"):
+                visible_names.add(udata["Name"].strip().lower())
+
+    # Second pass: collect entries hidden by Nox filter (both overlays and user-native entries)
+    raw_items: list[tuple[str, str, dict[str, str]]] = []
+    for did in sorted(set(user_map)):
+        if did in visible_ids:
             continue
-        name = sys_data.get("Name") or ov_data.get("Name") or ov.stem
-        desc = CONCISE_SUBTITLES.get(ov.name) or sys_data.get("GenericName") or sys_data.get("Comment") or "System Tool"
-        entries.append((name, desc, ov.name))
-    entries.sort(key=lambda item: item[0].lower())
-    return entries
+        udata, uraw = user_map[did]
+        if udata.get("NoDisplay", "").lower() != "true" or udata.get("Hidden", "").lower() == "true":
+            continue
+        managed = _is_nox_managed(uraw, udata)
+        sdata = sys_map.get(did)
+
+        if sdata is not None:
+            # Skip upstream system NoDisplay=true entries (e.g. url handlers) unless explicitly Nox-managed
+            if sdata.get("NoDisplay", "").lower() == "true" and not managed:
+                continue
+            eff = dict(sdata)
+            if "Exec" in udata:
+                eff.update({k: v for k, v in udata.items() if k != "NoDisplay" and k != MANAGED_KEY})
+        else:
+            # User-native entry hidden by nox-launcher-filter (Steam games, Waydroid apps, user SDK shortcuts)
+            if not managed:
+                continue
+            eff = udata
+
+        if not eff.get("Exec"):
+            continue
+        base_name = (eff.get("Name") or did[:-8]).strip()
+        raw_items.append((did, base_name, eff))
+
+    raw_items.sort(key=lambda item: (item[1].lower(), item[0].lower()))
+    used_labels: set[str] = set()
+    results: list[dict[str, object]] = []
+    for did, base_name, eff in raw_items:
+        kind, subtitle = _categorize_hidden(did, eff)
+        title = _disambiguate_label(base_name, kind, did, visible_names, used_labels)
+        results.append(
+            {
+                "desktop_id": did,
+                "title": title,
+                "subtitle": subtitle,
+                "entry": eff,
+            }
+        )
+    return results
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="List hidden technical tools for Noctalia search.")
+    parser = argparse.ArgumentParser(description="List hidden searchable tools/apps for Noctalia search.")
     parser.add_argument(
         "--user-dir",
         default=str(Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "applications"),
     )
-    parser.add_argument("--sys-dir", default="/usr/share/applications")
+    parser.add_argument("--sys-dir", action="append", default=None)
     args = parser.parse_args(argv)
 
-    for name, desc, _desktop_id in collect_hidden_tools(Path(args.user_dir), Path(args.sys_dir)):
-        clean_name = name.replace("\t", " ").replace("\n", " ").strip()
-        clean_desc = desc.replace("\t", " ").replace("\n", " ").strip()
+    sys_dirs = tuple(Path(p) for p in args.sys_dir) if args.sys_dir else default_source_dirs()
+    for item in collect_hidden_tools(Path(args.user_dir), sys_dirs):
+        clean_name = str(item["title"]).replace("\t", " ").replace("\n", " ").strip()
+        clean_desc = str(item["subtitle"]).replace("\t", " ").replace("\n", " ").strip()
         print(f"{clean_name}\t{clean_desc}")
     return 0
 

@@ -67,7 +67,6 @@ track_layout = "global"
 
 [input.mouse]
 sensitivity = 0.0
-scroll_wheel_step = 60
 
 [input.cursor]
 theme = "Adwaita"

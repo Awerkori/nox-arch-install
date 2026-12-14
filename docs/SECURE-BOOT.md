@@ -251,9 +251,9 @@ Utilize este método se a sua placa-mãe possui um firmware UEFI padrão sem o a
 
 Depois que o Secure Boot estiver ativo, **você não precisa assinar arquivos manualmente a cada atualização**:
 
-1. **Atualização do kernel (`linux-cachyos`) ou pacotes (`topgrade` / `pacman -Syu`):**
+1. **Atualização do kernel (`linux-cachyos`) ou pacotes (`sudo pacman -Syu` / `paru -Syu`):**
    - Os hooks do `mkinitcpio`, `limine-mkinitcpio-hook`, `sbctl` e `95-nox-sbctl-fallback` atualizam `/boot/limine.conf`, recalculam o hash BLAKE2B e re-assinam automaticamente `vmlinuz`, `limine_x64.efi` e `BOOTX64.EFI`.
-2. **Criação automática de snapshots (`snap-pac` / `nox-topgrade`):**
+2. **Criação automática de snapshots (`snap-pac` / `nox-snapper-cleanup`):**
    - O `limine-snapper-sync` adiciona o novo snapshot ao menu do Limine e os hooks de pós-execução normalizam o menu, inscrevem o novo hash BLAKE2B e re-assinam os binários EFI automaticamente.
 3. **Restauração de um snapshot anterior (`limine-snapper-restore`):**
    - Ao abrir `Limine Snapshot Restore` (via `/tools` no launcher ou `sudo /usr/local/bin/limine-snapper-restore` no Kitty), o wrapper exibe a lista de snapshots e só altera `/boot` após a sua confirmação, re-assinando toda a cadeia ao concluir.

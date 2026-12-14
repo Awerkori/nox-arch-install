@@ -1,21 +1,21 @@
-# Inventário Completo — Nox Archinstall (`v1.0.0` / `v1.0.1`)
+# Inventário Completo — Nox Archinstall (`v1.1.0`)
 
-> Documento de referência das instalações e configurações automatizadas pelo **Nox Archinstall** na release estável **`v1.0.1`** e na revisão **`v1.0.2`** (`discord-game-presence`).
-> Listagem completa e exata de todos os **717 pacotes** (explícitos e dependências) medida em `dev1-v102` disponível em [`INSTALLED-PACKAGES.tsv`](INSTALLED-PACKAGES.tsv).
+> Documento de referência das instalações e configurações automatizadas pelo **Nox Archinstall** na versão **`v1.1.0`**, preservando o histórico comparativo das releases imutáveis **`v1.0.2`**, **`v1.0.1`** e **`v1.0.0`**.
+> Listagem de pacotes base disponível em [`INSTALLED-PACKAGES.tsv`](INSTALLED-PACKAGES.tsv) (`topgrade-bin` removido na `v1.1.0`).
 
 ## Metadados da Revisão Documentada
 
 - **Repositório:** `https://github.com/Awerkori/nox-arch-install`
-- **Release estável atual (`Latest`):** [`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2) (payload SHA-256 `723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774`, notas em [`RELEASE-NOTES-v1.0.2.md`](RELEASE-NOTES-v1.0.2.md))
-- **Releases anteriores preservadas:** [`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1) (payload SHA-256 `52008f9c454c8b39c91d6e51b3546f6a76546f021c3c6a0850dc7a55d5bf92b2`) e [`v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0) (payload SHA-256 `08fbf62a2325b2a3a4b30a3d7ec4b986bc17f412970ba25f83839624444d6fd9`)
-- **Base de comprovação:** Instalações limpas independentes a partir da ISO oficial `archlinux-2026.11.01-x86_64.iso` (`ACCEPT-A-V101-FINAL` / `ACCEPT-B-V101-FINAL` para `v1.0.1`, e `dev1-v102` limpa para `v1.0.2` verificada contra [`INSTALLED-PACKAGES.tsv`](INSTALLED-PACKAGES.tsv)).
+- **Versão vigente (`v1.1.0` — Release Estável):** [`releases/tag/v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0), payload SHA-256 `d7169aba595a483848193598dc35d7409e78c62ace35327e77caab3f3065951c`, notas em [`RELEASE-NOTES-v1.1.0.md`](RELEASE-NOTES-v1.1.0.md).
+- **Releases anteriores preservadas:** [`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2) (payload SHA-256 `723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774`, notas em [`RELEASE-NOTES-v1.0.2.md`](RELEASE-NOTES-v1.0.2.md)), [`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1) (payload SHA-256 `52008f9c454c8b39c91d6e51b3546f6a76546f021c3c6a0850dc7a55d5bf92b2`) e [`v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0) (payload SHA-256 `08fbf62a2325b2a3a4b30a3d7ec4b986bc17f412970ba25f83839624444d6fd9`)
+- **Base de comprovação:** Instalações limpas em VMs QEMU/KVM OVMF (`ACCEPT-A-V101-FINAL` / `ACCEPT-B-V101-FINAL` para `v1.0.1`, `dev1-v102` para `v1.0.2`, e homologação limpa ISO → Boot 1 + Boot 2 para `v1.1.0`).
 
-### Contagem Total de Pacotes (`v1.0.2` Medido em `dev1-v102`)
+### Contagem Base de Referência (`v1.0.2` Medido em `dev1-v102` · na `v1.1.0` `topgrade-bin` foi removido)
 
-| Métrica | Quantidade | Observações |
+| Métrica | Quantidade (`v1.0.2`) | Observações (`v1.1.0`) |
 |---|---:|---|
-| **Total instalado** | **717** | `711` base `v1.0.1` + `discord-game-presence` + `python-pytest` e 4 deps Python (`iniconfig`, `packaging`, `pluggy`, `pygments`) |
-| **Instalados explicitamente (`pacman -Qqe`)** | **102** | Base `archinstall` + módulos Nox + `topgrade-bin` + `protonplus` + `proton-cachyos-slr` + `discord-game-presence` + `python-pytest` |
+| **Total instalado (referência base)** | **717** | Na `v1.1.0`, **`topgrade-bin` foi removido** (`AUR/foreign` passa de 3 para 2: `luciole-git` e `discord-game-presence`) |
+| **Instalados explicitamente (`pacman -Qqe`)** | **102** | Base `archinstall` + módulos Nox + `protonplus` + `proton-cachyos-slr` + `discord-game-presence` + `python-pytest` (sem `topgrade-bin`) |
 | **Instalados como dependências (`pacman -Qd`)** | **615** | Bibliotecas (`libadwaita`, `mpv`, `lib32-*`), deps Python (`pytest`), toolchains e dependências transitivas |
 | **Origem `cachyos-extra-znver4`** | 329 | Otimizados Zen 4 (`x86-64-v4`) |
 | **Origem `cachyos-core-znver4`** | 119 | Núcleo otimizado Zen 4 |
@@ -24,7 +24,7 @@
 | **Origem `cachyos-znver4`** | 48 | Pacotes específicos Zen 4 (`linux-cachyos`, `firefox-pure`, Mesa) |
 | **Origem `core` (Arch)** | 35 | Base Arch |
 | **Origem `cachyos`** | 35 | Keyring, mirrorlists, `paru`, `limine*`, `umbriel*`, `cachyos-settings`, `protonplus`, `proton-cachyos-slr`, `mpvpaper` |
-| **Origem `AUR/foreign`** | 3 | `luciole-git`, `topgrade-bin` e `discord-game-presence` (compilados em sandbox não-privileged `noxbuild` com `validpgpkeys` isolado) |
+| **Origem `AUR/foreign`** | 2 na `v1.1.0` (`3` na `v1.0.2`) | `luciole-git` e `discord-game-presence` (compilados em sandbox não-privileged `noxbuild` com `validpgpkeys` isolado; `topgrade-bin` removido na `v1.1.0`) |
 
 ---
 
@@ -69,7 +69,7 @@
 | Componente | Função | Pacote | Origem | Classificação |
 |---|---|---|---|---|
 | Compositor Wayland | Compositor `wlroots` com layout padrão `dwindle` | `umbriel` (`0.1.0.r1569.88ba829-1`) | `cachyos` | **Obrigatório** |
-| Shell Desktop | Barra, central de controle, notificações, lockscreen animada (`nox-lockscreen-emblem.gif`), launcher (`global = false`) e timeouts de inatividade desativados (`lock`/`screen-off`/`suspend`) | `noctalia` (`5.5.0-1.1`), `mpvpaper` (`1.9-1`), `socat` (`1.8.1.3-2.1`) | `cachyos-extra-znver4` / `cachyos` | **Obrigatório** |
+| Shell Desktop | Barra superior e dock transparentes (`configs/noctalia/nox-appearance.toml`: `background_opacity = 0.0`, cápsula `group:g1` `clock`+`media`, `smart_auto_hide = true`, `icon_size = 49`), central de controle, notificações, lockscreen animada (`nox-lockscreen-emblem.gif`), filtro inteligente de launcher (`nox-launcher.toml` com provedor global pesquisável `system-tools` + `nox-launcher-filter` mantendo lista inicial limpa sem duplicatas) e timeouts de inatividade desativados | `noctalia` (`5.6.0+`), `mpvpaper` (`1.9-1`), `socat` (`1.8.1.3-2.1`) | `cachyos-extra-znver4` / `cachyos` | **Obrigatório** |
 | Greeter & Display Manager | Tela de login (`greetd` na VT1 via `nox-greeter-session` + `NOCTALIA_GREETER_ASSETS_DIR`) com tema Obsidian Purple | `greetd` (`0.10.3-2.1`), `noctalia-greeter` (`1.7.0-1.1`) | `cachyos-extra-znver4` | **Obrigatório** |
 | Portais XDG | File picker, screencast e integração desktop Wayland/GTK | `xdg-desktop-portal`, `xdg-desktop-portal-umbriel`, `xdg-desktop-portal-gtk` | `cachyos-extra-znver4` / `cachyos` | **Obrigatório** |
 | Polkit | Agente de autenticação gráfica de privilégios | `polkit`, `polkit-gnome` (`0.105-12.1`) | `cachyos-extra-znver4` | **Obrigatório** |
@@ -92,11 +92,11 @@
 
 ### 4.2 Ferramentas padrão CLI e aplicativos técnicos ocultos da listagem inicial
 
-As entradas `.desktop` técnicas são ocultadas apenas via overlays XDG do usuário em `~/.local/share/applications/*.desktop` (`NoDisplay=true`), permanecendo intactas em `/usr/share/applications/` e acessíveis pela pesquisa global do Noctalia (ou prefixo `/tools`):
+As entradas `.desktop` técnicas, consoles OpenJDK/SDK, atalhos individuais de jogos Steam e aplicativos Android exportados pelo Waydroid são ocultadas da lista inicial via overlays/atributos XDG gerenciados pelo `nox-launcher-filter` (preservando os originais em `/usr/share/applications/`), **permanecendo integralmente pesquisáveis** na busca global normal do Noctalia (sem duplicatas com os apps já visíveis e com desambiguação de nomes colidentes, ex.: `Firefox (Android)`) ou via prefixo `/tools`:
 
 | Aplicativo / Ferramenta | Função | Pacote | Origem | Launcher Inicial | Pesquisa (`system-tools` / `/tools`) | Classificação |
 |---|---|---|---|---|---|---|
-| **topgrade** | Comando central unificado de atualização (`paru`, `pacman`, `protonplus update all`, `topgrade-bin`) com lock anti-concorrência (`flock`) | `topgrade-bin` (`17.17.0-1`) | AUR (`makepkg` `noxbuild`) | Sem `.desktop` | CLI (`topgrade` → `/usr/local/bin/topgrade`) | **Obrigatório** |
+| **`pacman` + `paru`** (atualizações) | Atualização nativa do sistema e AUR (`sudo pacman -Syu` / `paru -Syu`) com lock e consolidação de transações Paru no Snapper (`topgrade-bin` **removido** na `v1.1.0`) | `pacman` + `paru` + `nox-snapper-cleanup` | `cachyos` / Projeto | Sem `.desktop` extra | CLI (`sudo pacman -Syu` / `paru -Syu`) | **Obrigatório** |
 | **discord-game-presence** (`v1.0.2+`) | Daemon de presença de jogos (Discord RPC sem Steam/client pré-instalados) via `discord-game-presence.service` (`WantedBy=default.target`, symlink por usuário humano) | `discord-game-presence` | AUR (`noxbuild` + PGP isolado) | Sem `.desktop` | Daemon `--user` + CLI (`discord-game-presence`) | **Obrigatório** (`v1.0.2+`) |
 | **btop** (`btop++`) | Monitor de recursos padrão no Kitty (`CPU/RAM/Swap/Disks/Net/Proc` + AMD GPU) | `btop` (`1.4.8-1.1`) + `rocm-smi-lib` (`10.1-1.1`) | `cachyos-extra-znver4` | Oculto | Pesquisável (`btop++`) e CLI (`btop`) | **Obrigatório** |
 | **fastfetch** | Informações do sistema no Kitty (logo Braille 28 cols Obsidian Purple via `nox-logo.txt`) | `fastfetch` (`2.71.0-1.1`) | `cachyos-extra-znver4` | Sem `.desktop` | CLI manual (`fastfetch`) | **Obrigatório** |
@@ -140,7 +140,8 @@ As entradas `.desktop` técnicas são ocultadas apenas via overlays XDG do usuá
 | Gerenciamento de Rede | NetworkManager + backend `iwd` (`wifi_backend.conf`, roaming, Wi-Fi powersave off) | `networkmanager` (`1.58.1-3`), `iwd` (`3.12-2.1`), `iw`, `ethtool` | `extra` / `cachyos-core-znver4` / `cachyos-extra-znver4` | **Obrigatório** |
 | Áudio PipeWire | Servidor PipeWire + compatibilidade Pulse/ALSA/JACK/GStreamer e políticas WirePlumber | `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `pipewire-jack`, `gst-plugin-pipewire`, `wireplumber`, `alsa-utils`, `libpulse` | `extra` / `cachyos-extra-znver4` | **Obrigatório** |
 | Bluetooth | Pilha BlueZ (`FastConnectable = true`, `AutoEnable = true`, `ReconnectAttempts = 7`) | `bluez`, `bluez-utils` (`5.88-1.1`) | `cachyos-extra-znver4` | **Obrigatório** |
-| Fix Headset Fuxi H3 | Regra udev + watcher + script dinâmico para microfone/perfil Bluetooth/dongle (`nox-fuxi-h3-fix`) | Configs Nox (`/etc/udev/rules.d/85-nox-fuxi-h3.rules` + user unit) | Script próprio do projeto | **Opcional** (só atua se hardware Havit Fuxi H3 presente) |
+| Fix Headset Fuxi H3 | Regra udev de energia (`99-fuxi-h3-power.rules`, restrita a `040b:0897` `power/control="on"`), regra WirePlumber anti-suspensão de microfone (`99-fuxi-h3-mic.conf`, `session.suspend-timeout-seconds = 0`), watcher e `nox-fuxi-h3-fix` | `/etc/udev/rules.d/99-fuxi-h3-power.rules` + `~/.config/wireplumber/wireplumber.conf.d/99-fuxi-h3-mic.conf` + `85-nox-fuxi-h3.rules` | Projeto | **Obrigatório** (preventivo/hardware-gated) |
+| Controle 8BitDo Ultimate 2 Wireless | Permissão `hidraw` `MODE="0660", TAG+="uaccess"` para modo DInput (`2dc8:6012` 2.4 GHz/USB e `*2DC8:6012*` Bluetooth) permitindo botões PL/PR/L4/R4 e giroscópio no Steam Input (`B + Home` para parear/ligar em DInput); preserva XInput (`2dc8:310b`) e receptor (`2dc8:6013`) | `/etc/udev/rules.d/71-8bitdo-u2w.rules` | Projeto | **Obrigatório** (regra udev) |
 | Teclado ANSI (`us-intl`) & Energia | Umbriel `layout = "us"`, `variant = "intl"`, `repeat_rate = 25`, `repeat_delay = 600` + `~/.XCompose` (`' + c → ç`) e `logind` (`IdleAction=ignore`) | `configs/umbriel/config.toml`, `99-nox-no-idle.conf`, `.XCompose` | Projeto | **Obrigatório** |
 
 > **HushMic removido:** `hushmic-bin` não é instalado e quaisquer resquícios de configuração/serviço são limpos automaticamente.
@@ -170,7 +171,8 @@ As entradas `.desktop` técnicas são ocultadas apenas via overlays XDG do usuá
 
 ### Serviços de Usuário Habilitados e Autostarts
 - **User units (`umbriel-session.target.wants` / `default.target.wants` / socket activation):**
-  - `nox-session-setup.service` → executa `/usr/local/libexec/nox/nox-session-init` (perfil de monitores `nox-display-profile`, idioma/locale, esquema escuro, XDG padrão `firefox.desktop` + `dev.noctalia.luciole.desktop`, ajuste de áudio sem HushMic).
+  - `nox-launcher-filter.path` (`WantedBy=default.target`) → reage automaticamente a novos arquivos `.desktop` nos diretórios XDG de sistema, `/usr/local`, Flatpak e usuário (`~/.local/share/applications`) ou alterações em `~/.config/nox/launcher-policy.toml`, mantendo ferramentas Java/SDK, duplicatas de console, jogos Steam e apps Android Waydroid fora da visualização inicial enquanto permanecem pesquisáveis na busca global (sem duplicatas) via `nox-system-tools-list`/`nox-system-tools-launch`.
+  - `nox-session-setup.service` → executa `/usr/local/libexec/nox/nox-session-init` (aguarda socket do Umbriel e aplica `nox-display-profile`, idioma/locale, esquema escuro, XDG padrão `firefox.desktop` + `dev.noctalia.luciole.desktop`, ajuste de áudio sem HushMic e sync inicial do launcher).
   - `discord-game-presence.service` (`v1.0.2+`) → habilitado exclusivamente via symlink em `~/.config/systemd/user/default.target.wants/` para usuários humanos e `/etc/skel` (sem `--global`, sem `linger`, inativo para `root`/`greeter`).
   - `nox-fuxi-h3.path` / `nox-fuxi-h3.service` → reage ao hotplug do headset Havit Fuxi H3.
   - `pipewire.socket`, `pipewire-pulse.socket`, `wireplumber.service`, `xdg-user-dirs.service`, `p11-kit-server.socket`.
@@ -184,7 +186,8 @@ As entradas `.desktop` técnicas são ocultadas apenas via overlays XDG do usuá
   - `90-mkinitcpio-install.hook` (`limine-mkinitcpio-hook`)
   - `zzz-99-nox-snapper-cleanup.hook` → mantém somente o par `PRE`+`POST` mais recente de snapshots em `root` via `nox-snapper-cleanup`.
 - **Binários/helpers em `/usr/local/bin/` e `/usr/local/libexec/nox/`:**
-  `topgrade` (`nox-topgrade`), `nox-secureboot-enroll`, `nox-secureboot-verify`, `nox-display-profile`, `nox-fuxi-h3-fix`, `nox-first-boot`, `nox-session-init`, `nox-noctalia-layout`, `nox-greeter-session`, `nox-limine-normalize`, `nox-snapper-cleanup`, `nox-system-tools-list`, `nox-system-tools-launch`.
+  `nox-secureboot-enroll`, `nox-secureboot-verify`, `nox-kernel-ctl`, `nox-display-profile`, `nox-fuxi-h3-fix`, `nox-first-boot`, `nox-session-init`, `nox-noctalia-layout`, `nox-greeter-session`, `nox-limine-normalize`, `nox-snapper-cleanup`, `nox-launcher-filter`, `nox-system-tools-list`, `nox-system-tools-launch`.
+- **Suporte opcional em tempo de instalação (`v1.1.0`):** apenas `linux-cachyos` é instalado offline; aplicativos opcionais categorizados (`browsers_comm`, `gaming_stream`, `peripherals_virt`, `development`, `media_office`) permanecem **desmarcados por padrão** em `Opções Adicionais`. Kernels adicionados manualmente no futuro pelo proprietário são gerenciados automaticamente no Limine via `nox-limine-normalize`, `95-nox-sbctl-fallback` e `nox-kernel-ctl` (veja [`KERNELS-AND-EAC.md`](KERNELS-AND-EAC.md) para EAC Linux v2).
 
 ---
 
