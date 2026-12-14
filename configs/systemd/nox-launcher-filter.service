@@ -1,0 +1,6 @@
+[Unit]
+Description=Synchronize Noctalia launcher smart visibility rules (non-destructive)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/nox/nox-launcher-filter sync

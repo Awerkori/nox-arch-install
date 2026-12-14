@@ -1,7 +1,7 @@
 # Nox Archinstall — Minimalist Noctalia Launcher Configuration
-# Keeps initial launcher view focused on everyday apps (Kitty, Luciole, Firefox + future personal apps)
-# while keeping hidden technical/maintenance tools searchable by name in global search (or via /tools),
-# and scoping calculator expressions behind /calc so app queries like Qt6 never return math noise.
+# Keeps normal launcher view and global search focused on everyday desktop applications,
+# while keeping hidden technical/maintenance tools accessible explicitly via /tools
+# and scoping calculator expressions behind /calc.
 
 [shell.launcher]
 default_view = "all"
@@ -15,4 +15,4 @@ command = "/usr/local/libexec/nox/nox-system-tools-list"
 exec = "/usr/local/libexec/nox/nox-system-tools-launch {selection}"
 prefix = "tools"
 glyph = "tool"
-global = true
+global = false

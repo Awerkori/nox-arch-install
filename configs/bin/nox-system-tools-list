@@ -65,6 +65,9 @@ def collect_hidden_tools(user_dir: Path, sys_dir: Path) -> list[tuple[str, str, 
         sys_data = parse_desktop_entry(sys_file)
         if sys_data.get("NoDisplay", "").lower() == "true":
             continue
+        sys_exec = sys_data.get("Exec", "")
+        if "steam://rungameid/" in sys_exec or "waydroid app launch" in sys_exec:
+            continue
         name = sys_data.get("Name") or ov_data.get("Name") or ov.stem
         desc = CONCISE_SUBTITLES.get(ov.name) or sys_data.get("GenericName") or sys_data.get("Comment") or "System Tool"
         entries.append((name, desc, ov.name))
