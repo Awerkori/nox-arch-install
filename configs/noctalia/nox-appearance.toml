@@ -1,0 +1,92 @@
+# Nox Archinstall — Host-Captured Noctalia Visual Layout & Bar/Dock Appearance
+# Replicates the owner's transparent top bar, capsule clock/media group, transparent auto-hide dock,
+# OSD preferences, and widget scales without personal pinned apps or runtime/cache data.
+
+[bar.default]
+background_opacity = 0.0
+center = ["group:g1"]
+end = [
+  "tray",
+  "notifications",
+  "clipboard",
+  "network",
+  "bluetooth",
+  "volume",
+  "brightness",
+  "battery",
+  "control-center",
+  "session",
+]
+
+[[bar.default.capsule_group]]
+accordion = false
+accordion_direction = "end"
+border_width = 1.0
+enabled = true
+fill = "surface_container"
+id = "g1"
+members = ["clock", "media"]
+opacity = 1.0
+padding = 6.0
+
+[dock]
+background_opacity = 0.0
+cross_axis_padding = 0
+enabled = true
+icon_size = 49
+inactive_opacity = 0.5
+layer = "overlay"
+magnification_scale = 1.5
+main_axis_padding = 0
+pinned = ["firefox"]
+radius_bottom_right = 14
+reserve_space = false
+show_dots = true
+smart_auto_hide = true
+
+[osd.kinds]
+media = false
+privacy = false
+
+[shell]
+umbriel_audio_provider_enabled = true
+
+[widget.bluetooth]
+scale = 1.1
+
+[widget.clipboard]
+scale = 1.1
+
+[widget.clock]
+scale = 1.2
+
+[widget.control-center]
+enabled = false
+
+[widget.launcher]
+scale = 1.1
+
+[widget.media]
+enabled = false
+scale = 1.1
+
+[widget.network]
+scale = 1.15
+
+[widget.notifications]
+scale = 1.1
+
+[widget.session]
+scale = 1.1
+
+[widget.tray]
+scale = 1.1
+
+[widget.volume]
+scale = 1.1
+
+[widget.wallpaper]
+enabled = false
+
+[widget.workspaces]
+scale = 1.1
