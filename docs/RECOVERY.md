@@ -139,7 +139,7 @@ Agora você está executando comandos diretamente dentro do seu sistema Project 
 
 ## Cenário 4 — Atualização de kernel (`linux-cachyos`) foi interrompida e deixou o boot inconsistente
 
-- **Sintoma:** o computador caiu de energia ou foi desligado no meio de um `pacman -Syu` / `topgrade` enquanto o `mkinitcpio` estava gerando o `initramfs` do `linux-cachyos`, resultando em falha ao montar o rootfs ou kernel ausente em `/boot`.
+- **Sintoma:** o computador caiu de energia ou foi desligado no meio de um `pacman -Syu` / `paru -Syu` enquanto o `mkinitcpio` estava gerando o `initramfs` do `linux-cachyos`, resultando em falha ao montar o rootfs ou kernel ausente em `/boot`.
 - **Caminho A (Mais rápido — direto pelo menu do Limine, sem pendrive):**
   1. Ligue o computador e, no menu do **Limine**, selecione **`Arch Linux → Snapshots`**.
   2. Escolha o snapshot **`Ponto de Segurança`** (`pre`) mais recente anterior à atualização interrompida e inicie por ele.

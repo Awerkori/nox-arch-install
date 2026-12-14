@@ -650,7 +650,6 @@ tdb	1.4.15-2.1	dependency	cachyos-extra-znver4	Trivial Database similar to GDBM 
 texinfo	7.3-3.1	dependency	cachyos-core-znver4	GNU documentation system for on-line information and printed output
 tinysparql	3.12.0-1	dependency	extra	Low-footprint RDF triple store with SPARQL 1.1 interface
 tomlplusplus	3.4.0-3.1	dependency	cachyos-extra-znver4	TOML config file parser and serializer for C++17
-topgrade-bin	17.17.0-1	explicit	AUR/foreign	Upgrade all the things
 tpm2-tss	4.2.2s-1.1	dependency	cachyos-core-znver4	Implementation of the TCG Trusted Platform Module 2.0 Software Stack (TSS2)
 tslib	1.24-1.2	dependency	cachyos-extra-znver4	Touchscreen Access Library
 ttf-jetbrains-mono-nerd	3.5.1-2	explicit	extra	Patched font JetBrains Mono from nerd fonts library

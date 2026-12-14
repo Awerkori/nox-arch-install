@@ -1,4 +1,4 @@
-# Créditos, Atribuições e Licenças — Nox Archinstall (`v1.0.0` / `v1.0.1`)
+# Créditos, Atribuições e Licenças — Nox Archinstall (`v1.1.0`)
 
 O **Nox Archinstall (Project Nox)** é um projeto pessoal de automação e configuração que integra diversos softwares livres e projetos de código aberto da comunidade Linux. Este documento distingue claramente o que faz parte da automação própria deste repositório e o que pertence aos respectivos projetos upstream.
 
@@ -15,9 +15,9 @@ Os scripts de instalação, assistente de bootstrap, hooks de integridade, wrapp
   - `configs/bin/nox-noctalia-layout` (sincronização de layout e IPC do `mpvpaper`).
   - `configs/bin/nox-limine-normalize`, `configs/bin/nox-limine-integrity` e `configs/bin/nox-limine-snapper-restore` (normalização de entradas do Limine, verificação BLAKE2B e restauração assistida de snapshots).
   - `configs/bin/nox-secureboot-enroll` e `configs/bin/nox-secureboot-verify` (wrappers auditáveis para `sbctl`).
-  - `configs/bin/nox-fuxi-h3-fix` (ajuste dinâmico de volume PCM ALSA/PipeWire para o receptor USB do Havit Fuxi H3).
-  - `configs/bin/nox-snapper-cleanup` e `configs/bin/nox-topgrade` (consolidação de snapshots `PRE`/`POST` por sessão de atualização).
-  - `configs/bin/nox-fastfetch`, `configs/bin/nox-system-tools-list` e `configs/bin/nox-system-tools-launch`.
+  - `configs/bin/nox-fuxi-h3-fix` (ajuste dinâmico de volume PCM ALSA/PipeWire e regras preventivas de energia/microfone para o receptor USB do Havit Fuxi H3) e `configs/udev/71-8bitdo-u2w.rules` (acesso `uaccess` em modo DInput ao controle 8BitDo Ultimate 2 Wireless).
+  - `configs/bin/nox-snapper-cleanup` (consolidação de snapshots `PRE`/`POST` em execuções `pacman` e multi-transação `paru`).
+  - `configs/bin/nox-fastfetch`, `configs/bin/nox-launcher-filter`, `configs/bin/nox-system-tools-list` e `configs/bin/nox-system-tools-launch`.
 - **Assets Visuais Personalizados (`Obsidian Purple`):**
   - Wallpapers estáticos e animados gerados programaticamente por `tools/generate_nox_visuals.py` e `tools/generate_braille_logo.py` (`configs/wallpapers/nox-g5-runtime.webm`, `nox-aoc-runtime.webm`, `nox-g5.png`, `nox-aoc.png`, `nox-greeter.png`, `nox-lockscreen.png`, `nox-limine.png`, `obsidian-purple.png`, `configs/icons/nox-lockscreen-emblem.gif`, `nox-emblem.png` e `emblema-mestre-1254.png`).
 
@@ -39,7 +39,7 @@ O Project Nox não reivindica autoria sobre nenhum dos sistemas, kernels, compos
 | **`mpvpaper`** & **`mpv`** & **FFmpeg** | Reprodução de wallpapers animados em Wayland com controle via socket IPC | [github.com/GhostNaN/mpvpaper](https://github.com/GhostNaN/mpvpaper) · [mpv.io](https://mpv.io/) | GPL-3.0 / LGPL-2.1+ |
 | **Snapper** & **`snap-pac`** & **`btrfs-progs`** | Gerenciamento de snapshots Btrfs e hooks automáticos de transações Pacman | [snapper.io](http://snapper.io/) · [github.com/wesbarnett/snap-pac](https://github.com/wesbarnett/snap-pac) | GPL-2.0 |
 | **Kitty** | Emulador de terminal acelerado por GPU | [sw.kovidgoyal.net/kitty](https://sw.kovidgoyal.net/kitty/) | GPL-3.0 |
-| **Topgrade** (`topgrade-bin`) | Orquestrador de atualizações do sistema | [github.com/topgrade-rs/topgrade](https://github.com/topgrade-rs/topgrade) | GPL-3.0 |
+| **Paru** (`cachyos/paru`) | Helper AUR oficial compilado pelo projeto CachyOS | [github.com/Morganamilo/paru](https://github.com/Morganamilo/paru) | GPL-3.0 |
 | **discord-game-presence** | Serviço de usuário em Python para detecção de jogos e envio de Rich Presence local para cliente Discord quando presente | [git.shouldnt.work/fuxino/discord-game-presence](https://git.shouldnt.work/fuxino/discord-game-presence) · [AUR](https://aur.archlinux.org/packages/discord-game-presence) | GPL-3.0-or-later |
 | **ProtonPlus** & **Proton-CachyOS SLR** | Gerenciador de ferramentas de compatibilidade e camada Proton otimizada | [github.com/Vysp3r/ProtonPlus](https://github.com/Vysp3r/ProtonPlus) · [github.com/CachyOS/proton-cachyos](https://github.com/CachyOS/proton-cachyos) | GPL-3.0 / BSD / Várias |
 | **btop++** & **Fastfetch** | Monitor de recursos do sistema e painel de informações de hardware/sistema | [github.com/aristocratos/btop](https://github.com/aristocratos/btop) · [github.com/fastfetch-cli/fastfetch](https://github.com/fastfetch-cli/fastfetch) | Apache-2.0 / MIT |
