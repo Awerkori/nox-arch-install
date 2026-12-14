@@ -2306,7 +2306,8 @@ class TestDocumentationAndManifestIntegrity(unittest.TestCase):
             self.assertNotIn("/raw/main/i", doc_text)
             self.assertNotIn("raw.githubusercontent.com/Awerkori/arch-install/main/", doc_text)
             self.assertNotIn("raw.githubusercontent.com/Awerkori/nox-arch-install/main/", doc_text)
-            self.assertIn("sha256sum -c -", doc_text)
+        install_only = (REPO / "docs/INSTALLATION.md").read_text(encoding="utf-8")
+        self.assertIn("sha256sum -c -", install_only)
 
         audit_text = (REPO / "docs/FINAL-AUDIT-REPORT.md").read_text(encoding="utf-8")
         self.assertIn(launcher_sha, audit_text)
@@ -2957,25 +2958,31 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         comp_doc = (REPO / "docs/INSTALLED-COMPONENTS.md").read_text(encoding="utf-8")
         rel_manifest = json.loads((REPO / "manifests/release.json").read_text(encoding="utf-8"))
 
-        # README must expose only ONE bash install block, targeting current release v1.1.0 on Awerkori/nox-arch-install
+        # README must expose only ONE bash install block using the immutable v1.1.0 short launcher i,
+        # while docs/INSTALLATION.md retains the advanced manual sha256sum -c - reference & all hashes
         bash_blocks = re.findall(r"```bash\n(.*?)```", readme, flags=re.S)
         self.assertEqual(len(bash_blocks), 1, "README.md must contain exactly ONE primary live bash install block")
         cmd = bash_blocks[0]
-        self.assertIn("https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-install.py", cmd)
-        self.assertIn(rel_manifest["bootstrap_sha256"], cmd)
-        self.assertIn("https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/user_configuration.json", cmd)
-        self.assertIn(rel_manifest["config_sha256"], cmd)
-        self.assertIn("mktemp -d", cmd)
-        self.assertIn("trap ", cmd)
-        self.assertIn("umask 022", cmd)
-        self.assertNotIn("/tmp/nox-install.py", cmd)
-        self.assertNotIn("/tmp/nox-cfg.json", cmd)
+        self.assertIn("https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.1.0/i", cmd)
+        self.assertIn("--proto '=https'", cmd)
         self.assertNotIn("releases/download/v1.0.0", cmd)
         self.assertNotIn("releases/download/v1.0.1", cmd)
         self.assertNotIn("releases/download/v1.0.2", cmd)
         self.assertNotIn("Awerkori/arch-install", cmd)
         self.assertNotIn("/refs/heads/main", cmd)
         self.assertNotIn("/main/", cmd)
+
+        # Preserve all README visual assets (logo + hero + 4 gallery screenshots)
+        for img_rel in (
+            "configs/icons/nox-emblem.png",
+            "docs/screenshots/03-desktop-showcase.png",
+            "docs/screenshots/01-limine-boot.png",
+            "docs/screenshots/02-noctalia-greeter.png",
+            "docs/screenshots/04-noctalia-launcher.png",
+            "docs/screenshots/05-noctalia-lockscreen.png",
+        ):
+            self.assertIn(img_rel, readme)
+            self.assertTrue((REPO / img_rel).is_file())
 
         # Destructive warning before command, dynamic CI badge, and accurate prose guards
         self.assertLess(readme.index("AVISO DESTRUTIVO"), readme.index("```bash"))

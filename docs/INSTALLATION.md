@@ -4,7 +4,7 @@ Este guia explica, do começo ao fim e sem exigir experiência avançada com o `
 
 O fluxo completo resume-se a:
 
-> **ISO oficial do Arch Linux → Conexão com a Internet → Comando Oficial Verificado (SHA-256) → Assistente TUI Obsidian Purple (Diagnóstico de Rede → Disco + Confirmação → Usuário + Senha → Hostname, Idioma, Teclado, Fuso, CPU e Bootloader Limine → Resumo e Confirmação Destrutiva Final) → Progresso em Tempo Real (`1/13`–`13/13`) → Reinicialização.**
+> **ISO oficial do Arch Linux → Conexão com a Internet → Comando Oficial `v1.1.0` → Assistente TUI Obsidian Purple (`Disco` → `Conta` → `Hostname` → `Idioma/Teclado/Fuso` → `Opções Adicionais` → `Resumo e Confirmação Destrutiva`) → Progresso em Tempo Real (`1/13`–`13/13`) → Reinicialização.**
 
 ---
 
@@ -84,18 +84,31 @@ curl -I https://archlinux.org
 > - **Versão atual (`v1.1.0`):** release oficial publicada em [`releases/tag/v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0), notas em [`RELEASE-NOTES-v1.1.0.md`](RELEASE-NOTES-v1.1.0.md) e manifesto [`manifests/release.json`](../manifests/release.json).
 > - **Releases históricas preservadas (`v1.0.2`, `v1.0.1` e `v1.0.0`):** mantidas intactas para referência histórica.
 
-### Comando Oficial Verificado — Versão `v1.1.0`
+### Comando Curto Oficial (Recomendado) — Versão `v1.1.0`
+
+> **AVISO DESTRUTIVO:** O disco selecionado durante a instalação será **formatado integralmente** e **todos os dados existentes serão apagados permanentemente**.
+
+Na ISO oficial do Arch Linux (`root@archiso`), basta digitar uma linha:
+
+```bash
+curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.1.0/i | sh
+```
+
+O iniciador oficial [`i`](../i) (na tag imutável **`v1.1.0`**) baixa `bootstrap/nox-install.py` do commit congelado `eb51c51ea8ed1cc1b05faa4fdd9a843c4754ff3d` via HTTPS estrito, confere o SHA-256 `eabf47192b44e68a21fa2d91895999f6b788ddae3cf8b4e80bb74d820d86b5d9`, restaura `umask 022` e inicia a TUI em `/dev/tty`, que em seguida verifica `user_configuration.json` e o payload da `v1.1.0`.
+
+---
+
+### Método Manual Completo com Hashes Explícitos (Referência Avançada — `v1.1.0`)
+
+Caso deseje baixar e conferir manualmente os hashes antes da execução (sem depender do iniciador curto `i`), execute em diretório temporário isolado (`mktemp -d`, limpeza via `trap`, `umask 022` antes do `python3`):
 
 | Artefato (`v1.1.0`) | Origem Congelada | SHA-256 Verificado |
 |---|---|---|
+| `i` (iniciador curto) | [`raw/.../eed4d6b7.../i`](https://raw.githubusercontent.com/Awerkori/nox-arch-install/eed4d6b7a7ed15b9d1c277f8ed480f9b5d84546e/i) | `bb0103f18d83f9c0b7b94c8a4d479e2cdb40a1600f8e2a316ac8d94ab691560e` |
 | `nox-install.py` | [`releases/download/v1.1.0/nox-install.py`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-install.py) | `eabf47192b44e68a21fa2d91895999f6b788ddae3cf8b4e80bb74d820d86b5d9` |
 | `user_configuration.json` | [`releases/download/v1.1.0/user_configuration.json`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/user_configuration.json) | `acf42fdf968d17d50d2f35026aee80e3ae897edc850c567dfa9d684391114921` |
 | `nox-archinstall-payload-v1.1.0.tar.gz` | [`releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz) | `d7169aba595a483848193598dc35d7409e78c62ace35327e77caab3f3065951c` |
 | `nox-archinstall-payload-v1.1.0.tar.gz.sha256` | [`releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz.sha256`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz.sha256) | `41ce9d306293775ba0f73ba7872c54d67808f8c68dbf2c4a6dc3bbe44f91d8d7` |
-
-> **AVISO DESTRUTIVO:** O disco selecionado durante a instalação será **formatado integralmente** e **todos os dados existentes serão apagados permanentemente**.
-
-Execute na ISO oficial do Arch Linux (**recomendado**, usando diretório temporário seguro via `mktemp -d`, limpeza automática via `trap` e `umask 022` antes do `python3`):
 
 ```bash
 sh -c 'set -eu; d=$(umask 077; mktemp -d); trap "rm -rf \"$d\"" EXIT INT TERM; \
@@ -153,7 +166,7 @@ Na etapa de conta:
 1. **Nome de usuário:**
    - Digite o nome do seu usuário principal em letras minúsculas (por exemplo, `noxuser`).
    - O nome deve começar com letra minúscula ou `_` e conter apenas letras minúsculas, números, `_` ou `-` (máximo de 32 caracteres). Contas reservadas como `root`, `greeter` ou `noxbuild` são recusadas.
-2. **Definição e confirmação da senha (`[4/4]`):**
+2. **Definição e confirmação da senha:**
    - Digite sua senha e pressione `Enter`; em seguida, digite a mesma senha novamente para confirmar.
    - Por segurança, **nenhum caractere ou asterisco aparece na tela** enquanto você digita a senha, e a senha em texto puro é convertida imediatamente em hash SHA-512 (`$6$`) dentro de `tmpfs` em RAM (`/dev/shm`, permissão `0700`/`0600`), sendo removida dos diretórios de log ao final da execução.
 3. **Como funcionam o `sudo` e a conta `root` no Project Nox:**
@@ -184,7 +197,7 @@ Nenhuma configuração manual é necessária após reiniciar:
    - O wallpaper animado entra em execução via `mpvpaper`.
    - Se os dois monitores de referência (Samsung Odyssey G5 em `DP-1` e AOC vertical em `HDMI-A-1`) estiverem conectados, o `nox-display-profile` aplica automaticamente as resoluções (`2560x1440@165Hz` e `1920x1080@100Hz` rotacionado a 90°) e sincroniza a animação entre ambos.
 4. **Atalhos principais para começar a usar:**
-   - `Super` ou `Super + R`: abre o **Launcher minimalista** do Noctalia (`Firefox`, `kitty`, `Luciole`, `ProtonPlus` e apps convencionais na lista inicial limpa; digite o nome de ferramentas Java/SDK, jogos da Steam ou apps Waydroid para encontrá-los diretamente na pesquisa normal ou use `/tools`).
+   - `Super` ou `Super + R`: abre o **Launcher minimalista** do Noctalia (`Firefox`, `kitty`, `Luciole`, `ProtonPlus` e apps convencionais na lista inicial limpa; digite o nome de ferramentas Java/SDK, jogos da Steam ou apps Waydroid para encontrá-los diretamente na busca normal).
    - `Super + Q`: abre o terminal **Kitty** (exibindo o painel `nox-fastfetch`).
    - `Super + E` ou `Ctrl + E`: abre o gerenciador de arquivos **Luciole**.
    - `Super + C`: fecha a janela focada.
