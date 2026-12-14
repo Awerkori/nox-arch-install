@@ -89,10 +89,10 @@ curl -I https://archlinux.org
 
 | Artefato (`v1.1.0`) | Origem Congelada | SHA-256 Verificado |
 |---|---|---|
-| `nox-install.py` | [`releases/download/v1.1.0/nox-install.py`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-install.py) | `bd67be43249223c2639d34a27465c6544a8a519d0a230cbeb9e52772792adaaf` |
-| `user_configuration.json` | [`releases/download/v1.1.0/user_configuration.json`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/user_configuration.json) | `8ae44c9cdc7ae32dc14bd531a0900d20cb72480588540e1e1ca3414ec40c5f64` |
-| `nox-archinstall-payload-v1.1.0.tar.gz` | [`releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz) | `ae656607bc3a3abe0b54cdf2f0ad54a89f5c90dc05b8e0a5beab134fcc891473` |
-| `nox-archinstall-payload-v1.1.0.tar.gz.sha256` | [`releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz.sha256`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz.sha256) | `afddb47a584c6ade51089d23a953fdc13d5cf5c0fa575de92134955d6dd19713` |
+| `nox-install.py` | [`releases/download/v1.1.0/nox-install.py`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-install.py) | `a466ad4956319ab4dfba9518d8f7b16668009e30532986ac03a08c67de47487c` |
+| `user_configuration.json` | [`releases/download/v1.1.0/user_configuration.json`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/user_configuration.json) | `14239405088252dcf82ba5cc042299521064ce3b5096d68dcc8275365ec22aba` |
+| `nox-archinstall-payload-v1.1.0.tar.gz` | [`releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz) | `4439900fa6b5bb76ff5e8053d3aca85ca03533ca38156957591acf066bd2f8f1` |
+| `nox-archinstall-payload-v1.1.0.tar.gz.sha256` | [`releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz.sha256`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz.sha256) | `1d7bb6c77762cddcba87e08fe74054e970cbc94a7c4dfb1cecdb00a1fedeb569` |
 
 > **AVISO DESTRUTIVO:** O disco selecionado durante a instalação será **formatado integralmente** e **todos os dados existentes serão apagados permanentemente**.
 
@@ -101,9 +101,9 @@ Execute na ISO oficial do Arch Linux (**recomendado**, usando diretório tempor�
 ```bash
 sh -c 'set -eu; d=$(umask 077; mktemp -d); trap "rm -rf \"$d\"" EXIT INT TERM; \
 curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-install.py -o "$d/nox-install.py"; \
-printf "%s  %s/nox-install.py\n" "bd67be43249223c2639d34a27465c6544a8a519d0a230cbeb9e52772792adaaf" "$d" | sha256sum -c -; \
+printf "%s  %s/nox-install.py\n" "a466ad4956319ab4dfba9518d8f7b16668009e30532986ac03a08c67de47487c" "$d" | sha256sum -c -; \
 curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/user_configuration.json -o "$d/nox-cfg.json"; \
-printf "%s  %s/nox-cfg.json\n" "8ae44c9cdc7ae32dc14bd531a0900d20cb72480588540e1e1ca3414ec40c5f64" "$d" | sha256sum -c -; \
+printf "%s  %s/nox-cfg.json\n" "14239405088252dcf82ba5cc042299521064ce3b5096d68dcc8275365ec22aba" "$d" | sha256sum -c -; \
 umask 022; python3 "$d/nox-install.py" --config "$d/nox-cfg.json"'
 ```
 
@@ -111,11 +111,11 @@ umask 022; python3 "$d/nox-install.py" --config "$d/nox-cfg.json"'
 
 ### Cadeia Acíclica `v1.1.0` e Releases Anteriores Preservadas (`v1.0.2`, `v1.0.1` e `v1.0.0`)
 
-A cadeia congelada completa da **`v1.1.0`** em [`manifests/release.json`](../manifests/release.json) utiliza (`i` `f88a6452635b9a8c4a159eb9091d04edec0074b1` → `bootstrap/nox-install.py` `174b165f7a74800100ea1f55ae36ccb643c352e7` → `user_configuration.json` `548f9ce3aca89813aa959d8e84c61132e8e448c9` → `nox-archinstall-payload-v1.1.0.tar.gz`) com isolamento interno de `umask 022`:
-- `i`: `2601c192d929f3142db294cf5f2e263fc91f589e702e7e617b366bf7d26e8025`
-- `nox-install.py`: `bd67be43249223c2639d34a27465c6544a8a519d0a230cbeb9e52772792adaaf`
-- `user_configuration.json`: `8ae44c9cdc7ae32dc14bd531a0900d20cb72480588540e1e1ca3414ec40c5f64`
-- `nox-archinstall-payload-v1.1.0.tar.gz`: `ae656607bc3a3abe0b54cdf2f0ad54a89f5c90dc05b8e0a5beab134fcc891473` (`sha256` `.sha256`: `afddb47a584c6ade51089d23a953fdc13d5cf5c0fa575de92134955d6dd19713`)
+A cadeia congelada completa da **`v1.1.0`** em [`manifests/release.json`](../manifests/release.json) utiliza (`i` `a786765accbe469935dd46e8ff004f7071ee9733` → `bootstrap/nox-install.py` `54c1e5e162cb39a42be8d9e31092cb54dca0e5b1` → `user_configuration.json` `f29a93dd447e4dfb425409fe8ccfb748b3016b9b` → `nox-archinstall-payload-v1.1.0.tar.gz`) com isolamento interno de `umask 022`:
+- `i`: `dd2a0b5ea2a29e8bc4415273a735bd35c07a15721333edb74e5e9e7797b826a0`
+- `nox-install.py`: `a466ad4956319ab4dfba9518d8f7b16668009e30532986ac03a08c67de47487c`
+- `user_configuration.json`: `14239405088252dcf82ba5cc042299521064ce3b5096d68dcc8275365ec22aba`
+- `nox-archinstall-payload-v1.1.0.tar.gz`: `4439900fa6b5bb76ff5e8053d3aca85ca03533ca38156957591acf066bd2f8f1` (`sha256` `.sha256`: `1d7bb6c77762cddcba87e08fe74054e970cbc94a7c4dfb1cecdb00a1fedeb569`)
 
 Para conferência histórica, os digests originais das releases anteriores permanecem intactos:
 - **`v1.0.2`** ([`releases/tag/v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2)): `i` `a517cb46a9a1079a1370234dd1be6c9b37a87782be055364932ed58571e7ba05` (commit `761725f7279fc11b086f76ab806bef204aec5eba`), `nox-install.py` `6d0bf5a220badb5c67d057d7ae81947ff90fca6011c4de4b7a2f442bf8042ddf` (commit `f9f6c46ba7461d5b6166d34706a5bd868ad628c6`), `user_configuration.json` `c7c27cbb719d2dce415c68b2c1926fcafd4656045cfe966ebb3331fb2ffe8775` (commit `e50bab32d642dee85ede329100ba451d2f82f491`), `nox-archinstall-payload-v1.0.2.tar.gz` `723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774` (`.sha256` `249dd2367c6b7bec1f7145b798a8577f8988f0c2c02ef8603c61f27d71969d1f`)

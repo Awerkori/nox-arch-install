@@ -1,38 +1,38 @@
 {
   "schema_version": 2,
   "version": "v1.1.0",
-  "payload_commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
-  "source_commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
-  "config_commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
-  "bootstrap_commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
-  "launcher_commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
-  "generated_at_utc": "2026-12-14T05:55:19Z",
+  "payload_commit": "f29a93dd447e4dfb425409fe8ccfb748b3016b9b",
+  "source_commit": "f29a93dd447e4dfb425409fe8ccfb748b3016b9b",
+  "config_commit": "f29a93dd447e4dfb425409fe8ccfb748b3016b9b",
+  "bootstrap_commit": "54c1e5e162cb39a42be8d9e31092cb54dca0e5b1",
+  "launcher_commit": "a786765accbe469935dd46e8ff004f7071ee9733",
+  "generated_at_utc": "2026-12-14T05:55:31Z",
   "trust_model": "immutable-commit-and-sha256-pinning",
   "payload_url": "https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz",
   "payload_sha256": "4439900fa6b5bb76ff5e8053d3aca85ca03533ca38156957591acf066bd2f8f1",
   "config_sha256": "14239405088252dcf82ba5cc042299521064ce3b5096d68dcc8275365ec22aba",
-  "bootstrap_sha256": "54e251f493333db2547b11fc6c217be734d7cf31c5e3d980e431b17e1c1e745d",
-  "launcher_sha256": "2601c192d929f3142db294cf5f2e263fc91f589e702e7e617b366bf7d26e8025",
+  "bootstrap_sha256": "a466ad4956319ab4dfba9518d8f7b16668009e30532986ac03a08c67de47487c",
+  "launcher_sha256": "dd2a0b5ea2a29e8bc4415273a735bd35c07a15721333edb74e5e9e7797b826a0",
   "artifacts": {
     "launcher": {
       "name": "i",
       "path": "i",
-      "commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
-      "url": "https://raw.githubusercontent.com/Awerkori/nox-arch-install/56531c38a4ec0ecae28d5c9538c62c2da7be851e/i",
-      "sha256": "2601c192d929f3142db294cf5f2e263fc91f589e702e7e617b366bf7d26e8025"
+      "commit": "a786765accbe469935dd46e8ff004f7071ee9733",
+      "url": "https://raw.githubusercontent.com/Awerkori/nox-arch-install/a786765accbe469935dd46e8ff004f7071ee9733/i",
+      "sha256": "dd2a0b5ea2a29e8bc4415273a735bd35c07a15721333edb74e5e9e7797b826a0"
     },
     "bootstrap": {
       "name": "nox-install.py",
       "path": "bootstrap/nox-install.py",
-      "commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
-      "url": "https://raw.githubusercontent.com/Awerkori/nox-arch-install/56531c38a4ec0ecae28d5c9538c62c2da7be851e/bootstrap/nox-install.py",
-      "sha256": "54e251f493333db2547b11fc6c217be734d7cf31c5e3d980e431b17e1c1e745d"
+      "commit": "54c1e5e162cb39a42be8d9e31092cb54dca0e5b1",
+      "url": "https://raw.githubusercontent.com/Awerkori/nox-arch-install/54c1e5e162cb39a42be8d9e31092cb54dca0e5b1/bootstrap/nox-install.py",
+      "sha256": "a466ad4956319ab4dfba9518d8f7b16668009e30532986ac03a08c67de47487c"
     },
     "config": {
       "name": "user_configuration.json",
       "path": "user_configuration.json",
-      "commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
-      "url": "https://raw.githubusercontent.com/Awerkori/nox-arch-install/56531c38a4ec0ecae28d5c9538c62c2da7be851e/user_configuration.json",
+      "commit": "f29a93dd447e4dfb425409fe8ccfb748b3016b9b",
+      "url": "https://raw.githubusercontent.com/Awerkori/nox-arch-install/f29a93dd447e4dfb425409fe8ccfb748b3016b9b/user_configuration.json",
       "sha256": "14239405088252dcf82ba5cc042299521064ce3b5096d68dcc8275365ec22aba"
     },
     "payload": {
