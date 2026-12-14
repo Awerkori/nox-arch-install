@@ -6,7 +6,7 @@
 ## Metadados da Revisão Documentada
 
 - **Repositório:** `https://github.com/Awerkori/nox-arch-install`
-- **Versão vigente (`v1.1.0` — Candidata em PR):** payload SHA-256 `4439900fa6b5bb76ff5e8053d3aca85ca03533ca38156957591acf066bd2f8f1`, notas em [`RELEASE-NOTES-v1.1.0.md`](RELEASE-NOTES-v1.1.0.md).
+- **Versão vigente (`v1.1.0` — Release Estável):** [`releases/tag/v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0), payload SHA-256 `4439900fa6b5bb76ff5e8053d3aca85ca03533ca38156957591acf066bd2f8f1`, notas em [`RELEASE-NOTES-v1.1.0.md`](RELEASE-NOTES-v1.1.0.md).
 - **Releases anteriores preservadas:** [`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2) (payload SHA-256 `723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774`, notas em [`RELEASE-NOTES-v1.0.2.md`](RELEASE-NOTES-v1.0.2.md)), [`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1) (payload SHA-256 `52008f9c454c8b39c91d6e51b3546f6a76546f021c3c6a0850dc7a55d5bf92b2`) e [`v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0) (payload SHA-256 `08fbf62a2325b2a3a4b30a3d7ec4b986bc17f412970ba25f83839624444d6fd9`)
 - **Base de comprovação:** Instalações limpas em VMs QEMU/KVM OVMF (`ACCEPT-A-V101-FINAL` / `ACCEPT-B-V101-FINAL` para `v1.0.1`, `dev1-v102` para `v1.0.2`, e homologação limpa ISO → Boot 1 + Boot 2 para `v1.1.0`).
 
@@ -187,7 +187,7 @@ As entradas `.desktop` técnicas, consoles OpenJDK/SDK, atalhos individuais de j
   - `zzz-99-nox-snapper-cleanup.hook` → mantém somente o par `PRE`+`POST` mais recente de snapshots em `root` via `nox-snapper-cleanup`.
 - **Binários/helpers em `/usr/local/bin/` e `/usr/local/libexec/nox/`:**
   `nox-secureboot-enroll`, `nox-secureboot-verify`, `nox-kernel-ctl`, `nox-display-profile`, `nox-fuxi-h3-fix`, `nox-first-boot`, `nox-session-init`, `nox-noctalia-layout`, `nox-greeter-session`, `nox-limine-normalize`, `nox-snapper-cleanup`, `nox-launcher-filter`, `nox-system-tools-list`, `nox-system-tools-launch`.
-- **Suporte opcional em tempo de instalação (`v1.1.0`):** pacotes categorizados (`browsers_comm`, `gaming_stream`, `peripherals_virt`, `development`, `media_office`) e kernels alternativos permanecem **desmarcados por padrão** no perfil `Nox Padrão — Recomendado`; veja [`KERNELS-AND-EAC.md`](KERNELS-AND-EAC.md) para kernels pós-instalação e EAC Linux v2.
+- **Suporte opcional em tempo de instalação (`v1.1.0`):** apenas `linux-cachyos` é instalado offline; aplicativos opcionais categorizados (`browsers_comm`, `gaming_stream`, `peripherals_virt`, `development`, `media_office`) permanecem **desmarcados por padrão** em `Opções Adicionais`. Kernels adicionados manualmente no futuro pelo proprietário são gerenciados automaticamente no Limine via `nox-limine-normalize`, `95-nox-sbctl-fallback` e `nox-kernel-ctl` (veja [`KERNELS-AND-EAC.md`](KERNELS-AND-EAC.md) para EAC Linux v2).
 
 ---
 

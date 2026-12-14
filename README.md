@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/Awerkori/nox-arch-install/actions/workflows/ci.yml"><img src="https://github.com/Awerkori/nox-arch-install/actions/workflows/ci.yml/badge.svg?branch=main" alt="Nox Archinstall CI" /></a>
-  <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/release-v1.1.0%20pronta-7c3aed?style=flat-square" alt="Candidata v1.1.0" /></a>
+  <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/release-v1.1.0%20est%C3%A1vel-7c3aed?style=flat-square" alt="Release v1.1.0" /></a>
   <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2"><img src="https://img.shields.io/badge/anterior-v1.0.2%20est%C3%A1vel-4c1d95?style=flat-square" alt="Release estável v1.0.2" /></a>
   <img src="https://img.shields.io/badge/arch-x86--64--v4%20%C2%B7%20linux--cachyos-5b21b6?style=flat-square" alt="Arquitetura x86-64-v4 e linux-cachyos" />
   <img src="https://img.shields.io/badge/boot-Limine%20%C2%B7%20BLAKE2B%20%C2%B7%20sbctl-a855f7?style=flat-square" alt="Limine BLAKE2B e sbctl" />
@@ -43,7 +43,7 @@ Ele parte da **ISO oficial do Arch Linux** (`archinstall 4.5`) para garantir bas
 |---|---|
 | **Sistema Base** | Arch Linux oficial (`en_CA.UTF-8`, `America/Sao_Paulo`, `sudo` via `wheel`, `root` bloqueado) |
 | **Kernel** | **`linux-cachyos` único** por padrão (`x86-64-v4` / `znver4`), com suporte pós-instalação a múltiplos kernels padrão no Limine (`nox-kernel-ctl`) e guia EAC Linux v2 ([`KERNELS-AND-EAC.md`](docs/KERNELS-AND-EAC.md)) |
-| **Armazenamento** | GPT UEFI (`/boot` 4 GiB FAT32 + Btrfs configurável: `zstd`, `zstd:1` ou `zstd:6` — `@`, `@home`, `@log`, `@pkg`, `@.snapshots`, `@swap` configurável + `zram0`) |
+| **Armazenamento** | GPT UEFI (`/boot` 4 GiB FAT32 + Btrfs `zstd`: `@`, `@home`, `@log`, `@pkg`, `@.snapshots`, `@swap` + `zram0`; compressão/`@swap` ajustáveis opcionalmente) |
 | **Boot** | **Limine** com verificação **BLAKE2B** de kernel/initramfs/`limine.conf` (`nox-limine-integrity`), assinatura automática multi-kernel (`95-nox-sbctl-fallback`) |
 | **Segurança** | Chaves locais individuais via **`sbctl`**, `UMASK 022` isolado no alvo e verificações fail-closed |
 | **Snapshots** | **Snapshots PRE/POST automáticos** (`Snapper` `root` máx. 2, proteção `important=yes` + falha + consolidação multi-transação `paru` + `limine-snapper-sync`) e **restauração assistida** (`Limine` / `limine-snapper-restore`) |
@@ -53,13 +53,13 @@ Ele parte da **ISO oficial do Arch Linux** (`archinstall 4.5`) para garantir bas
 
 ---
 
-## Como Instalar (`v1.1.0` Candidata · Estável Anterior `v1.0.2`)
+## Como Instalar (`v1.1.0` Oficial · Anteriores `v1.0.2` / `v1.0.1` / `v1.0.0`)
 
-> **Estado das versões:** a versão **`v1.1.0`** encontra-se homologada em VM limpa (notas em [`docs/RELEASE-NOTES-v1.1.0.md`](docs/RELEASE-NOTES-v1.1.0.md) e cadeia em [`manifests/release.json`](manifests/release.json)) aguardando aprovação e criação de tag/release no GitHub. A release publicada imutável vigente no momento é a **[`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2)**, e as versões **[`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1)** e **[`v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0)** permanecem preservadas no histórico.
+> **Versão atual (`v1.1.0`):** release oficial publicada em [`v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0) (notas em [`docs/RELEASE-NOTES-v1.1.0.md`](docs/RELEASE-NOTES-v1.1.0.md), cadeia em [`manifests/release.json`](manifests/release.json)). As releases históricas **[`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2)**, **[`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1)** e **[`v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0)** permanecem preservadas integralmente.
 
 > **AVISO DESTRUTIVO:** O disco selecionado durante a instalação será **formatado integralmente** e **todos os dados existentes serão apagados permanentemente**. Faça backup antes de continuar.
 
-Na **ISO oficial do Arch Linux** (`archlinux-x86_64.iso` com **`archinstall 4.5`**, modo UEFI 64 bits, Secure Boot temporariamente desativado na BIOS e rede ativa), execute este **único comando oficial da `v1.1.0`** (ou utilize os artefatos publicados da `v1.0.2` listados em [`docs/INSTALLATION.md`](docs/INSTALLATION.md) enquanto a tag `v1.1.0` não é publicada):
+Na **ISO oficial do Arch Linux** (`archlinux-x86_64.iso` com **`archinstall 4.5`**, modo UEFI 64 bits, Secure Boot temporariamente desativado na BIOS e rede ativa), execute este **único comando oficial da `v1.1.0`**:
 
 ```bash
 sh -c 'set -eu; d=$(umask 077; mktemp -d); trap "rm -rf \"$d\"" EXIT INT TERM; \
@@ -70,7 +70,7 @@ printf "%s  %s/nox-cfg.json\n" "14239405088252dcf82ba5cc042299521064ce3b5096d68d
 umask 022; python3 "$d/nox-install.py" --config "$d/nox-cfg.json"'
 ```
 
-O novo assistente **TUI Obsidian Purple** no estilo do Archinstall (com menus e submenus livres, fallback em texto `--no-tui` / `NO_COLOR` e perfil padrão **Nox Padrão — Recomendado**) permite personalizar **Perfil Base**, **Disco** (com confirmação exata do dispositivo), **Armazenamento (`zstd`/`zstd:1`/`zstd:6` e `@swap`)**, **Usuário/Senha**, **Hostname editável** (padrão `Nox-Device-PC`), **Idioma/Teclado/Fuso**, **Kernels & Bootloader** (`linux-cachyos` único por padrão + escolha opcional de outros kernels padrão + **Limine** homologado), **CPU & Periféricos** (`auto`/`zen4`/`generic-v4` e perfil de periféricos) e **Pacotes Opcionais categorizados** (nenhum selecionado por padrão), exibindo o resumo completo, progresso real (`1/13`–`13/13`) e retomada segura `--resume-chroot`. Consulte [`docs/INSTALLATION.md`](docs/INSTALLATION.md) e [`docs/KERNELS-AND-EAC.md`](docs/KERNELS-AND-EAC.md).
+O assistente **TUI Obsidian Purple** (com fallback em texto `--no-tui` / `NO_COLOR`) traz um menu principal enxuto e intuitivo com o perfil padrão **Nox Padrão (`linux-cachyos` único + Limine + Snapper + Umbriel/Noctalia)** pré-selecionado: você escolhe **Disco de Instalação** (com confirmação exata do dispositivo), **Conta de Usuário & Senha** (`sudo` automático, `root` bloqueado), **Nome do Computador (Hostname)** (sugestão `Nox-Device-PC`), **Idioma / Teclado / Fuso Horário** e, se desejar, ajusta extras pontuais em **Opções Adicionais** (apps opcionais categorizados, Btrfs/`@swap`, hardware e diagnóstico de rede) antes da **confirmação destrutiva final**, com progresso real (`1/13`–`13/13`) e retomada `--resume-chroot`. Consulte [`docs/INSTALLATION.md`](docs/INSTALLATION.md) e [`docs/KERNELS-AND-EAC.md`](docs/KERNELS-AND-EAC.md).
 
 ---
 

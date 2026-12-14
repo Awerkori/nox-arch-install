@@ -31,27 +31,16 @@ check "repos cachyos configurados na ordem oficial antes de Arch" bash -c "
   repos=\"\$(pacman-conf --repo-list | tr '\n' ' ')\"
   grep -Eq '^cachyos-(znver4|v4) cachyos-core-(znver4|v4) cachyos-extra-(znver4|v4) cachyos core extra multilib' <<<\"\$repos\"
 "
-mapfile -t SELECTED_KERNELS < <(nox_read_install_choice_lines "kernels")
-if ((${#SELECTED_KERNELS[@]} == 0)); then
-  SELECTED_KERNELS=("linux-cachyos")
-fi
-DEFAULT_KERNEL="$(nox_read_install_choice "default_kernel" "${SELECTED_KERNELS[0]}")"
 mapfile -t OPTIONAL_PKGS < <(nox_read_install_choice_lines "optional_packages")
 HW_PERIPHERALS="$(nox_read_install_choice "hardware_peripherals" "auto")"
 
-for k_pkg in "${SELECTED_KERNELS[@]}"; do
-  check "kernel selecionado (${k_pkg}) e headers instalados" bash -c "pacman -Q '${k_pkg}' '${k_pkg}-headers' >/dev/null"
-done
-for other_k in linux linux-zen linux-lts linux-hardened linux-cachyos-lts linux-cachyos-eac; do
-  if ! printf '%s\n' "${SELECTED_KERNELS[@]}" | grep -qxF "$other_k"; then
-    check "kernel nao selecionado ausente: ${other_k}" bash -c "! pacman -Q '${other_k}' >/dev/null 2>&1"
-  fi
-done
+check "linux-cachyos e headers instalados" bash -c "pacman -Q linux-cachyos linux-cachyos-headers >/dev/null"
+check "nenhum kernel concorrente instalado" bash -c "! pacman -Q linux linux-zen linux-lts linux-hardened linux-cachyos-lts linux-cachyos-eac >/dev/null 2>&1"
 check "arquivos de boot limine e cachyos presentes" bash -c "test -s '${BOOT_MP}/EFI/limine/limine_x64.efi' && test -s '${BOOT_MP}/EFI/BOOT/BOOTX64.EFI' && test -s '${BOOT_MP}/limine.conf' && test -x /usr/local/bin/nox-kernel-ctl"
 check "limine-mkinitcpio-hook, limine-snapper-sync e sbctl instalados" bash -c "pacman -Q limine limine-mkinitcpio-hook limine-snapper-sync sbctl >/dev/null"
-check "limine.conf contem Arch Linux -> Project Nox (kernel-id=${DEFAULT_KERNEL}), tema e boot automatico 5s" bash -c "
+check "limine.conf contem Arch Linux -> Project Nox (kernel-id=linux-cachyos), tema e boot automatico 5s" bash -c "
   test -s '${BOOT_MP}/nox-limine-wallpaper.png' &&
-  grep -q 'kernel-id=${DEFAULT_KERNEL}' '${BOOT_MP}/limine.conf' &&
+  grep -q 'kernel-id=linux-cachyos' '${BOOT_MP}/limine.conf' &&
   grep -Eq '^[[:space:]]*//Project Nox\$' '${BOOT_MP}/limine.conf' &&
   ! grep -Eq '^[[:space:]]*/+\+Snapshots\b' '${BOOT_MP}/limine.conf' &&
   (! grep -qE '/@\.snapshots/[0-9]+' '${BOOT_MP}/limine.conf' || grep -Eq '^[[:space:]]*//Snapshots$' '${BOOT_MP}/limine.conf') &&
@@ -60,6 +49,7 @@ check "limine.conf contem Arch Linux -> Project Nox (kernel-id=${DEFAULT_KERNEL}
   grep -qx 'default_entry: Arch Linux/Project Nox' '${BOOT_MP}/limine.conf' &&
   grep -qx 'timeout: 5' '${BOOT_MP}/limine.conf' &&
   grep -qx 'remember_last_entry: no' '${BOOT_MP}/limine.conf' &&
+  ! grep -q 'linux-zen' '${BOOT_MP}/limine.conf' &&
   ! grep -q 'linux-cachyos-eac' '${BOOT_MP}/limine.conf' &&
   test ! -d '${BOOT_MP}/EFI/arch-limine'
 "
@@ -101,7 +91,7 @@ check "paru estavel instalado do CachyOS" bash -c "pacman -Qi paru | grep -qE 'I
 
 # 3. Forbidden packages absent (including GRUB, grub-btrfs, HushMic, Topgrade, and unselected optional apps)
 for p in grub grub-btrfs os-prober hyprland sddm nemo plasma-desktop gnome-shell chromium steam discord yay paru-git hushmic-bin htop glances neofetch macchina topgrade topgrade-bin; do
-  if printf '%s\n' "${OPTIONAL_PKGS[@]}" | grep -qxF "$p"; then
+  if grep -qxF "$p" < <(printf '%s\n' "${OPTIONAL_PKGS[@]}"); then
     check "pacote opcional selecionado instalado: $p" bash -c "pacman -Q '$p' >/dev/null 2>&1"
   else
     check "pacote proibido/nao selecionado ausente: $p" bash -c "! pacman -Q '$p' >/dev/null 2>&1"

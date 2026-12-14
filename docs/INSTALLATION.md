@@ -81,9 +81,8 @@ curl -I https://archlinux.org
 ## 3. Cadeia de Confiança e Comando Oficial de Instalação
 
 > **Estado das versões no GitHub:**
-> - **Versão `v1.1.0` (Candidata homologada na branch `feat/v1.1.0-installer-refinement`):** notas em [`RELEASE-NOTES-v1.1.0.md`](RELEASE-NOTES-v1.1.0.md) e manifesto [`manifests/release.json`](../manifests/release.json) (aguardando aprovação/publicação de tag no GitHub).
-> - **Release estável publicada (`v1.0.2` — Imutável):** publicada em [`releases/tag/v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2) e [`RELEASE-NOTES-v1.0.2.md`](RELEASE-NOTES-v1.0.2.md).
-> - **Releases anteriores preservadas (`v1.0.1` e `v1.0.0`):** mantidas intactas para referência histórica em [`releases/tag/v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1) e [`releases/tag/v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0).
+> - **Versão atual (`v1.1.0`):** release oficial publicada em [`releases/tag/v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0), notas em [`RELEASE-NOTES-v1.1.0.md`](RELEASE-NOTES-v1.1.0.md) e manifesto [`manifests/release.json`](../manifests/release.json).
+> - **Releases históricas preservadas (`v1.0.2`, `v1.0.1` e `v1.0.0`):** mantidas intactas para referência histórica.
 
 ### Comando Oficial Verificado — Versão `v1.1.0`
 
@@ -137,12 +136,13 @@ Para conferência histórica, os digests originais das releases anteriores perma
 
 > **AVISO CRÍTICO:** O disco selecionado na etapa de armazenamento terá **todas as suas partições e dados apagados permanentemente**. Nunca tente adivinhar qual disco escolher.
 
-Na `v1.1.0`, o assistente TUI em `curses` (com fallback automático em menu texto `--no-tui` / `NO_COLOR`) segue o modelo de **Menu Principal e Submenus** inspirado no Archinstall, permitindo navegar, editar escolhas e voltar livremente mantendo o perfil **Nox Padrão — Recomendado** pré-selecionado:
-1. **Perfil Base & Diagnóstico de Rede:** alterna entre **Nox Padrão — Recomendado** (`linux-cachyos` único, zero pacotes extras, `zstd`, `@swap=auto`) e modo personalizado; testa DNS (`archlinux.org`, `mirror.cachyos.org`), TLS/relógio, payload oficial e espelho ativo do `pacman`.
-2. **Disco de Destino e Armazenamento:** lista SSDs elegíveis (`>= 20 GiB`) exigindo digitação exata do dispositivo (`nvme0n1`/`vda`), e permite ajustar compressão Btrfs (`zstd`, `zstd:1`, `zstd:6`) e política do subvolume `@swap` (`auto`, `zram-only`, `16g`, `32g`).
-3. **Conta, Hostname & Região:** usuário `sudo` (`wheel`, `root` bloqueado), senha em `tmpfs` (`0700`/`0600`), **hostname editável** (padrão `Nox-Device-PC`), locale UTF-8 (padrão `en_CA.UTF-8`), teclado (`us-acentos`, `br-abnt2`, `us`) e fuso horário (`America/Sao_Paulo`).
-4. **Kernels, Bootloader, CPU & Pacotes Opcionais:** padrão **único `linux-cachyos`** (permitindo selecionar kernels adicionais padrão e definir o kernel padrão do Limine; veja [`KERNELS-AND-EAC.md`](KERNELS-AND-EAC.md) para uso pós-instalação de `nox-kernel-ctl` e `linux-cachyos-eac` via `sudo eac-setup`), **Limine** homologado ([`BOOTLOADER-ROADMAP.md`](BOOTLOADER-ROADMAP.md)), perfil CPU/periféricos (`auto`/`zen4`/`generic-v4` + hardware Nox vs genérico) e seleção por categorias de pacotes opcionais (todos desmarcados por padrão).
-5. **Resumo Final, Progresso Real & Retomada (`--resume-chroot`):** exibe resumo integral antes de formatar, acompanha as 13 etapas (`00-preflight`–`90-first-boot`) via `/var/lib/nox-archinstall/progress.jsonl`, grava logs individuais em `/var/log/nox-archinstall/stages/` e permite retomar falhas pós-`pacstrap` sem reformatar com `nox-install.py --resume-chroot`.
+Na `v1.1.0`, o assistente TUI em `curses` (com fallback em menu texto `--no-tui` / `NO_COLOR`) mantém a experiência simples, equilibrada e rápida do Project Nox, com o perfil padrão (**`linux-cachyos` único + Limine + Snapper + Umbriel/Noctalia**) pré-configurado:
+1. **Disco de Destino:** lista SSDs elegíveis (`>= 20 GiB`, protegendo discos montados/ISO) e exige digitar exatamente o nome curto do dispositivo (`nvme0n1`/`vda`).
+2. **Conta de Usuário & Senha:** usuário padrão com `sudo` automático (`wheel`, `root` bloqueado) e senha oculta armazenada apenas em `tmpfs` (`0700`/`0600`).
+3. **Nome do Computador (Hostname):** editável livremente (sugestão padrão `Nox-Device-PC`).
+4. **Idioma, Teclado e Fuso Horário:** presets + entrada manual validada (`en_CA.UTF-8`, `us-acentos`, `America/Sao_Paulo` como padrões).
+5. **Opções Adicionais (Discreto / Opcional):** agrupa aplicativos opcionais categorizados (todos desmarcados por padrão), compressão Btrfs (`zstd` / `zstd:1` / `zstd:6`) + `@swap`, perfil CPU/periféricos e diagnóstico de rede + resumo técnico (incluindo suporte futuro a múltiplos kernels no Limine e guia [`KERNELS-AND-EAC.md`](KERNELS-AND-EAC.md); GRUB/`systemd-boot` explicados em [`BOOTLOADER-ROADMAP.md`](BOOTLOADER-ROADMAP.md)).
+6. **Resumo Final, Progresso Real & Retomada (`--resume-chroot`):** confirma escolhas antes de formatar, acompanha as 13 etapas (`00-preflight`–`90-first-boot`) via `/var/lib/nox-archinstall/progress.jsonl`, grava logs em `/var/log/nox-archinstall/stages/` e permite retomada segura sem reformatar.
 
 ---
 

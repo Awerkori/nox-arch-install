@@ -20,36 +20,29 @@ mapfile -t SELECTED_KERNELS < <(nox_read_install_choice_lines "kernels" "linux-c
 if ((${#SELECTED_KERNELS[@]} == 0)); then
   SELECTED_KERNELS=("linux-cachyos")
 fi
-DEFAULT_KERNEL="$(nox_read_install_choice "default_kernel" "linux-cachyos")"
-
-KERNEL_PKGS=()
-KEEP_KERNELS=" "
 for k in "${SELECTED_KERNELS[@]}"; do
   case "$k" in
-    linux-cachyos | linux-cachyos-lts | linux-lts | linux-zen)
-      KERNEL_PKGS+=("$k" "${k}-headers")
-      KEEP_KERNELS+="${k} "
-      ;;
+    linux-cachyos) ;;
     linux-cachyos-eac)
       nox_die "'linux-cachyos-eac' nao pode ser instalado offline na ISO; apos a instalacao, utilize 'sudo eac-setup' seguindo docs/KERNELS-AND-EAC.md."
       ;;
     *)
-      nox_die "Kernel nao homologado em install-choices.json: '$k'"
+      nox_die "O Nox instala exclusivamente 'linux-cachyos' na instalacao inicial (recebido '$k'). Kernels extras podem ser instalados depois via pacman + nox-kernel-ctl."
       ;;
   esac
 done
 
-if [[ "$KEEP_KERNELS" != *" ${DEFAULT_KERNEL} "* ]]; then
-  DEFAULT_KERNEL="${SELECTED_KERNELS[0]}"
-fi
+DEFAULT_KERNEL="linux-cachyos"
+KERNEL_PKGS=(linux-cachyos linux-cachyos-headers)
+KEEP_KERNELS=" linux-cachyos "
 
 install -d -m 0755 /etc/nox-archinstall
 printf '%s\n' "$DEFAULT_KERNEL" >/etc/nox-archinstall/default-kernel
 chmod 0644 /etc/nox-archinstall/default-kernel
 
-# 1. Install selected kernel(s), headers, firmware, microcode, Limine and limine-mkinitcpio-hook
-nox_step "Instalando kernel (${SELECTED_KERNELS[*]}) e Limine" "${SELECTED_KERNELS[*]}, limine, sbctl"
-nox_info "Instalando kernel(s) [${SELECTED_KERNELS[*]}], headers, limine e limine-mkinitcpio-hook..."
+# 1. Install single default linux-cachyos kernel, headers, firmware, microcode, Limine and limine-mkinitcpio-hook
+nox_step "Instalando kernel linux-cachyos e Limine" "linux-cachyos, limine, sbctl"
+nox_info "Instalando kernel unico linux-cachyos, headers, limine e limine-mkinitcpio-hook..."
 pacman -S --needed --noconfirm \
   "${KERNEL_PKGS[@]}" amd-ucode linux-firmware \
   limine efibootmgr limine-mkinitcpio-hook sbctl xxhash

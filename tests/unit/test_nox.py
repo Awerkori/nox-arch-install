@@ -1626,7 +1626,7 @@ class TestBootstrapAndHostSafetyHardening(unittest.TestCase):
         with (
             mock.patch.object(mod, "ensure_interactive_tty"),
             mock.patch.object(mod, "list_candidate_disks", return_value=fake_disks),
-            mock.patch("builtins.input", side_effect=["2", "1", "wrongdisk", "q"]),
+            mock.patch("builtins.input", side_effect=["1", "1", "wrongdisk", "q"]),
             mock.patch.object(mod.subprocess, "run") as mock_run,
         ):
             rc = mod.interactive_main(args)
@@ -1638,7 +1638,7 @@ class TestBootstrapAndHostSafetyHardening(unittest.TestCase):
         with (
             mock.patch.object(mod, "ensure_interactive_tty"),
             mock.patch.object(mod, "list_candidate_disks", return_value=fake_disks),
-            mock.patch("builtins.input", side_effect=["2", "1", "nvme0n1", "4", "awerkori", "10", "n", "q"]),
+            mock.patch("builtins.input", side_effect=["1", "1", "nvme0n1", "2", "awerkori", "6", "n", "q"]),
             mock.patch.object(mod.getpass, "getpass", side_effect=["SecretPass123!", "SecretPass123!"]),
             mock.patch.object(mod.subprocess, "run") as mock_run2,
         ):
@@ -2423,7 +2423,7 @@ class TestDocumentationAndManifestIntegrity(unittest.TestCase):
                 "removable": False,
                 "mounts": [],
             }
-            answers = iter(["2", "1", "vda", "4", "noxdev", "10", "s"])
+            answers = iter(["1", "1", "vda", "2", "noxdev", "6", "s"])
 
             def fake_run(cmd, *args, **kwargs):
                 cur_umask = os.umask(0o022)
@@ -3524,7 +3524,7 @@ class TestInstallerV110CustomizationsAndKernels(unittest.TestCase):
             disk,
             "awerkori",
             "$6$s$h",
-            kernels=("linux-cachyos", "linux-lts"),
+            kernels=("linux-cachyos",),
             default_kernel="linux-cachyos",
             optional_packages=("steam", "jdk21-openjdk"),
             btrfs_compression="zstd:1",
@@ -3538,14 +3538,16 @@ class TestInstallerV110CustomizationsAndKernels(unittest.TestCase):
         cmd = cfg["custom_commands"][0]
         b64_match = cmd.split("printf '%s' '", 1)[1].split("'", 1)[0]
         choices = json.loads(base64.b64decode(b64_match).decode("utf-8"))
-        self.assertEqual(choices["kernels"], ["linux-cachyos", "linux-lts"])
+        self.assertEqual(choices["kernels"], ["linux-cachyos"])
         self.assertEqual(choices["default_kernel"], "linux-cachyos")
         self.assertEqual(choices["optional_packages"], ["steam", "jdk21-openjdk"])
         self.assertEqual(choices["btrfs_compression"], "zstd:1")
         self.assertEqual(choices["swap_mode"], "16g")
         self.assertEqual(choices["hardware_peripherals"], "generic")
 
-        # EAC cannot be queued offline and untrusted packages are rejected
+        # Only linux-cachyos is allowed offline (extra/EAC kernels require post-install setup) and untrusted packages are rejected
+        with self.assertRaises(ValueError):
+            mod.build_final_configs(base_cfg, disk, "u", "$6$s$h", kernels=("linux-cachyos", "linux-lts"))
         with self.assertRaises(ValueError):
             mod.build_final_configs(base_cfg, disk, "u", "$6$s$h", kernels=("linux-cachyos", "linux-cachyos-eac"))
         with self.assertRaises(ValueError):
