@@ -64,9 +64,9 @@ Na **ISO oficial do Arch Linux** (`archlinux-x86_64.iso` com **`archinstall 4.5`
 ```bash
 sh -c 'set -eu; d=$(umask 077; mktemp -d); trap "rm -rf \"$d\"" EXIT INT TERM; \
 curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-install.py -o "$d/nox-install.py"; \
-printf "%s  %s/nox-install.py\n" "a466ad4956319ab4dfba9518d8f7b16668009e30532986ac03a08c67de47487c" "$d" | sha256sum -c -; \
+printf "%s  %s/nox-install.py\n" "eabf47192b44e68a21fa2d91895999f6b788ddae3cf8b4e80bb74d820d86b5d9" "$d" | sha256sum -c -; \
 curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/user_configuration.json -o "$d/nox-cfg.json"; \
-printf "%s  %s/nox-cfg.json\n" "14239405088252dcf82ba5cc042299521064ce3b5096d68dcc8275365ec22aba" "$d" | sha256sum -c -; \
+printf "%s  %s/nox-cfg.json\n" "acf42fdf968d17d50d2f35026aee80e3ae897edc850c567dfa9d684391114921" "$d" | sha256sum -c -; \
 umask 022; python3 "$d/nox-install.py" --config "$d/nox-cfg.json"'
 ```
 

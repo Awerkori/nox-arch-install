@@ -29,11 +29,11 @@
 
 | Artefato | Commit Imutável | SHA-256 |
 |---|---|---|
-| [`i`](../i) | `a786765accbe469935dd46e8ff004f7071ee9733` | `dd2a0b5ea2a29e8bc4415273a735bd35c07a15721333edb74e5e9e7797b826a0` |
-| [`bootstrap/nox-install.py`](../bootstrap/nox-install.py) | `54c1e5e162cb39a42be8d9e31092cb54dca0e5b1` | `a466ad4956319ab4dfba9518d8f7b16668009e30532986ac03a08c67de47487c` |
-| [`user_configuration.json`](../user_configuration.json) | `f29a93dd447e4dfb425409fe8ccfb748b3016b9b` | `14239405088252dcf82ba5cc042299521064ce3b5096d68dcc8275365ec22aba` |
-| `nox-archinstall-payload-v1.1.0.tar.gz` | `f29a93dd447e4dfb425409fe8ccfb748b3016b9b` | `4439900fa6b5bb76ff5e8053d3aca85ca03533ca38156957591acf066bd2f8f1` |
-| `nox-archinstall-payload-v1.1.0.tar.gz.sha256` | `—` | `1d7bb6c77762cddcba87e08fe74054e970cbc94a7c4dfb1cecdb00a1fedeb569` |
+| [`i`](../i) | `eed4d6b7a7ed15b9d1c277f8ed480f9b5d84546e` | `bb0103f18d83f9c0b7b94c8a4d479e2cdb40a1600f8e2a316ac8d94ab691560e` |
+| [`bootstrap/nox-install.py`](../bootstrap/nox-install.py) | `eb51c51ea8ed1cc1b05faa4fdd9a843c4754ff3d` | `eabf47192b44e68a21fa2d91895999f6b788ddae3cf8b4e80bb74d820d86b5d9` |
+| [`user_configuration.json`](../user_configuration.json) | `ee5dd2a4cfe9d3cab717f797fd881f8c340d9e7b` | `acf42fdf968d17d50d2f35026aee80e3ae897edc850c567dfa9d684391114921` |
+| `nox-archinstall-payload-v1.1.0.tar.gz` | `ee5dd2a4cfe9d3cab717f797fd881f8c340d9e7b` | `d7169aba595a483848193598dc35d7409e78c62ace35327e77caab3f3065951c` |
+| `nox-archinstall-payload-v1.1.0.tar.gz.sha256` | `—` | `41ce9d306293775ba0f73ba7872c54d67808f8c68dbf2c4a6dc3bbe44f91d8d7` |
 
 ## 3. Resumo de Validação e Limitações Físicas
 
