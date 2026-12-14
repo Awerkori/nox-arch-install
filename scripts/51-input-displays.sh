@@ -9,13 +9,19 @@ if $NOX_DRY_RUN; then
   exit 0
 fi
 
+HW_PERIPHERALS="$(nox_read_install_choice "hardware_peripherals" "auto")"
+
 nox_step "Configurando idioma, teclado, monitores e Greeter" "locale, xkb, umbriel, greetd"
 # 1. Install helper tools & peripheral udev rules
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-display-profile" "${NOX_LIBEXEC_DIR}/nox-display-profile"
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-first-boot" "${NOX_LIBEXEC_DIR}/nox-first-boot"
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-session-init" "${NOX_LIBEXEC_DIR}/nox-session-init"
 ln -sf "${NOX_LIBEXEC_DIR}/nox-display-profile" /usr/local/bin/nox-display-profile
-nox_atomic_install 0644 "${NOX_ROOT}/configs/udev/71-8bitdo-u2w.rules" /etc/udev/rules.d/71-8bitdo-u2w.rules
+if [[ "$HW_PERIPHERALS" == "auto" ]]; then
+  nox_atomic_install 0644 "${NOX_ROOT}/configs/udev/71-8bitdo-u2w.rules" /etc/udev/rules.d/71-8bitdo-u2w.rules
+else
+  nox_info "Perfil hardware_peripherals='${HW_PERIPHERALS}': omitindo regra udev especifica 8BitDo."
+fi
 
 # 2. System locale, Timezone, Keyboard + Cedilla (.XCompose) — honors install-choices.json or Nox defaults
 NOX_LOCALE="$(nox_read_install_choice "locale" "en_CA.UTF-8")"

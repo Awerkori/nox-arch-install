@@ -137,7 +137,29 @@ def _normalize_header(header: list[str], esp_dir: Path | None = None) -> list[st
     return list(DESIRED_HEADER) + style_lines + kept
 
 
-def _rename_primary_kernel_entry(body: list[str], src_name: str, dst_name: str) -> list[str]:
+def resolve_default_kernel(cli_val: str | None = None) -> str:
+    if cli_val and cli_val.strip():
+        return cli_val.strip()
+    env_val = os.environ.get("NOX_DEFAULT_KERNEL", "").strip()
+    if env_val:
+        return env_val
+    cfg_file = Path("/etc/nox-archinstall/default-kernel")
+    if cfg_file.is_file():
+        try:
+            txt = cfg_file.read_text(encoding="utf-8", errors="ignore").strip()
+            if txt:
+                return txt
+        except OSError:
+            pass
+    return "linux-cachyos"
+
+
+def _rename_primary_kernel_entry(
+    body: list[str],
+    src_name: str,
+    dst_name: str,
+    kernel_id: str = "linux-cachyos",
+) -> list[str]:
     out = list(body)
     in_arch_os = False
     i = 0
@@ -162,15 +184,55 @@ def _rename_primary_kernel_entry(body: list[str], src_name: str, dst_name: str) 
                 j += 1
 
             block = out[i + 1 : j]
-            has_cachyos_id = any(
-                re.match(r"^\s*comment\s*:\s*kernel-id=linux-cachyos\b", b)
+            has_target_id = any(
+                re.match(rf"^\s*comment\s*:\s*kernel-id={re.escape(kernel_id)}\b", b)
                 for b in block
             )
-            if has_cachyos_id and entry_title == src_name:
+            if has_target_id and entry_title == src_name:
                 out[i] = f"{indent}//{plus_prefix}{dst_name}"
             i = j
             continue
 
+        i += 1
+    return out
+
+
+def _filter_eac_limine_entries(body: list[str]) -> list[str]:
+    """Never expose linux-cachyos-eac as a deceptive standard Limine entry."""
+    out: list[str] = []
+    in_arch_os = False
+    note_added = False
+    i = 0
+    while i < len(body):
+        line = body[i]
+        depth = _entry_depth(line)
+        if depth == 1:
+            title = line.lstrip(" \t")[1:].lstrip("+").strip()
+            in_arch_os = title == "Arch Linux"
+            out.append(line)
+            i += 1
+            continue
+
+        if in_arch_os and depth == 2:
+            j = i + 1
+            while j < len(body) and not _is_entry_line(body[j]):
+                j += 1
+            block = body[i + 1 : j]
+            is_eac = "linux-cachyos-eac" in line or any(
+                re.match(r"^\s*comment\s*:\s*kernel-id=linux-cachyos-eac\b", b)
+                for b in block
+            )
+            if is_eac:
+                if not note_added:
+                    out.append("  # linux-cachyos-eac requer cadeia systemd-boot assinada pela CachyOS: use 'sudo eac-setup boot'")
+                    note_added = True
+                i = j
+                continue
+            out.extend(body[i:j])
+            i = j
+            continue
+
+        out.append(line)
         i += 1
     return out
 
@@ -254,27 +316,30 @@ def _find_snapshots_section(body: list[str]) -> tuple[int, int] | None:
     return None
 
 
-def _extract_kernel_props(block_lines: list[str]) -> list[str]:
+def _extract_kernel_props(block_lines: list[str], default_kernel: str = "linux-cachyos") -> tuple[list[str], str]:
     props: list[str] = []
-    saw_kernel_id = False
+    kernel_id = ""
     for raw in block_lines:
         s = raw.strip()
         if not s or _is_entry_line(raw) or s.startswith("#"):
             continue
         lower = s.lower()
         if lower.startswith("comment:"):
-            if "kernel-id=linux-cachyos" in lower:
-                props.append("  comment: kernel-id=linux-cachyos")
-                saw_kernel_id = True
+            m_kid = re.match(r"^comment\s*:\s*kernel-id=([^\s]+)", s, re.IGNORECASE)
+            if m_kid:
+                kernel_id = m_kid.group(1).strip()
+                props.append(f"  comment: kernel-id={kernel_id}")
             continue
         if any(lower.startswith(k) for k in KERNEL_BOOT_KEYS):
             props.append(f"  {s}")
-    if not saw_kernel_id and props:
-        props.insert(0, "  comment: kernel-id=linux-cachyos")
-    return props
+    if not kernel_id:
+        kernel_id = default_kernel
+        if props:
+            props.insert(0, f"  comment: kernel-id={kernel_id}")
+    return props, kernel_id
 
 
-def _parse_snapshot_blocks(section_lines: list[str]) -> list[dict]:
+def _parse_snapshot_blocks(section_lines: list[str], default_kernel: str = "linux-cachyos") -> list[dict]:
     blocks: list[dict] = []
     i = 1
     while i < len(section_lines):
@@ -284,13 +349,14 @@ def _parse_snapshot_blocks(section_lines: list[str]) -> list[dict]:
             while j < len(section_lines) and _entry_depth(section_lines[j]) != 3:
                 j += 1
             sub = section_lines[i + 1 : j]
-            props = _extract_kernel_props(sub)
+            props, kid = _extract_kernel_props(sub, default_kernel=default_kernel)
             snap_id = _extract_snapshot_id(props, heading)
             if props:
                 blocks.append(
                     {
                         "heading": heading.strip().lstrip("/+").strip(),
                         "snap_id": snap_id,
+                        "kernel_id": kid,
                         "props": props,
                     }
                 )
@@ -365,13 +431,13 @@ def _classify_snapshots(blocks: list[dict], meta: dict[int, dict]) -> list[tuple
     return []
 
 
-def _normalize_snapshots(body: list[str], mode: str, snapper_meta: dict[int, dict]) -> list[str]:
+def _normalize_snapshots(body: list[str], mode: str, snapper_meta: dict[int, dict], default_kernel: str = "linux-cachyos") -> list[str]:
     span = _find_snapshots_section(body)
     if span is None:
         return body
     start, end = span
     section = body[start:end]
-    blocks = _parse_snapshot_blocks(section)
+    blocks = _parse_snapshot_blocks(section, default_kernel=default_kernel)
 
     new_section = ["  //Snapshots"]
     if mode == "post":
@@ -384,8 +450,9 @@ def _normalize_snapshots(body: list[str], mode: str, snapper_meta: dict[int, dic
         new_section.append("  ### Auto-generated by limine-snapper-sync")
         for idx, blk in enumerate(blocks, start=1):
             sid = blk["snap_id"] if blk["snap_id"] is not None else idx
+            kid = blk.get("kernel_id") or default_kernel
             new_section.append(f"  ///{sid} │ 1970-01-01 00:00:00")
-            new_section.append("  ////linux-cachyos")
+            new_section.append(f"  ////{kid}")
             new_section.extend(blk["props"])
 
     return body[:start] + new_section + body[end:]
@@ -396,19 +463,22 @@ def transform(
     mode: str,
     esp_dir: Path | None = None,
     snapper_meta: dict[int, dict] | None = None,
+    default_kernel: str | None = None,
 ) -> str:
     lines = text.splitlines()
     header, body = _split_top_header(lines)
     meta = snapper_meta if snapper_meta is not None else {}
+    def_k = resolve_default_kernel(default_kernel)
 
     if mode == "pre":
-        new_body = _rename_primary_kernel_entry(body, "Project Nox", "linux-cachyos")
-        new_body = _normalize_snapshots(new_body, "pre", meta)
+        new_body = _rename_primary_kernel_entry(body, "Project Nox", def_k, kernel_id=def_k)
+        new_body = _normalize_snapshots(new_body, "pre", meta, default_kernel=def_k)
         new_lines = header + new_body
     elif mode == "post":
         new_header = _normalize_header(header, esp_dir=esp_dir)
-        new_body = _rename_primary_kernel_entry(body, "linux-cachyos", "Project Nox")
-        new_body = _normalize_snapshots(new_body, "post", meta)
+        new_body = _filter_eac_limine_entries(body)
+        new_body = _rename_primary_kernel_entry(new_body, def_k, "Project Nox", kernel_id=def_k)
+        new_body = _normalize_snapshots(new_body, "post", meta, default_kernel=def_k)
         new_lines = new_header + new_body
     else:
         raise ValueError(f"Unsupported mode: {mode}")
@@ -418,11 +488,12 @@ def transform(
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Normalize Limine config for Project Nox.")
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--pre", action="store_true", help="Restore canonical //linux-cachyos before boot tools run.")
+    group.add_argument("--pre", action="store_true", help="Restore canonical kernel entry before boot tools run.")
     group.add_argument("--post", action="store_true", help="Apply //Project Nox, theme, and clean Snapshots after boot tools run.")
     parser.add_argument("--file", default=None, help="Path to limine.conf (default: ${ESP_PATH:-/boot}/limine.conf)")
     parser.add_argument("--esp-dir", default=None, help="Optional ESP directory override for wallpaper hash lookup")
     parser.add_argument("--snapper-json", default=None, help="Optional snapper --jsonout file for testing")
+    parser.add_argument("--default-kernel", default=None, help="Default kernel-id to alias as //Project Nox")
     args = parser.parse_args(argv)
 
     conf_path = Path(args.file) if args.file else Path(os.environ.get("ESP_PATH", "/boot")) / "limine.conf"
@@ -439,6 +510,7 @@ def main(argv: list[str]) -> int:
         "pre" if args.pre else "post",
         esp_dir=esp_dir,
         snapper_meta=meta,
+        default_kernel=args.default_kernel,
     )
     if updated != original:
         tmp = conf_path.with_name(conf_path.name + ".nox.tmp")

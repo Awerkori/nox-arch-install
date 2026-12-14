@@ -1,7 +1,7 @@
-# Nox Archinstall — Minimalist Noctalia Launcher Configuration
-# Keeps normal launcher view and global search focused on everyday desktop applications,
-# while keeping hidden technical/maintenance tools accessible explicitly via /tools
-# and scoping calculator expressions behind /calc.
+# Nox Archinstall — Smart Noctalia Launcher Configuration
+# Keeps initial launcher view focused on everyday desktop apps while exposing
+# hidden technical tools, Java/SDK helpers, Steam games and Waydroid Android apps
+# in normal un-prefixed search (and via /tools) without cluttering the default view.
 
 [shell.launcher]
 default_view = "all"
@@ -15,4 +15,4 @@ command = "/usr/local/libexec/nox/nox-system-tools-list"
 exec = "/usr/local/libexec/nox/nox-system-tools-launch {selection}"
 prefix = "tools"
 glyph = "tool"
-global = false
+global = true

@@ -31,13 +31,27 @@ check "repos cachyos configurados na ordem oficial antes de Arch" bash -c "
   repos=\"\$(pacman-conf --repo-list | tr '\n' ' ')\"
   grep -Eq '^cachyos-(znver4|v4) cachyos-core-(znver4|v4) cachyos-extra-(znver4|v4) cachyos core extra multilib' <<<\"\$repos\"
 "
-check "linux-cachyos e headers instalados" bash -c "pacman -Q linux-cachyos linux-cachyos-headers >/dev/null"
-check "nenhum kernel concorrente instalado" bash -c "! pacman -Q linux linux-zen linux-lts linux-hardened >/dev/null 2>&1"
-check "arquivos de boot limine e cachyos presentes" bash -c "test -s '${BOOT_MP}/EFI/limine/limine_x64.efi' && test -s '${BOOT_MP}/EFI/BOOT/BOOTX64.EFI' && test -s '${BOOT_MP}/limine.conf'"
+mapfile -t SELECTED_KERNELS < <(nox_read_install_choice_lines "kernels")
+if ((${#SELECTED_KERNELS[@]} == 0)); then
+  SELECTED_KERNELS=("linux-cachyos")
+fi
+DEFAULT_KERNEL="$(nox_read_install_choice "default_kernel" "${SELECTED_KERNELS[0]}")"
+mapfile -t OPTIONAL_PKGS < <(nox_read_install_choice_lines "optional_packages")
+HW_PERIPHERALS="$(nox_read_install_choice "hardware_peripherals" "auto")"
+
+for k_pkg in "${SELECTED_KERNELS[@]}"; do
+  check "kernel selecionado (${k_pkg}) e headers instalados" bash -c "pacman -Q '${k_pkg}' '${k_pkg}-headers' >/dev/null"
+done
+for other_k in linux linux-zen linux-lts linux-hardened linux-cachyos-lts linux-cachyos-eac; do
+  if ! printf '%s\n' "${SELECTED_KERNELS[@]}" | grep -qxF "$other_k"; then
+    check "kernel nao selecionado ausente: ${other_k}" bash -c "! pacman -Q '${other_k}' >/dev/null 2>&1"
+  fi
+done
+check "arquivos de boot limine e cachyos presentes" bash -c "test -s '${BOOT_MP}/EFI/limine/limine_x64.efi' && test -s '${BOOT_MP}/EFI/BOOT/BOOTX64.EFI' && test -s '${BOOT_MP}/limine.conf' && test -x /usr/local/bin/nox-kernel-ctl"
 check "limine-mkinitcpio-hook, limine-snapper-sync e sbctl instalados" bash -c "pacman -Q limine limine-mkinitcpio-hook limine-snapper-sync sbctl >/dev/null"
-check "limine.conf contem Arch Linux -> Project Nox (kernel-id=linux-cachyos), tema e boot automatico 5s" bash -c "
+check "limine.conf contem Arch Linux -> Project Nox (kernel-id=${DEFAULT_KERNEL}), tema e boot automatico 5s" bash -c "
   test -s '${BOOT_MP}/nox-limine-wallpaper.png' &&
-  grep -q 'kernel-id=linux-cachyos' '${BOOT_MP}/limine.conf' &&
+  grep -q 'kernel-id=${DEFAULT_KERNEL}' '${BOOT_MP}/limine.conf' &&
   grep -Eq '^[[:space:]]*//Project Nox\$' '${BOOT_MP}/limine.conf' &&
   ! grep -Eq '^[[:space:]]*/+\+Snapshots\b' '${BOOT_MP}/limine.conf' &&
   (! grep -qE '/@\.snapshots/[0-9]+' '${BOOT_MP}/limine.conf' || grep -Eq '^[[:space:]]*//Snapshots$' '${BOOT_MP}/limine.conf') &&
@@ -46,7 +60,7 @@ check "limine.conf contem Arch Linux -> Project Nox (kernel-id=linux-cachyos), t
   grep -qx 'default_entry: Arch Linux/Project Nox' '${BOOT_MP}/limine.conf' &&
   grep -qx 'timeout: 5' '${BOOT_MP}/limine.conf' &&
   grep -qx 'remember_last_entry: no' '${BOOT_MP}/limine.conf' &&
-  ! grep -q 'linux-zen' '${BOOT_MP}/limine.conf' &&
+  ! grep -q 'linux-cachyos-eac' '${BOOT_MP}/limine.conf' &&
   test ! -d '${BOOT_MP}/EFI/arch-limine'
 "
 check "hook btrfs-overlayfs presente em /etc/mkinitcpio.conf" bash -c "grep -Eq '^HOOKS=.*(btrfs-overlayfs|sd-btrfs-overlayfs)' /etc/mkinitcpio.conf"
@@ -74,16 +88,24 @@ check "idioma ${NOX_LOCALE} com fallback en_US configurado e gerado" bash -c "gr
 check "fuso horario ${NOX_TIMEZONE} configurado" bash -c "readlink -f /etc/localtime | grep -q '${NOX_TIMEZONE}\$'"
 check "teclado ${NOX_VCONSOLE_KEYMAP} e cedilha (.XCompose) configurados" bash -c "grep -qx 'KEYMAP=${NOX_VCONSOLE_KEYMAP}' /etc/vconsole.conf && grep -q 'ccedilla' /etc/skel/.XCompose"
 check "sysctl de performance e gamemode.ini presentes" bash -c "test -s /etc/sysctl.d/99-nox-performance.conf && test -s /etc/gamemode.ini && test -s /etc/modprobe.d/iwlwifi-ax210.conf"
-check "regras Fuxi H3 power/hotplug/mic, 8BitDo U2W e BlueZ/WirePlumber presentes" bash -c "test -s /etc/udev/rules.d/85-nox-fuxi-h3.rules && test -s /etc/udev/rules.d/99-fuxi-h3-power.rules && grep -q '040b' /etc/udev/rules.d/99-fuxi-h3-power.rules && test -s /etc/udev/rules.d/71-8bitdo-u2w.rules && grep -q '6012' /etc/udev/rules.d/71-8bitdo-u2w.rules && ! grep -q '0666' /etc/udev/rules.d/71-8bitdo-u2w.rules && test -s /etc/xdg/wireplumber/wireplumber.conf.d/52-fuxi-h3-profile.conf && test -s /etc/skel/.config/wireplumber/wireplumber.conf.d/99-fuxi-h3-mic.conf && grep -q 'session.suspend-timeout-seconds = 0' /etc/skel/.config/wireplumber/wireplumber.conf.d/99-fuxi-h3-mic.conf && test -s /etc/systemd/user/nox-fuxi-h3.path"
+if [[ "$HW_PERIPHERALS" == "auto" ]]; then
+  check "regras Fuxi H3 power/hotplug/mic, 8BitDo U2W e BlueZ/WirePlumber presentes" bash -c "test -s /etc/udev/rules.d/85-nox-fuxi-h3.rules && test -s /etc/udev/rules.d/99-fuxi-h3-power.rules && grep -q '040b' /etc/udev/rules.d/99-fuxi-h3-power.rules && test -s /etc/udev/rules.d/71-8bitdo-u2w.rules && grep -q '6012' /etc/udev/rules.d/71-8bitdo-u2w.rules && ! grep -q '0666' /etc/udev/rules.d/71-8bitdo-u2w.rules && test -s /etc/xdg/wireplumber/wireplumber.conf.d/52-fuxi-h3-profile.conf && test -s /etc/skel/.config/wireplumber/wireplumber.conf.d/99-fuxi-h3-mic.conf && grep -q 'session.suspend-timeout-seconds = 0' /etc/skel/.config/wireplumber/wireplumber.conf.d/99-fuxi-h3-mic.conf && test -s /etc/systemd/user/nox-fuxi-h3.path"
+else
+  check "BlueZ e WirePlumber padrao presentes (hardware_peripherals=${HW_PERIPHERALS})" bash -c "test -s /etc/xdg/wireplumber/wireplumber.conf.d/51-bluetooth-priority.conf"
+fi
 check "mesa e vulkan-radeon 64/32 bits instalados" bash -c "pacman -Q mesa lib32-mesa vulkan-radeon lib32-vulkan-radeon >/dev/null"
 
 # 2. Pacman & Paru from CachyOS
 check "pacman instalado do CachyOS" bash -c "pacman -Qi pacman | grep -qE '(Installed From[[:space:]]*:[[:space:]]*cachyos|Packager[[:space:]]*:[[:space:]]*CachyOS)'"
 check "paru estavel instalado do CachyOS" bash -c "pacman -Qi paru | grep -qE 'Installed From[[:space:]]*:[[:space:]]*cachyos' && ! pacman -Q paru-git >/dev/null 2>&1"
 
-# 3. Forbidden packages absent (including GRUB, grub-btrfs, HushMic, redundant monitors/fetchers)
+# 3. Forbidden packages absent (including GRUB, grub-btrfs, HushMic, Topgrade, and unselected optional apps)
 for p in grub grub-btrfs os-prober hyprland sddm nemo plasma-desktop gnome-shell chromium steam discord yay paru-git hushmic-bin htop glances neofetch macchina topgrade topgrade-bin; do
-  check "pacote proibido ausente: $p" bash -c "! pacman -Q '$p' >/dev/null 2>&1"
+  if printf '%s\n' "${OPTIONAL_PKGS[@]}" | grep -qxF "$p"; then
+    check "pacote opcional selecionado instalado: $p" bash -c "pacman -Q '$p' >/dev/null 2>&1"
+  else
+    check "pacote proibido/nao selecionado ausente: $p" bash -c "! pacman -Q '$p' >/dev/null 2>&1"
+  fi
 done
 
 # 4. Desktop, Greeter, Kitty, Bash, Luciole, Firefox Pure, Btop, Fastfetch, Minimalist Launcher & Obsidian Purple
@@ -101,7 +123,7 @@ check "btop, rocm-smi-lib e fastfetch instalados com dashboard Obsidian Purple" 
 check "identidade visual Obsidian Purple aplicada em Noctalia, Lockscreen, Fontes, Plugins, GTK, Qt, Kitty, Umbriel e Greeter" bash -c "test -s /usr/share/nox-archinstall/wallpapers/obsidian-purple.png && test -s /usr/share/nox-archinstall/wallpapers/nox-g5-runtime.webm && test -s /usr/share/nox-archinstall/wallpapers/nox-aoc-runtime.webm && test -s /usr/share/nox-archinstall/wallpapers/nox-lockscreen.png && test -s /usr/share/nox-archinstall/wallpapers/nox-greeter.png && test -s /usr/share/nox-archinstall/icons/nox-emblem.png && test -s /usr/share/nox-archinstall/icons/nox-lockscreen-emblem.gif && test -s /usr/share/fonts/nox/outfit-latin.ttf && test -s /usr/share/fonts/nox/plus-jakarta-sans-latin.ttf && test -s /usr/share/nox-archinstall/greeter-assets/noctalia.svg && test -s /usr/share/nox-archinstall/noctalia-plugins/mpvpaper/plugin.toml && test -s /etc/skel/.config/noctalia/palettes/ObsidianPurple.json && test -s /etc/skel/.config/noctalia/nox-theme.toml && test -s /etc/skel/.config/noctalia/nox-appearance.toml && grep -q 'background_opacity = 0.0' /etc/skel/.config/noctalia/nox-appearance.toml && grep -q 'setup_wizard_enabled = false' /etc/skel/.config/noctalia/nox-theme.toml && test -s /etc/skel/.config/noctalia/nox-lockscreen-widgets.toml && test -s /etc/skel/.config/noctalia/nox-power.toml && noctalia config validate /etc/skel/.config/noctalia >/dev/null && test -s /etc/skel/.config/gtk-3.0/noctalia.css && test -s /etc/skel/.config/gtk-4.0/noctalia.css && test -s /etc/skel/.config/qt5ct/colors/noctalia.conf && test -s /etc/skel/.config/qt6ct/colors/noctalia.conf && test -s /etc/skel/.config/kitty/themes/noctalia.conf && grep -qx 'include themes/noctalia.conf' /etc/skel/.config/kitty/kitty.conf && test -s /etc/skel/.config/umbriel/noctalia.toml && grep -q 'nox-greeter.png' /var/lib/noctalia-greeter/greeter.toml"
 check "monitores e sessao sem desligamento/suspensao automaticos por inatividade" bash -c "grep -q '^IdleAction=ignore' /etc/systemd/logind.conf.d/99-nox-no-idle.conf && grep -q '^IdleActionSec=0' /etc/systemd/logind.conf.d/99-nox-no-idle.conf && ! pacman -Q swayidle >/dev/null 2>&1 && ! pacman -Q hypridle >/dev/null 2>&1"
 check "teclado ${NOX_XKB_LAYOUT}(${NOX_XKB_VARIANT}), dead keys e cedilha .XCompose configurados" bash -c "grep -q 'layout = \"${NOX_XKB_LAYOUT}\"' /etc/skel/.config/umbriel/config.toml && grep -q 'variant = \"${NOX_XKB_VARIANT}\"' /etc/skel/.config/umbriel/config.toml && grep -q '<dead_acute> <c> : \"ç\"' /etc/skel/.XCompose"
-check "launcher minimalista Noctalia, filtro inteligente e ferramenta /tools configurados" bash -c "test -s /etc/skel/.config/noctalia/nox-launcher.toml && grep -q 'global = false' /etc/skel/.config/noctalia/nox-launcher.toml && test -x /usr/local/libexec/nox/nox-system-tools-list && test -x /usr/local/libexec/nox/nox-system-tools-launch && test -x /usr/local/libexec/nox/nox-launcher-filter && test -s /etc/systemd/user/nox-launcher-filter.path && test -s /etc/systemd/user/nox-launcher-filter.service && test -L /etc/systemd/user/default.target.wants/nox-launcher-filter.path && test -s /etc/skel/.config/nox/launcher-policy.toml && test -s /etc/skel/.local/share/applications/dev.noctalia.Noctalia.desktop && grep -qx 'NoDisplay=true' /etc/skel/.local/share/applications/limine-snapper-restore.desktop && grep -qx 'NoDisplay=true' /etc/skel/.local/share/applications/btop.desktop && grep -qx 'NoDisplay=true' /etc/skel/.local/share/applications/qt6ct.desktop"
+check "launcher minimalista Noctalia, filtro inteligente e pesquisa global configurados" bash -c "test -s /etc/skel/.config/noctalia/nox-launcher.toml && awk '/^\[shell\.launcher\.dmenu\.entry\.system-tools\]/{f=1} f && /^global = true/{ok=1; exit} END{exit !ok}' /etc/skel/.config/noctalia/nox-launcher.toml && test -x /usr/local/libexec/nox/nox-system-tools-list && test -x /usr/local/libexec/nox/nox-system-tools-launch && test -x /usr/local/libexec/nox/nox-launcher-filter && test -s /etc/systemd/user/nox-launcher-filter.path && test -s /etc/systemd/user/nox-launcher-filter.service && test -L /etc/systemd/user/default.target.wants/nox-launcher-filter.path && test -s /etc/skel/.config/nox/launcher-policy.toml && test -s /etc/skel/.local/share/applications/dev.noctalia.Noctalia.desktop && grep -qx 'NoDisplay=true' /etc/skel/.local/share/applications/limine-snapper-restore.desktop && grep -qx 'NoDisplay=true' /etc/skel/.local/share/applications/btop.desktop && grep -qx 'NoDisplay=true' /etc/skel/.local/share/applications/qt6ct.desktop"
 check "protonplus e proton-cachyos-slr instalados sem topgrade" bash -c "pacman -Q protonplus proton-cachyos-slr >/dev/null && ! pacman -Q topgrade >/dev/null 2>&1 && ! pacman -Q topgrade-bin >/dev/null 2>&1 && test ! -e /usr/local/bin/topgrade && test ! -d /etc/skel/.config/topgrade.d && test -f /usr/share/applications/com.vysp3r.ProtonPlus.desktop && test ! -e /etc/skel/.local/share/applications/com.vysp3r.ProtonPlus.desktop"
 check "discord-game-presence instalado e servico de usuario habilitado apenas por usuario" bash -c "pacman -Q discord-game-presence >/dev/null && test -x /usr/bin/discord-game-presence && /usr/bin/discord-game-presence --version >/dev/null && test -f /usr/lib/systemd/user/discord-game-presence.service && grep -qx 'WantedBy=default.target' /usr/lib/systemd/user/discord-game-presence.service && test \"\$(readlink -f /etc/skel/.config/systemd/user/default.target.wants/discord-game-presence.service)\" = '/usr/lib/systemd/user/discord-game-presence.service' && test ! -e /etc/systemd/user/default.target.wants/discord-game-presence.service"
 check "greetd habilitado e apontando para nox-greeter-session" bash -c "systemctl is-enabled greetd.service >/dev/null && grep -q nox-greeter-session /etc/greetd/config.toml"

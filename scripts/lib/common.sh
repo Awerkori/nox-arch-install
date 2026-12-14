@@ -110,6 +110,43 @@ except Exception:
 PY
 }
 
+nox_read_install_choice_lines() {
+  local key="$1"
+  local default_val="${2:-}"
+  local choices_file="${NOX_CFG_DIR}/install-choices.json"
+  if [[ ! -f "$choices_file" ]]; then
+    [[ -n "$default_val" ]] && printf '%s\n' "$default_val"
+    return 0
+  fi
+  python3 - "$choices_file" "$key" "$default_val" <<'PY' 2>/dev/null
+import json, sys
+path, key, default_val = sys.argv[1:]
+try:
+    data = json.loads(open(path, "r", encoding="utf-8").read())
+    val = data
+    for part in key.split("."):
+        if isinstance(val, dict) and part in val:
+            val = val[part]
+        else:
+            val = None
+            break
+    if isinstance(val, list):
+        items = [str(x).strip() for x in val if str(x).strip()]
+        if items:
+            for item in items:
+                print(item)
+        elif default_val:
+            print(default_val)
+    elif val not in (None, ""):
+        print(str(val))
+    elif default_val:
+        print(default_val)
+except Exception:
+    if default_val:
+        print(default_val)
+PY
+}
+
 nox_classify_error() {
   local log_file="${1:-}"
   [[ -f "$log_file" ]] || {

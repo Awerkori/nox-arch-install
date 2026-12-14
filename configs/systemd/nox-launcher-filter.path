@@ -3,7 +3,10 @@ Description=Watch XDG application directories and Nox launcher policy for automa
 
 [Path]
 PathChanged=/usr/share/applications
+PathChanged=/usr/local/share/applications
+PathChanged=/var/lib/flatpak/exports/share/applications
 PathChanged=%h/.local/share/applications
+PathChanged=%h/.local/share/flatpak/exports/share/applications
 PathChanged=%h/.config/nox/launcher-policy.toml
 
 [Install]

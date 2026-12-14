@@ -94,3 +94,8 @@ Os itens abaixo dependem de periféricos e GPU físicos (Tipo C) e não podem se
 11. **Discord Game Presence após instalar Discord e um jogo (`PENDENTE-HARDWARE`):**
     - O daemon `discord-game-presence.service` já inicia ativo por padrão no login gráfico (`systemctl --user is-active discord-game-presence.service`).
     - Após instalar o cliente **Discord** e executar um jogo em execução real com áudio/GPU físicos, valide que `discord-game-presence --scan` detecta o processo do jogo e exibe o Rich Presence no perfil do Discord sem configuração manual.
+
+12. **Múltiplos Kernels Futuros e Kernel CachyOS EAC (`PENDENTE-HARDWARE` se instalado):**
+    - No perfil padrão, confirme apenas `linux-cachyos` via `nox-kernel-ctl status`.
+    - Kernels padrão adicionados depois (como `linux-lts` ou `linux-zen`) aparecem automaticamente como entradas secundárias assinadas no Limine, mantendo `//Project Nox` (`linux-cachyos`) como padrão.
+    - Caso instale `linux-cachyos-eac` futuramente (`sudo pacman -S linux-cachyos-eac && sudo eac-setup`), configure Secure Boot + TPM 2.0 + IOMMU conforme [`KERNELS-AND-EAC.md`](KERNELS-AND-EAC.md) e utilize `sudo eac-setup boot` (ou `nox-kernel-ctl eac-boot`) para alternar sem substituir o padrão do Limine.

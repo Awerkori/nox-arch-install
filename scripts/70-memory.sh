@@ -22,14 +22,42 @@ fi
 RAM_KIB="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
 RAM_GIB=$(((RAM_KIB + 524288) / 1048576))
 ROOT_AVAIL_GIB=$(($(df -BG --output=avail / | awk 'NR==2 {gsub(/G/,""); print $1}')))
+SWAP_MODE="$(nox_read_install_choice "swap_mode" "auto")"
 
 SWAP_SIZE_G=0
-if ((RAM_GIB >= 24 && ROOT_AVAIL_GIB >= 64)); then
-  SWAP_SIZE_G=32
-elif ((ROOT_AVAIL_GIB >= 20)); then
-  # VM / constrained disk proportional swapfile (e.g. 2G-4G)
-  SWAP_SIZE_G=2
-fi
+case "$SWAP_MODE" in
+  zram-only)
+    SWAP_SIZE_G=0
+    nox_info "Politica @swap='zram-only': operando somente com ZRAM sem swapfile em disco."
+    ;;
+  16g)
+    if ((ROOT_AVAIL_GIB >= 24)); then
+      SWAP_SIZE_G=16
+    elif ((ROOT_AVAIL_GIB >= 20)); then
+      SWAP_SIZE_G=2
+      nox_warn "Espaco livre (${ROOT_AVAIL_GIB}G) insuficiente para 16G; reduzindo @swap para 2G."
+    fi
+    ;;
+  32g)
+    if ((ROOT_AVAIL_GIB >= 40)); then
+      SWAP_SIZE_G=32
+    elif ((ROOT_AVAIL_GIB >= 24)); then
+      SWAP_SIZE_G=16
+      nox_warn "Espaco livre (${ROOT_AVAIL_GIB}G) insuficiente para 32G; reduzindo @swap para 16G."
+    elif ((ROOT_AVAIL_GIB >= 20)); then
+      SWAP_SIZE_G=2
+      nox_warn "Espaco livre (${ROOT_AVAIL_GIB}G) insuficiente para 32G; reduzindo @swap para 2G."
+    fi
+    ;;
+  *)
+    if ((RAM_GIB >= 24 && ROOT_AVAIL_GIB >= 64)); then
+      SWAP_SIZE_G=32
+    elif ((ROOT_AVAIL_GIB >= 20)); then
+      # VM / constrained disk proportional swapfile (e.g. 2G-4G)
+      SWAP_SIZE_G=2
+    fi
+    ;;
+esac
 
 if ((SWAP_SIZE_G > 0)); then
   ROOT_SRC="$(findmnt -no SOURCE /)"

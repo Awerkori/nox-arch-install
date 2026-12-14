@@ -586,7 +586,7 @@ class TestObsidianPurplePolish(unittest.TestCase):
         launcher_toml = tomllib.loads((REPO / "configs/noctalia/nox-launcher.toml").read_text(encoding="utf-8"))
         self.assertEqual(launcher_toml["shell"]["launcher"]["providers"]["calculator"]["global"], False)
         self.assertEqual(launcher_toml["shell"]["launcher"]["providers"]["calculator"]["prefix"], "calc")
-        self.assertEqual(launcher_toml["shell"]["launcher"]["dmenu"]["entry"]["system-tools"]["global"], False)
+        self.assertEqual(launcher_toml["shell"]["launcher"]["dmenu"]["entry"]["system-tools"]["global"], True)
         self.assertEqual(launcher_toml["shell"]["launcher"]["dmenu"]["entry"]["system-tools"]["prefix"], "tools")
 
         app_toml = tomllib.loads((REPO / "configs/noctalia/nox-appearance.toml").read_text(encoding="utf-8"))
@@ -1626,7 +1626,7 @@ class TestBootstrapAndHostSafetyHardening(unittest.TestCase):
         with (
             mock.patch.object(mod, "ensure_interactive_tty"),
             mock.patch.object(mod, "list_candidate_disks", return_value=fake_disks),
-            mock.patch("builtins.input", side_effect=["1", "wrongdisk"]),
+            mock.patch("builtins.input", side_effect=["2", "1", "wrongdisk", "q"]),
             mock.patch.object(mod.subprocess, "run") as mock_run,
         ):
             rc = mod.interactive_main(args)
@@ -1638,7 +1638,7 @@ class TestBootstrapAndHostSafetyHardening(unittest.TestCase):
         with (
             mock.patch.object(mod, "ensure_interactive_tty"),
             mock.patch.object(mod, "list_candidate_disks", return_value=fake_disks),
-            mock.patch("builtins.input", side_effect=["1", "nvme0n1", "awerkori", "", "", "", "", "n"]),
+            mock.patch("builtins.input", side_effect=["2", "1", "nvme0n1", "4", "awerkori", "10", "n", "q"]),
             mock.patch.object(mod.getpass, "getpass", side_effect=["SecretPass123!", "SecretPass123!"]),
             mock.patch.object(mod.subprocess, "run") as mock_run2,
         ):
@@ -2423,7 +2423,7 @@ class TestDocumentationAndManifestIntegrity(unittest.TestCase):
                 "removable": False,
                 "mounts": [],
             }
-            answers = iter(["1", "vda", "noxdev", "", "", "", "", "s"])
+            answers = iter(["2", "1", "vda", "4", "noxdev", "10", "s"])
 
             def fake_run(cmd, *args, **kwargs):
                 cur_umask = os.umask(0o022)
@@ -3376,7 +3376,8 @@ class TestSmartNoctaliaLauncherFilter(unittest.TestCase):
 
         mod = self._load_filter()
         launcher_toml = tomllib.loads((REPO / "configs/noctalia/nox-launcher.toml").read_text(encoding="utf-8"))
-        self.assertEqual(launcher_toml["shell"]["launcher"]["dmenu"]["entry"]["system-tools"]["global"], False)
+        self.assertEqual(launcher_toml["shell"]["launcher"]["dmenu"]["entry"]["system-tools"]["global"], True)
+        self.assertEqual(launcher_toml["shell"]["launcher"]["default_view"], "all")
         self.assertTrue((REPO / "configs/systemd/nox-launcher-filter.path").is_file())
         self.assertTrue((REPO / "configs/systemd/nox-launcher-filter.service").is_file())
 
@@ -3396,16 +3397,17 @@ class TestSmartNoctaliaLauncherFilter(unittest.TestCase):
             (sys_dir / "steam.desktop").write_text("[Desktop Entry]\nName=Steam\nExec=/usr/bin/steam %U\nCategories=Game;\nType=Application\n", encoding="utf-8")
             (sys_dir / "scrcpy.desktop").write_text("[Desktop Entry]\nName=scrcpy\nExec=scrcpy\nTerminal=false\nType=Application\n", encoding="utf-8")
 
-            # Technical / Java / console duplicate / ZAP -> MUST be hidden via non-destructive overlay
+            # Technical / Java / console duplicate / ZAP -> MUST be hidden from initial view
             (sys_dir / "jconsole-java21-openjdk.desktop").write_text("[Desktop Entry]\nName=OpenJDK Java 21 Console\nExec=jconsole\nType=Application\n", encoding="utf-8")
             (sys_dir / "jshell-java21-openjdk.desktop").write_text("[Desktop Entry]\nName=OpenJDK Java 21 Shell\nExec=jshell\nTerminal=true\nType=Application\n", encoding="utf-8")
             (sys_dir / "scrcpy-console.desktop").write_text("[Desktop Entry]\nName=scrcpy (console)\nExec=scrcpy\nTerminal=true\nType=Application\n", encoding="utf-8")
             (sys_dir / "zaproxy.desktop").write_text("[Desktop Entry]\nName=ZAP\nExec=zaproxy\nType=Application\n", encoding="utf-8")
             (sys_dir / "btop.desktop").write_text("[Desktop Entry]\nName=btop++\nExec=btop\nTerminal=true\nType=Application\n", encoding="utf-8")
 
-            # Post-install user entries: Steam games + Waydroid Android apps + new conventional app
+            # Post-install user entries: Steam games + Waydroid Android apps (including Firefox collision) + new conventional app
             (usr_dir / "Undertale.desktop").write_text("[Desktop Entry]\nName=Undertale\nComment=Play this game on Steam\nExec=steam steam://rungameid/391540\nType=Application\n", encoding="utf-8")
             (usr_dir / "waydroid.app.mihon.desktop").write_text("[Desktop Entry]\nName=Mihon\nExec=waydroid app launch app.mihon\nCategories=X-WayDroid-App;\nType=Application\n", encoding="utf-8")
+            (usr_dir / "waydroid.org.mozilla.firefox.desktop").write_text("[Desktop Entry]\nName=Firefox\nExec=waydroid app launch org.mozilla.firefox\nCategories=X-WayDroid-App;\nType=Application\n", encoding="utf-8")
             (usr_dir / "f75-studio.desktop").write_text("[Desktop Entry]\nName=F75 Studio\nExec=/opt/F75.AppImage\nCategories=Settings;Utility;\nType=Application\n", encoding="utf-8")
 
             rep = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy)
@@ -3419,18 +3421,54 @@ class TestSmartNoctaliaLauncherFilter(unittest.TestCase):
                     "btop.desktop",
                     "Undertale.desktop",
                     "waydroid.app.mihon.desktop",
+                    "waydroid.org.mozilla.firefox.desktop",
                 },
             )
             for visible_sys in ("firefox.desktop", "code-oss.desktop", "org.openrgb.OpenRGB.desktop", "Waydroid.desktop", "steam.desktop", "scrcpy.desktop"):
                 self.assertFalse((usr_dir / visible_sys).exists(), f"{visible_sys} should remain visible")
             self.assertNotIn("NoDisplay=true", (usr_dir / "f75-studio.desktop").read_text(encoding="utf-8"))
 
-            # Idempotent second run writes nothing
+            # Global search index MUST include hidden technical tools, Steam games, and Waydroid Android apps
+            # while NEVER duplicating already-visible apps and disambiguating colliding names (Firefox vs Firefox (Android))
+            tools_res = subprocess.run(
+                ["python3", str(REPO / "configs/bin/nox-system-tools-list"), "--user-dir", str(usr_dir), "--sys-dir", str(sys_dir)],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            titles = [ln.split("\t", 1)[0] for ln in tools_res.stdout.splitlines() if ln.strip()]
+            joined = tools_res.stdout
+            self.assertIn("OpenJDK Java 21 Console", joined)
+            self.assertIn("Undertale", joined)
+            self.assertIn("Mihon", joined)
+            self.assertIn("Firefox (Android)", joined)
+            self.assertNotIn("Waydroid\t", joined)
+            self.assertNotIn("Code - OSS\t", joined)
+            self.assertNotIn("F75 Studio\t", joined)
+            self.assertEqual(len(titles), len(set(titles)), f"Duplicate titles found in search index: {titles}")
+
+            # Simulate post-install addition of new conventional app + Android SDK helper + Steam game
+            (sys_dir / "gimp.desktop").write_text("[Desktop Entry]\nName=GNU Image Manipulation Program\nExec=gimp-2.10 %U\nType=Application\n", encoding="utf-8")
+            (sys_dir / "kotlin-repl.desktop").write_text("[Desktop Entry]\nName=Kotlin Interactive Shell\nExec=kotlin\nTerminal=true\nType=Application\n", encoding="utf-8")
+            rep_new = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy)
+            self.assertIn("kotlin-repl.desktop", rep_new["hidden"])
+            self.assertNotIn("gimp.desktop", rep_new["hidden"])
+
+            tools_new = subprocess.run(
+                ["python3", str(REPO / "configs/bin/nox-system-tools-list"), "--user-dir", str(usr_dir), "--sys-dir", str(sys_dir)],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertIn("Kotlin Interactive Shell", tools_new.stdout)
+            self.assertNotIn("GNU Image Manipulation Program", tools_new.stdout)
+
+            # Idempotent run writes nothing
             rep2 = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy)
             self.assertEqual(rep2["hidden"], [])
             self.assertEqual(rep2["restored"], [])
 
-            # User policy exception: allow Undertale.desktop and btop.desktop back
+            # User policy exception: allow Undertale.desktop and btop.desktop back into initial view (and out of global dmenu duplicates)
             mod._update_policy_list(policy, "Undertale.desktop", "allow")
             mod._update_policy_list(policy, "btop.desktop", "allow")
             rep3 = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy)
@@ -3439,15 +3477,142 @@ class TestSmartNoctaliaLauncherFilter(unittest.TestCase):
             self.assertFalse((usr_dir / "btop.desktop").exists())
             self.assertIn("NoDisplay=false", (usr_dir / "Undertale.desktop").read_text(encoding="utf-8"))
 
-            # /tools listing must never include Steam games or Waydroid Android apps
-            tools_res = subprocess.run(
+            tools_after_allow = subprocess.run(
                 ["python3", str(REPO / "configs/bin/nox-system-tools-list"), "--user-dir", str(usr_dir), "--sys-dir", str(sys_dir)],
                 capture_output=True,
                 text=True,
                 check=True,
             )
-            self.assertNotIn("Undertale", tools_res.stdout)
-            self.assertNotIn("Mihon", tools_res.stdout)
+            self.assertNotIn("Undertale\t", tools_after_allow.stdout)
+            self.assertNotIn("btop++\t", tools_after_allow.stdout)
+
+    def test_system_tools_launch_argv_safety_and_field_codes(self) -> None:
+        loader = importlib.machinery.SourceFileLoader(
+            "nox_system_tools_launch", str(REPO / "configs/bin/nox-system-tools-launch")
+        )
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        assert spec and spec.loader
+        launch_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(launch_mod)
+
+        argv = launch_mod.build_command(
+            "jshell.desktop",
+            {"Exec": "/usr/bin/jshell --flag %U", "Path": "/tmp", "Terminal": "true"},
+        )
+        self.assertEqual(Path(argv[0]).name, "kitty")
+        self.assertEqual(argv[1:], ["-e", "/usr/bin/jshell", "--flag"])
+
+
+class TestInstallerV110CustomizationsAndKernels(unittest.TestCase):
+    def test_v110_default_state_single_kernel_and_optional_packages_contract(self) -> None:
+        import base64
+
+        mod = TestTrustChainHardening._load_nox_install()
+        base_cfg = json.loads((REPO / "user_configuration.json").read_text(encoding="utf-8"))
+        st = mod.build_default_install_state(base_cfg)
+        self.assertEqual(st["profile_name"], "nox-default")
+        self.assertEqual(st["kernels"], ["linux-cachyos"])
+        self.assertEqual(st["default_kernel"], "linux-cachyos")
+        self.assertEqual(st["optional_packages"], [])
+        self.assertEqual(st["btrfs_compression"], "zstd")
+        self.assertEqual(st["swap_mode"], "auto")
+        self.assertEqual(st["hardware_peripherals"], "auto")
+
+        disk = {"name": "nvme0n1", "path": "/dev/nvme0n1", "size_bytes": 100 * 1024**3}
+        cfg, _ = mod.build_final_configs(
+            base_cfg,
+            disk,
+            "awerkori",
+            "$6$s$h",
+            kernels=("linux-cachyos", "linux-lts"),
+            default_kernel="linux-cachyos",
+            optional_packages=("steam", "jdk21-openjdk"),
+            btrfs_compression="zstd:1",
+            swap_mode="16g",
+            hardware_peripherals="generic",
+            profile_name="nox-custom",
+        )
+        btrfs_part = cfg["disk_config"]["device_modifications"][0]["partitions"][1]
+        self.assertEqual(btrfs_part["mount_options"], ["compress=zstd:1"])
+
+        cmd = cfg["custom_commands"][0]
+        b64_match = cmd.split("printf '%s' '", 1)[1].split("'", 1)[0]
+        choices = json.loads(base64.b64decode(b64_match).decode("utf-8"))
+        self.assertEqual(choices["kernels"], ["linux-cachyos", "linux-lts"])
+        self.assertEqual(choices["default_kernel"], "linux-cachyos")
+        self.assertEqual(choices["optional_packages"], ["steam", "jdk21-openjdk"])
+        self.assertEqual(choices["btrfs_compression"], "zstd:1")
+        self.assertEqual(choices["swap_mode"], "16g")
+        self.assertEqual(choices["hardware_peripherals"], "generic")
+
+        # EAC cannot be queued offline and untrusted packages are rejected
+        with self.assertRaises(ValueError):
+            mod.build_final_configs(base_cfg, disk, "u", "$6$s$h", kernels=("linux-cachyos", "linux-cachyos-eac"))
+        with self.assertRaises(ValueError):
+            mod.build_final_configs(base_cfg, disk, "u", "$6$s$h", optional_packages=("topgrade-bin",))
+
+    def test_limine_normalize_multi_kernel_preserves_default_and_omits_eac(self) -> None:
+        loader = importlib.machinery.SourceFileLoader(
+            "nox_limine_normalize", str(REPO / "configs/bin/nox-limine-normalize")
+        )
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        sample = "\n".join(
+            [
+                "timeout: 9",
+                "remember_last_entry: yes",
+                "/+Arch Linux",
+                "  //linux-cachyos",
+                "    protocol: linux",
+                "    path: boot():/vmlinuz-linux-cachyos",
+                "    comment: kernel-id=linux-cachyos",
+                "  //linux-lts",
+                "    protocol: linux",
+                "    path: boot():/vmlinuz-linux-lts",
+                "    comment: kernel-id=linux-lts",
+                "  //linux-cachyos-eac",
+                "    protocol: linux",
+                "    path: boot():/vmlinuz-linux-cachyos-eac",
+                "    comment: kernel-id=linux-cachyos-eac",
+                "  //Snapshots",
+                "    ///10 | 2026-12-14",
+                "      ////linux-lts",
+                "        protocol: linux",
+                "        path: boot():/10/vmlinuz-linux-lts",
+                "        cmdline: rootflags=subvol=/@.snapshots/10/snapshot",
+            ]
+        ) + "\n"
+        out = mod.transform(
+            sample,
+            mode="post",
+            snapper_meta={10: {"number": 10, "type": "pre", "date": "2026-12-14", "userdata": {"important": "yes"}}},
+            default_kernel="linux-cachyos",
+        )
+        self.assertIn("default_entry: Arch Linux/Project Nox", out)
+        self.assertIn("  //Project Nox\n", out)
+        self.assertIn("  //linux-lts\n", out)
+        self.assertNotIn("  //linux-cachyos-eac\n", out)
+        self.assertIn("eac-setup boot", out)
+        self.assertIn("kernel-id=linux-lts", out)
+
+    def test_kernel_ctl_sbctl_fallback_and_eac_docs_exist(self) -> None:
+        self.assertTrue((REPO / "configs/bin/nox-kernel-ctl").is_file())
+        self.assertTrue((REPO / "docs/KERNELS-AND-EAC.md").is_file())
+        fallback = (REPO / "configs/boot-hooks/95-nox-sbctl-fallback").read_text(encoding="utf-8")
+        self.assertIn("linux-cachyos-eac", fallback)
+        sb_verify = (REPO / "configs/bin/nox-secureboot-verify").read_text(encoding="utf-8")
+        self.assertIn("linux-cachyos-eac", sb_verify)
+        self.assertIn("eac-setup", sb_verify)
+
+        snapper_cleanup = (REPO / "configs/bin/nox-snapper-cleanup").read_text(encoding="utf-8")
+        self.assertNotIn("topgrade", snapper_cleanup.lower())
+        self.assertIn("important", snapper_cleanup)
+        stage60 = (REPO / "scripts/60-snapshots.sh").read_text(encoding="utf-8")
+        self.assertIn("NUMBER_LIMIT", stage60)
+
 
 
 

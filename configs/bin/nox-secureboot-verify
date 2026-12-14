@@ -100,8 +100,23 @@ for efi in "${BOOT_MP}/EFI/limine/limine_x64.efi" "${BOOT_MP}/EFI/BOOT/BOOTX64.E
   fi
 done
 
+EAC_CA_CERT="${NOX_EAC_CA_CERT:-/usr/share/cachyos-eac/cachyos-eac-ca.crt}"
 while IFS= read -r kfile; do
   [[ -n "$kfile" && -f "$kfile" ]] || continue
+  if [[ "$kfile" == *linux-cachyos-eac* ]]; then
+    if "$SBCTL_BIN" verify "$kfile" 2>/dev/null | grep -q 'is signed'; then
+      fail "Stage 2 (EAC Kernel Signature): ✗ $kfile assinado com sbctl local (EAC exige assinatura exclusiva CachyOS CA)"
+    elif [[ -f "$EAC_CA_CERT" ]] && command -v sbverify >/dev/null 2>&1; then
+      if sbverify --cert "$EAC_CA_CERT" "$kfile" >/dev/null 2>&1; then
+        pass "Stage 2 (EAC Kernel Signature): ✓ $kfile assinado pela CachyOS EAC CA (preservado fora do sbctl)"
+      else
+        fail "Stage 2 (EAC Kernel Signature): ✗ $kfile nao confere com CachyOS EAC CA ($EAC_CA_CERT)"
+      fi
+    else
+      info "Stage 2 (EAC Kernel Signature): kernel EAC detectado ($kfile); verificacao via 'eac-status' / eac-setup"
+    fi
+    continue
+  fi
   if "$SBCTL_BIN" verify "$kfile" 2>/dev/null | grep -q 'is signed'; then
     pass "Stage 2 (Kernel Signature): ✓ $kfile is signed"
   else

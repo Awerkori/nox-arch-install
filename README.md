@@ -42,13 +42,13 @@ Ele parte da **ISO oficial do Arch Linux** (`archinstall 4.5`) para garantir bas
 | Camada | Especificação Técnica |
 |---|---|
 | **Sistema Base** | Arch Linux oficial (`en_CA.UTF-8`, `America/Sao_Paulo`, `sudo` via `wheel`, `root` bloqueado) |
-| **Kernel** | `linux-cachyos` único otimizado para `x86-64-v4` (`znver4`), sem kernels concorrentes após instalação |
-| **Armazenamento** | GPT UEFI (`/boot` 4 GiB FAT32 + Btrfs `zstd:3`: `@`, `@home`, `@log`, `@pkg`, `@.snapshots`, `@swap` + `zram0`) |
-| **Boot** | **Limine** com verificação **BLAKE2B** de kernel/initramfs/`limine.conf` (`nox-limine-integrity`) |
+| **Kernel** | **`linux-cachyos` único** por padrão (`x86-64-v4` / `znver4`), com suporte pós-instalação a múltiplos kernels padrão no Limine (`nox-kernel-ctl`) e guia EAC Linux v2 ([`KERNELS-AND-EAC.md`](docs/KERNELS-AND-EAC.md)) |
+| **Armazenamento** | GPT UEFI (`/boot` 4 GiB FAT32 + Btrfs configurável: `zstd`, `zstd:1` ou `zstd:6` — `@`, `@home`, `@log`, `@pkg`, `@.snapshots`, `@swap` configurável + `zram0`) |
+| **Boot** | **Limine** com verificação **BLAKE2B** de kernel/initramfs/`limine.conf` (`nox-limine-integrity`), assinatura automática multi-kernel (`95-nox-sbctl-fallback`) |
 | **Segurança** | Chaves locais individuais via **`sbctl`**, `UMASK 022` isolado no alvo e verificações fail-closed |
-| **Snapshots** | **Snapshots PRE/POST automáticos** (`Snapper` `root` máx. 2 + `snap-pac` + `limine-snapper-sync`) e **restauração assistida** (`Limine` / `limine-snapper-restore`) |
+| **Snapshots** | **Snapshots PRE/POST automáticos** (`Snapper` `root` máx. 2, proteção `important=yes` + falha + consolidação multi-transação `paru` + `limine-snapper-sync`) e **restauração assistida** (`Limine` / `limine-snapper-restore`) |
 | **Desktop** | **Umbriel** (`dwindle`, `165 Hz` + `100 Hz` Samsung/AOC), **Noctalia Shell** (barra superior e dock transparentes reproduzidos do PC real), Greeter, Lock Screen e `mpvpaper` |
-| **Aplicativos e Launcher** | **Firefox Pure**, **Kitty**, **Luciole**, **btop**, **fastfetch**, **ProtonPlus** (`proton-cachyos-slr`), **`discord-game-presence`**, filtro inteligente de launcher (`nox-launcher-filter` + `/tools` sob demanda) e atualizações nativas via **`pacman`/`paru`** (sem Topgrade) |
+| **Aplicativos e Launcher** | **Firefox Pure**, **Kitty**, **Luciole**, **btop**, **fastfetch**, **ProtonPlus** (`proton-cachyos-slr`), **`discord-game-presence`**, pacotes opcionais sob escolha (todos desmarcados por padrão), filtro inteligente (`nox-launcher-filter`: lista inicial limpa mantendo jogos Steam, apps Waydroid e ferramentas técnicas pesquisáveis globalmente sem duplicatas) e atualizações nativas via **`pacman`/`paru`** (sem Topgrade) |
 | **Periféricos** | Regras udev/WirePlumber dedicadas para headset **HAVIT Fuxi H3** (`040b:0897`) e controle **8BitDo Ultimate 2 Wireless** (`2dc8:6012` DInput / Steam Input) |
 
 ---
@@ -70,7 +70,7 @@ printf "%s  %s/nox-cfg.json\n" "8ae44c9cdc7ae32dc14bd531a0900d20cb72480588540e1e
 umask 022; python3 "$d/nox-install.py" --config "$d/nox-cfg.json"'
 ```
 
-O novo assistente **TUI Obsidian Purple** (com fallback automático em texto `--no-tui` / `NO_COLOR`) guia você por boas-vindas e diagnóstico de rede, seleção do disco + confirmação exata do dispositivo, usuário/senha, personalização de **hostname** (padrão `Nox-Device-PC`), locale, layout de teclado, fuso horário, perfil de CPU e seleção do bootloader (**Limine** homologado; veja [`docs/BOOTLOADER-ROADMAP.md`](docs/BOOTLOADER-ROADMAP.md)), apresentando o resumo completo e a **confirmação destrutiva final (`[s/N]`)** antes de tocar no disco, seguido de progresso real etapa a etapa (`1/13`–`13/13`) e retomada segura `--resume-chroot`. Consulte [`docs/INSTALLATION.md`](docs/INSTALLATION.md) para detalhes completos.
+O novo assistente **TUI Obsidian Purple** no estilo do Archinstall (com menus e submenus livres, fallback em texto `--no-tui` / `NO_COLOR` e perfil padrão **Nox Padrão — Recomendado**) permite personalizar **Perfil Base**, **Disco** (com confirmação exata do dispositivo), **Armazenamento (`zstd`/`zstd:1`/`zstd:6` e `@swap`)**, **Usuário/Senha**, **Hostname editável** (padrão `Nox-Device-PC`), **Idioma/Teclado/Fuso**, **Kernels & Bootloader** (`linux-cachyos` único por padrão + escolha opcional de outros kernels padrão + **Limine** homologado), **CPU & Periféricos** (`auto`/`zen4`/`generic-v4` e perfil de periféricos) e **Pacotes Opcionais categorizados** (nenhum selecionado por padrão), exibindo o resumo completo, progresso real (`1/13`–`13/13`) e retomada segura `--resume-chroot`. Consulte [`docs/INSTALLATION.md`](docs/INSTALLATION.md) e [`docs/KERNELS-AND-EAC.md`](docs/KERNELS-AND-EAC.md).
 
 ---
 
@@ -79,6 +79,7 @@ O novo assistente **TUI Obsidian Purple** (com fallback automático em texto `--
 | Guia | Assunto |
 |---|---|
 | [`docs/INSTALLATION.md`](docs/INSTALLATION.md) | Guia passo a passo da TUI, Wi-Fi `iwctl` e hashes `v1.1.0` / `v1.0.2` / `v1.0.1` / `v1.0.0` |
+| [`docs/KERNELS-AND-EAC.md`](docs/KERNELS-AND-EAC.md) | Gerenciamento pós-instalação de múltiplos kernels no Limine (`nox-kernel-ctl`) e fluxo oficial EAC Linux v2 (`eac-setup`) |
 | [`docs/BOOTLOADER-ROADMAP.md`](docs/BOOTLOADER-ROADMAP.md) | Arquitetura atual **Limine** e análise de viabilidade para GRUB / systemd-boot |
 | [`docs/KEYBINDS_MIGRATION.md`](docs/KEYBINDS_MIGRATION.md) | Atalhos completos do compositor **Umbriel** e launcher **Noctalia** |
 | [`docs/SECURE-BOOT-MSI.md`](docs/SECURE-BOOT-MSI.md) | Guia físico para **MSI PRO B650M-P** (`FQ0001`, `--microsoft`, `JBAT1`, Fases A–F) |

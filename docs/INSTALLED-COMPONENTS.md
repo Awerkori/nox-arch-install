@@ -69,7 +69,7 @@
 | Componente | Função | Pacote | Origem | Classificação |
 |---|---|---|---|---|
 | Compositor Wayland | Compositor `wlroots` com layout padrão `dwindle` | `umbriel` (`0.1.0.r1569.88ba829-1`) | `cachyos` | **Obrigatório** |
-| Shell Desktop | Barra superior e dock transparentes (`configs/noctalia/nox-appearance.toml`: `background_opacity = 0.0`, cápsula `group:g1` `clock`+`media`, `smart_auto_hide = true`, `icon_size = 49`), central de controle, notificações, lockscreen animada (`nox-lockscreen-emblem.gif`), filtro de launcher (`nox-launcher.toml` com `global = false` + `nox-launcher-filter`) e timeouts de inatividade desativados | `noctalia` (`5.6.0+`), `mpvpaper` (`1.9-1`), `socat` (`1.8.1.3-2.1`) | `cachyos-extra-znver4` / `cachyos` | **Obrigatório** |
+| Shell Desktop | Barra superior e dock transparentes (`configs/noctalia/nox-appearance.toml`: `background_opacity = 0.0`, cápsula `group:g1` `clock`+`media`, `smart_auto_hide = true`, `icon_size = 49`), central de controle, notificações, lockscreen animada (`nox-lockscreen-emblem.gif`), filtro inteligente de launcher (`nox-launcher.toml` com provedor global pesquisável `system-tools` + `nox-launcher-filter` mantendo lista inicial limpa sem duplicatas) e timeouts de inatividade desativados | `noctalia` (`5.6.0+`), `mpvpaper` (`1.9-1`), `socat` (`1.8.1.3-2.1`) | `cachyos-extra-znver4` / `cachyos` | **Obrigatório** |
 | Greeter & Display Manager | Tela de login (`greetd` na VT1 via `nox-greeter-session` + `NOCTALIA_GREETER_ASSETS_DIR`) com tema Obsidian Purple | `greetd` (`0.10.3-2.1`), `noctalia-greeter` (`1.7.0-1.1`) | `cachyos-extra-znver4` | **Obrigatório** |
 | Portais XDG | File picker, screencast e integração desktop Wayland/GTK | `xdg-desktop-portal`, `xdg-desktop-portal-umbriel`, `xdg-desktop-portal-gtk` | `cachyos-extra-znver4` / `cachyos` | **Obrigatório** |
 | Polkit | Agente de autenticação gráfica de privilégios | `polkit`, `polkit-gnome` (`0.105-12.1`) | `cachyos-extra-znver4` | **Obrigatório** |
@@ -92,7 +92,7 @@
 
 ### 4.2 Ferramentas padrão CLI e aplicativos técnicos ocultos da listagem inicial
 
-As entradas `.desktop` técnicas são ocultadas apenas via overlays XDG do usuário em `~/.local/share/applications/*.desktop` (`NoDisplay=true`), permanecendo intactas em `/usr/share/applications/` e acessíveis pela pesquisa global do Noctalia (ou prefixo `/tools`):
+As entradas `.desktop` técnicas, consoles OpenJDK/SDK, atalhos individuais de jogos Steam e aplicativos Android exportados pelo Waydroid são ocultadas da lista inicial via overlays/atributos XDG gerenciados pelo `nox-launcher-filter` (preservando os originais em `/usr/share/applications/`), **permanecendo integralmente pesquisáveis** na busca global normal do Noctalia (sem duplicatas com os apps já visíveis e com desambiguação de nomes colidentes, ex.: `Firefox (Android)`) ou via prefixo `/tools`:
 
 | Aplicativo / Ferramenta | Função | Pacote | Origem | Launcher Inicial | Pesquisa (`system-tools` / `/tools`) | Classificação |
 |---|---|---|---|---|---|---|
@@ -171,7 +171,7 @@ As entradas `.desktop` técnicas são ocultadas apenas via overlays XDG do usuá
 
 ### Serviços de Usuário Habilitados e Autostarts
 - **User units (`umbriel-session.target.wants` / `default.target.wants` / socket activation):**
-  - `nox-launcher-filter.path` (`WantedBy=default.target`) → reage automaticamente a novos arquivos `.desktop` em `/usr/share/applications` e `~/.local/share/applications` ou alterações em `~/.config/nox/launcher-policy.toml`, mantendo entradas Android do Waydroid, jogos individuais da Steam, `jconsole`/`jshell` e duplicatas de console fora do launcher normal e da pesquisa global, respeitando apps comuns e exceções em `allow`/`deny`.
+  - `nox-launcher-filter.path` (`WantedBy=default.target`) → reage automaticamente a novos arquivos `.desktop` nos diretórios XDG de sistema, `/usr/local`, Flatpak e usuário (`~/.local/share/applications`) ou alterações em `~/.config/nox/launcher-policy.toml`, mantendo ferramentas Java/SDK, duplicatas de console, jogos Steam e apps Android Waydroid fora da visualização inicial enquanto permanecem pesquisáveis na busca global (sem duplicatas) via `nox-system-tools-list`/`nox-system-tools-launch`.
   - `nox-session-setup.service` → executa `/usr/local/libexec/nox/nox-session-init` (aguarda socket do Umbriel e aplica `nox-display-profile`, idioma/locale, esquema escuro, XDG padrão `firefox.desktop` + `dev.noctalia.luciole.desktop`, ajuste de áudio sem HushMic e sync inicial do launcher).
   - `discord-game-presence.service` (`v1.0.2+`) → habilitado exclusivamente via symlink em `~/.config/systemd/user/default.target.wants/` para usuários humanos e `/etc/skel` (sem `--global`, sem `linger`, inativo para `root`/`greeter`).
   - `nox-fuxi-h3.path` / `nox-fuxi-h3.service` → reage ao hotplug do headset Havit Fuxi H3.
@@ -186,7 +186,8 @@ As entradas `.desktop` técnicas são ocultadas apenas via overlays XDG do usuá
   - `90-mkinitcpio-install.hook` (`limine-mkinitcpio-hook`)
   - `zzz-99-nox-snapper-cleanup.hook` → mantém somente o par `PRE`+`POST` mais recente de snapshots em `root` via `nox-snapper-cleanup`.
 - **Binários/helpers em `/usr/local/bin/` e `/usr/local/libexec/nox/`:**
-  `nox-secureboot-enroll`, `nox-secureboot-verify`, `nox-display-profile`, `nox-fuxi-h3-fix`, `nox-first-boot`, `nox-session-init`, `nox-noctalia-layout`, `nox-greeter-session`, `nox-limine-normalize`, `nox-snapper-cleanup`, `nox-launcher-filter`, `nox-system-tools-list`, `nox-system-tools-launch`.
+  `nox-secureboot-enroll`, `nox-secureboot-verify`, `nox-kernel-ctl`, `nox-display-profile`, `nox-fuxi-h3-fix`, `nox-first-boot`, `nox-session-init`, `nox-noctalia-layout`, `nox-greeter-session`, `nox-limine-normalize`, `nox-snapper-cleanup`, `nox-launcher-filter`, `nox-system-tools-list`, `nox-system-tools-launch`.
+- **Suporte opcional em tempo de instalação (`v1.1.0`):** pacotes categorizados (`browsers_comm`, `gaming_stream`, `peripherals_virt`, `development`, `media_office`) e kernels alternativos permanecem **desmarcados por padrão** no perfil `Nox Padrão — Recomendado`; veja [`KERNELS-AND-EAC.md`](KERNELS-AND-EAC.md) para kernels pós-instalação e EAC Linux v2.
 
 ---
 

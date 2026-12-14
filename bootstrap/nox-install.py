@@ -25,6 +25,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import textwrap
 import threading
 import time
 import urllib.error
@@ -155,6 +156,124 @@ BOOTLOADER_OPTIONS: list[dict[str, Any]] = [
         "detail": "Sem suporte nativo equivalente de rollback Snapper no menu de boot (ver docs/BOOTLOADER-ROADMAP.md).",
     },
 ]
+
+KERNEL_OPTIONS: list[dict[str, Any]] = [
+    {
+        "id": "linux-cachyos",
+        "label": "linux-cachyos (Kernel unico padrao — Recomendado)",
+        "detail": "Kernel CachyOS principal otimizado com BORE e assinatura sbctl/Limine.",
+        "available": True,
+    },
+    {
+        "id": "linux-cachyos-lts",
+        "label": "linux-cachyos-lts (Opcional adicional CachyOS LTS)",
+        "detail": "Kernel CachyOS LTS extra no menu do Limine (nao instalado por padrao).",
+        "available": True,
+    },
+    {
+        "id": "linux-lts",
+        "label": "linux-lts (Opcional adicional Arch LTS)",
+        "detail": "Kernel LTS oficial do Arch Linux para fallback adicional no Limine.",
+        "available": True,
+    },
+    {
+        "id": "linux-zen",
+        "label": "linux-zen (Opcional adicional Arch Zen)",
+        "detail": "Kernel Arch Zen opcional no menu do Limine.",
+        "available": True,
+    },
+    {
+        "id": "linux-cachyos-eac",
+        "label": "linux-cachyos-eac [Pos-instalacao via 'sudo eac-setup']",
+        "detail": "Requer Secure Boot + TPM 2.0 + IOMMU e systemd-boot CachyOS (nao usar offline/Limine; ver docs/KERNELS-AND-EAC.md).",
+        "available": False,
+    },
+]
+
+BTRFS_COMPRESSION_OPTIONS: list[tuple[str, str]] = [
+    ("zstd", "zstd (nivel padrao 3 — Recomendado Nox)"),
+    ("zstd:1", "zstd:1 (mais rapido, menor compressao)"),
+    ("zstd:6", "zstd:6 (compressao mais alta)"),
+]
+
+SWAP_MODE_OPTIONS: list[tuple[str, str]] = [
+    ("auto", "Automatico (32 GiB @swap fisico / 2 GiB em VM + ZRAM — Padrao Nox)"),
+    ("zram-only", "Somente ZRAM (sem swapfile @swap em disco)"),
+    ("16g", "Swapfile @swap fixo de 16 GiB (+ ZRAM)"),
+    ("32g", "Swapfile @swap fixo de 32 GiB (+ ZRAM)"),
+]
+
+HARDWARE_PERIPHERALS_OPTIONS: list[tuple[str, str]] = [
+    ("auto", "Nox Hardware Profile (Samsung/AOC 165/100Hz + Fuxi H3 + 8BitDo U2W — Padrao)"),
+    ("generic", "Generico (sem regras especificas Fuxi H3 / 8BitDo)"),
+]
+
+OPTIONAL_PACKAGE_CATEGORIES: list[dict[str, Any]] = [
+    {
+        "id": "browsers_comm",
+        "title": "Navegadores & Comunicacao",
+        "detail": "Nenhum selecionado por padrao (Firefox Pure ja vem instalado no Nox Padrao).",
+        "packages": [
+            {"pkg": "chromium", "desc": "Navegador Chromium (extra)", "source": "Arch extra"},
+            {"pkg": "discord", "desc": "Cliente oficial Discord Desktop (opcional)", "source": "Arch extra"},
+        ],
+    },
+    {
+        "id": "gaming_stream",
+        "title": "Jogos & Streaming",
+        "detail": "ProtonPlus e discord-game-presence ja fazem parte do Nox; estes apps sao opcionais.",
+        "packages": [
+            {"pkg": "steam", "desc": "Cliente Steam (multilib)", "source": "Arch multilib"},
+            {"pkg": "obs-studio", "desc": "Gravacao e transmissao de tela OBS Studio", "source": "CachyOS extra"},
+            {"pkg": "mangohud", "desc": "Overlay Vulkan/OpenGL de metricas em jogos", "source": "CachyOS extra"},
+            {"pkg": "gamescope", "desc": "Micro-compositor Wayland da Valve para jogos", "source": "CachyOS znver4"},
+        ],
+    },
+    {
+        "id": "peripherals_virt",
+        "title": "Periféricos, Android & Flatpak",
+        "detail": "Ferramentas graficas extras nao incluidas por padrao.",
+        "packages": [
+            {"pkg": "openrgb", "desc": "Controle grafico de iluminacao RGB", "source": "CachyOS extra"},
+            {"pkg": "waydroid", "desc": "Container Android em Wayland", "source": "Arch extra"},
+            {"pkg": "flatpak", "desc": "Suporte a pacotes Flatpak", "source": "CachyOS extra"},
+            {"pkg": "scrcpy", "desc": "Espelhamento USB/Wi-Fi de dispositivos Android", "source": "CachyOS extra"},
+        ],
+    },
+    {
+        "id": "development",
+        "title": "Desenvolvimento",
+        "detail": "SDKs e ferramentas de codigo opcionais (consoles internos ficam ocultos da lista inicial).",
+        "packages": [
+            {"pkg": "code", "desc": "Code - OSS (editor de codigo)", "source": "Arch extra"},
+            {"pkg": "jdk21-openjdk", "desc": "OpenJDK 21 Java Development Kit", "source": "CachyOS znver4"},
+            {"pkg": "kotlin", "desc": "Compilador e REPL Kotlin", "source": "Arch extra"},
+            {"pkg": "gradle", "desc": "Ferramenta de build Gradle", "source": "Arch extra"},
+            {"pkg": "nodejs", "desc": "Runtime JavaScript Node.js", "source": "CachyOS znver4"},
+            {"pkg": "npm", "desc": "Gerenciador de pacotes npm", "source": "Arch extra"},
+            {"pkg": "yarn", "desc": "Gerenciador de pacotes Yarn", "source": "Arch extra"},
+            {"pkg": "android-tools", "desc": "ADB e Fastboot (Android Platform Tools)", "source": "CachyOS extra"},
+        ],
+    },
+    {
+        "id": "media_office",
+        "title": "Midia & Produtividade",
+        "detail": "Aplicativos graficos opcionais adicionais.",
+        "packages": [
+            {"pkg": "vlc", "desc": "Reprodutor multimidia VLC", "source": "CachyOS extra"},
+            {"pkg": "gimp", "desc": "Editor de imagens GIMP", "source": "CachyOS extra"},
+            {"pkg": "libreoffice-fresh", "desc": "Suite de escritorio LibreOffice", "source": "CachyOS extra"},
+        ],
+    },
+]
+
+TRUSTED_OPTIONAL_PACKAGES: set[str] = {
+    item["pkg"] for cat in OPTIONAL_PACKAGE_CATEGORIES for item in cat["packages"]
+}
+ALLOWED_OFFLINE_KERNELS: set[str] = {k["id"] for k in KERNEL_OPTIONS if k["available"]}
+ALLOWED_BTRFS_COMPRESSIONS: set[str] = {c for c, _ in BTRFS_COMPRESSION_OPTIONS}
+ALLOWED_SWAP_MODES: set[str] = {s for s, _ in SWAP_MODE_OPTIONS}
+ALLOWED_HW_PERIPHERALS: set[str] = {h for h, _ in HARDWARE_PERIPHERALS_OPTIONS}
 
 NOX_STAGES_ORDER: list[tuple[str, str]] = [
     ("00-preflight", "Pre-verificacao de hardware e rede"),
@@ -638,8 +757,15 @@ def resolve_keyboard_choice(choice_id: str) -> dict[str, str]:
     }
 
 
-def build_disk_config(disk_path: str, size_bytes: int, sector_size: int = 512) -> dict[str, Any]:
-    """Build deterministic GPT + 4GiB ESP + Btrfs compress=zstd disk_config for the chosen disk."""
+def build_disk_config(
+    disk_path: str,
+    size_bytes: int,
+    sector_size: int = 512,
+    compression: str = "zstd",
+) -> dict[str, Any]:
+    """Build deterministic GPT + 4GiB ESP + Btrfs disk_config for the chosen disk."""
+    if compression not in ALLOWED_BTRFS_COMPRESSIONS:
+        raise ValueError(f"Compressao Btrfs nao suportada: {compression!r}")
     total_mib = size_bytes // (1024 * 1024)
     btrfs_mib = total_mib - BTRFS_START_MIB - 2
     if btrfs_mib < 16384:
@@ -688,7 +814,7 @@ def build_disk_config(disk_path: str, size_bytes: int, sector_size: int = 512) -
                         "dev_path": None,
                         "flags": [],
                         "fs_type": "btrfs",
-                        "mount_options": ["compress=zstd"],
+                        "mount_options": [f"compress={compression}"],
                         "mountpoint": None,
                         "obj_id": "11111111-1111-4111-8111-111111111102",
                         "size": {
@@ -1165,6 +1291,37 @@ def classify_install_error(log_text: str) -> tuple[str, str, list[str]]:
     )
 
 
+def build_default_install_state(
+    base_cfg: dict[str, Any],
+    cli_args: argparse.Namespace | None = None,
+) -> dict[str, Any]:
+    """Return a clean Nox Padrao — Recomendado state dictionary."""
+    raw_host = getattr(cli_args, "hostname", None) if cli_args else None
+    raw_loc = getattr(cli_args, "locale", None) if cli_args else None
+    raw_kb = getattr(cli_args, "keymap", None) if cli_args else None
+    raw_tz = getattr(cli_args, "timezone", None) if cli_args else None
+    raw_cpu = getattr(cli_args, "cpu_profile", None) if cli_args else None
+    return {
+        "profile_name": "nox-default",
+        "disk": None,
+        "disk_confirmed_name": "",
+        "username": "",
+        "password": "",
+        "hostname": raw_host or str(base_cfg.get("hostname") or "Nox-Device-PC"),
+        "locale": raw_loc or "en_CA.UTF-8",
+        "keyboard": raw_kb or "us-acentos",
+        "timezone": raw_tz or "America/Sao_Paulo",
+        "cpu_profile": raw_cpu or "auto",
+        "bootloader": "Limine",
+        "kernels": ["linux-cachyos"],
+        "default_kernel": "linux-cachyos",
+        "optional_packages": [],
+        "btrfs_compression": "zstd",
+        "swap_mode": "auto",
+        "hardware_peripherals": "auto",
+    }
+
+
 def detect_resumable_target(mnt_root: Path = Path("/mnt")) -> dict[str, Any] | None:
     """Detect an existing partially installed Nox target in /mnt safe for --resume."""
     payload_sh = mnt_root / "var/lib/nox-archinstall/payload/install.sh"
@@ -1198,9 +1355,49 @@ def build_final_configs(
     timezone: str = "America/Sao_Paulo",
     cpu_profile: str = "auto",
     bootloader: str = "Limine",
+    kernels: list[str] | tuple[str, ...] = ("linux-cachyos",),
+    default_kernel: str = "linux-cachyos",
+    optional_packages: list[str] | tuple[str, ...] = (),
+    btrfs_compression: str = "zstd",
+    swap_mode: str = "auto",
+    hardware_peripherals: str = "auto",
+    profile_name: str = "nox-default",
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     if bootloader != "Limine":
         raise ValueError(f"Bootloader '{bootloader}' indisponivel nesta versao; apenas Limine esta homologado.")
+
+    clean_kernels: list[str] = []
+    for k in kernels or ("linux-cachyos",):
+        ks = str(k).strip()
+        if not ks:
+            continue
+        if ks == "linux-cachyos-eac":
+            raise ValueError("'linux-cachyos-eac' nao e instalado offline; configure pos-instalacao via 'sudo eac-setup'.")
+        if ks not in ALLOWED_OFFLINE_KERNELS:
+            raise ValueError(f"Kernel nao suportado na instalacao offline: {ks!r}")
+        if ks not in clean_kernels:
+            clean_kernels.append(ks)
+    if not clean_kernels:
+        clean_kernels = ["linux-cachyos"]
+    if default_kernel not in clean_kernels:
+        default_kernel = clean_kernels[0]
+
+    clean_optional: list[str] = []
+    for pkg in optional_packages or ():
+        ps = str(pkg).strip()
+        if not ps:
+            continue
+        if ps not in TRUSTED_OPTIONAL_PACKAGES:
+            raise ValueError(f"Pacote opcional fora do catalogo confiavel Nox: {ps!r}")
+        if ps not in clean_optional:
+            clean_optional.append(ps)
+
+    if btrfs_compression not in ALLOWED_BTRFS_COMPRESSIONS:
+        raise ValueError(f"Compressao Btrfs invalida: {btrfs_compression!r}")
+    if swap_mode not in ALLOWED_SWAP_MODES:
+        raise ValueError(f"Modo @swap invalido: {swap_mode!r}")
+    if hardware_peripherals not in ALLOWED_HW_PERIPHERALS:
+        raise ValueError(f"Perfil de perifericos invalido: {hardware_peripherals!r}")
 
     kb = resolve_keyboard_choice(keyboard_preset)
     effective_profile = detect_cpu_profile_default() if cpu_profile == "auto" else cpu_profile
@@ -1222,9 +1419,15 @@ def build_final_configs(
         "removable": False,
         "uki": False,
     }
-    cfg["disk_config"] = build_disk_config(disk["path"], int(disk["size_bytes"]), sector_size=sector_size)
+    cfg["disk_config"] = build_disk_config(
+        disk["path"],
+        int(disk["size_bytes"]),
+        sector_size=sector_size,
+        compression=btrfs_compression,
+    )
 
     choices_payload = {
+        "profile": profile_name,
         "hostname": hostname,
         "locale": locale,
         "timezone": timezone,
@@ -1234,6 +1437,12 @@ def build_final_configs(
         "xkb_options": kb["xkb_options"],
         "cpu_profile": effective_profile,
         "bootloader": "Limine",
+        "kernels": clean_kernels,
+        "default_kernel": default_kernel,
+        "optional_packages": clean_optional,
+        "btrfs_compression": btrfs_compression,
+        "swap_mode": swap_mode,
+        "hardware_peripherals": hardware_peripherals,
     }
     choices_b64 = base64.b64encode((json.dumps(choices_payload, indent=2) + "\n").encode("utf-8")).decode("ascii")
 
@@ -1430,6 +1639,26 @@ def _init_curses_colors() -> dict[str, int]:
     }
 
 
+def _safe_addnstr(stdscr: Any, y: int, x: int, text: str, max_chars: int, attr: int = 0) -> None:
+    if max_chars <= 0 or y < 0 or x < 0:
+        return
+    try:
+        stdscr.addnstr(y, x, text, max_chars, attr)
+    except curses.error:
+        pass
+
+
+def _wrap_explanation(explanation: str, width: int) -> list[str]:
+    out: list[str] = []
+    wrap_w = max(30, width)
+    for raw_line in explanation.splitlines():
+        if not raw_line.strip():
+            out.append("")
+        else:
+            out.extend(textwrap.wrap(raw_line, width=wrap_w, break_long_words=False, replace_whitespace=False) or [raw_line])
+    return out
+
+
 def _tui_draw_frame(
     stdscr: Any,
     colors: dict[str, int],
@@ -1438,18 +1667,20 @@ def _tui_draw_frame(
     title: str,
     explanation: str,
     footer_hint: str,
+    done_flags: list[bool] | None = None,
 ) -> int:
     stdscr.erase()
     max_y, max_x = stdscr.getmaxyx()
     w = max(40, max_x - 2)
     banner = f" PROJECT NOX ARCHINSTALL {NOX_RELEASE_VERSION}  |  {title} "
-    stdscr.addnstr(0, 0, banner.ljust(max_x - 1), max_x - 1, colors["header"])
+    _safe_addnstr(stdscr, 0, 0, banner.ljust(max(1, max_x - 1)), max_x - 1, colors["header"])
 
-    # Step indicators
+    # Step / readiness indicators
     row = 2
     pills = []
     for i, st in enumerate(step_titles):
-        if i < step_idx:
+        is_done = done_flags[i] if (done_flags and i < len(done_flags)) else (i < step_idx)
+        if is_done and i != step_idx:
             pills.append(f"[✓] {st}")
         elif i == step_idx:
             pills.append(f"[▶] {st}")
@@ -1457,19 +1688,26 @@ def _tui_draw_frame(
             pills.append(f"[ ] {st}")
     step_line = "  ".join(pills[:4])
     step_line2 = "  ".join(pills[4:])
-    stdscr.addnstr(row, 2, step_line, w - 2, colors["gold"] if step_idx < 4 else colors["muted"])
+    _safe_addnstr(stdscr, row, 2, step_line, w - 2, colors["gold"] if step_idx < 4 else colors["muted"])
     row += 1
     if step_line2:
-        stdscr.addnstr(row, 2, step_line2, w - 2, colors["gold"] if step_idx >= 4 else colors["muted"])
+        _safe_addnstr(stdscr, row, 2, step_line2, w - 2, colors["gold"] if step_idx >= 4 else colors["muted"])
         row += 1
-    stdscr.hline(row, 1, curses.ACS_HLINE, max_x - 2)
+    try:
+        stdscr.hline(row, 1, curses.ACS_HLINE, max(1, max_x - 2))
+    except curses.error:
+        pass
     row += 1
-    for line in explanation.splitlines():
-        if row < max_y - 4:
-            stdscr.addnstr(row, 2, line, w - 2, colors["muted"])
+    max_expl_row = max(row + 1, max_y // 2)
+    for line in _wrap_explanation(explanation, w - 2):
+        if row < min(max_expl_row, max_y - 5):
+            _safe_addnstr(stdscr, row, 2, line, w - 2, colors["muted"])
             row += 1
-    stdscr.hline(max_y - 2, 1, curses.ACS_HLINE, max_x - 2)
-    stdscr.addnstr(max_y - 1, 2, footer_hint, w - 2, colors["accent"])
+    try:
+        stdscr.hline(max(0, max_y - 2), 1, curses.ACS_HLINE, max(1, max_x - 2))
+    except curses.error:
+        pass
+    _safe_addnstr(stdscr, max(0, max_y - 1), 2, footer_hint, w - 2, colors["accent"])
     return row + 1
 
 
@@ -1483,8 +1721,10 @@ def _tui_menu(
     items: list[dict[str, Any]],
     initial_idx: int = 0,
     allow_back: bool = True,
+    done_flags: list[bool] | None = None,
 ) -> tuple[str, int]:
-    cur = initial_idx
+    cur = max(0, min(initial_idx, max(0, len(items) - 1)))
+    top = 0
     while True:
         start_row = _tui_draw_frame(
             stdscr,
@@ -1493,29 +1733,58 @@ def _tui_menu(
             step_titles,
             title,
             explanation,
-            "Setas ↑/↓: navegar | Enter: selecionar | Esc/b: voltar | q: sair",
+            "↑/↓: navegar | Enter: selecionar | Esc/b: voltar | q: sair",
+            done_flags=done_flags,
         )
         max_y, max_x = stdscr.getmaxyx()
+        avail_rows = max(2, (max_y - 3) - start_row)
+
+        # Compute variable item heights (label + optional detail) to keep cursor visible
+        def _item_height(it: dict[str, Any]) -> int:
+            return 2 if it.get("detail") else 1
+
+        if cur < top:
+            top = cur
+        while True:
+            used = sum(_item_height(items[j]) for j in range(top, cur + 1))
+            if used <= avail_rows or top >= cur:
+                break
+            top += 1
+
         row = start_row
-        for i, item in enumerate(items):
-            if row >= max_y - 3:
+        rendered_end = top
+        for i in range(top, len(items)):
+            item = items[i]
+            h = _item_height(item)
+            if row + 1 > max_y - 3 or (row + h > max_y - 2 and i > top):
                 break
             enabled = item.get("enabled", True)
             prefix = "▶ " if i == cur else "  "
-            label = f"{prefix}{item['label']}"
+            badge = f"[{item['badge']}] " if item.get("badge") else ""
+            label = f"{prefix}{badge}{item['label']}"
             attr = colors["sel"] if i == cur else (colors["muted"] if not enabled else curses.A_NORMAL)
-            stdscr.addnstr(row, 3, label, max_x - 6, attr)
+            _safe_addnstr(stdscr, row, 3, label, max_x - 6, attr)
             row += 1
             detail = item.get("detail", "")
-            if detail and row < max_y - 3:
-                stdscr.addnstr(row, 7, detail, max_x - 10, colors["muted"])
+            if detail and row < max_y - 2:
+                _safe_addnstr(stdscr, row, 7, detail, max_x - 10, colors["muted"])
                 row += 1
+            rendered_end = i + 1
+
+        if len(items) > (rendered_end - top):
+            scroll_hint = f"[{cur + 1}/{len(items)}]"
+            _safe_addnstr(stdscr, max(0, max_y - 3), max(2, max_x - len(scroll_hint) - 3), scroll_hint, len(scroll_hint), colors["gold"])
+
         stdscr.refresh()
         ch = stdscr.getch()
         if ch in (curses.KEY_UP, ord("k")):
             cur = (cur - 1) % len(items)
         elif ch in (curses.KEY_DOWN, ord("j")):
             cur = (cur + 1) % len(items)
+        elif ch == curses.KEY_PPAGE:
+            cur = max(0, cur - 5)
+        elif ch == curses.KEY_NPAGE:
+            cur = min(len(items) - 1, cur + 5)
         elif ch in (10, 13, curses.KEY_ENTER):
             if items[cur].get("enabled", True):
                 return "ok", cur
@@ -1523,6 +1792,95 @@ def _tui_menu(
             return "back", cur
         elif ch == ord("q"):
             return "quit", cur
+
+
+def _tui_checklist(
+    stdscr: Any,
+    colors: dict[str, int],
+    step_idx: int,
+    step_titles: list[str],
+    title: str,
+    explanation: str,
+    items: list[dict[str, Any]],
+    selected_ids: set[str],
+    min_selected: int = 0,
+    done_flags: list[bool] | None = None,
+) -> tuple[str, set[str]]:
+    cur = 0
+    top = 0
+    chosen = set(selected_ids)
+    err_msg = ""
+    while True:
+        start_row = _tui_draw_frame(
+            stdscr,
+            colors,
+            step_idx,
+            step_titles,
+            f"{title} ({len(chosen)} selecionado(s))",
+            explanation,
+            "↑/↓: navegar | Espaco: marcar/desmarcar | Enter: confirmar | Esc/b: cancelar",
+            done_flags=done_flags,
+        )
+        max_y, max_x = stdscr.getmaxyx()
+        avail_rows = max(2, (max_y - 4) - start_row)
+
+        if cur < top:
+            top = cur
+        while True:
+            used = sum(2 if items[j].get("detail") else 1 for j in range(top, cur + 1))
+            if used <= avail_rows or top >= cur:
+                break
+            top += 1
+
+        row = start_row
+        for i in range(top, len(items)):
+            item = items[i]
+            h = 2 if item.get("detail") else 1
+            if row + 1 > max_y - 3 or (row + h > max_y - 3 and i > top):
+                break
+            enabled = item.get("enabled", True)
+            mark = "[x]" if item["id"] in chosen else ("[ ]" if enabled else "[-]")
+            prefix = "▶ " if i == cur else "  "
+            label = f"{prefix}{mark} {item['label']}"
+            attr = colors["sel"] if i == cur else (colors["muted"] if not enabled else curses.A_NORMAL)
+            _safe_addnstr(stdscr, row, 3, label, max_x - 6, attr)
+            row += 1
+            detail = item.get("detail", "")
+            if detail and row < max_y - 3:
+                _safe_addnstr(stdscr, row, 9, detail, max_x - 12, colors["muted"])
+                row += 1
+        if err_msg:
+            _safe_addnstr(stdscr, max(0, max_y - 3), 3, f"AVISO: {err_msg}", max_x - 6, colors["err"])
+        stdscr.refresh()
+        ch = stdscr.getch()
+        if ch in (curses.KEY_UP, ord("k")):
+            cur = (cur - 1) % len(items)
+            err_msg = ""
+        elif ch in (curses.KEY_DOWN, ord("j")):
+            cur = (cur + 1) % len(items)
+            err_msg = ""
+        elif ch == ord(" "):
+            item = items[cur]
+            if not item.get("enabled", True):
+                err_msg = "Opcao indisponivel neste modo."
+            elif item["id"] in chosen:
+                if len(chosen) <= min_selected:
+                    err_msg = f"Mantenha pelo menos {min_selected} item selecionado."
+                else:
+                    chosen.remove(item["id"])
+                    err_msg = ""
+            else:
+                chosen.add(item["id"])
+                err_msg = ""
+        elif ch in (10, 13, curses.KEY_ENTER):
+            if len(chosen) < min_selected:
+                err_msg = f"Selecione pelo menos {min_selected} item."
+                continue
+            return "ok", chosen
+        elif ch in (27, ord("b")):
+            return "back", selected_ids
+        elif ch == ord("q"):
+            return "quit", selected_ids
 
 
 def _tui_prompt_input(
@@ -1575,6 +1933,20 @@ def _tui_prompt_input(
             err_msg = ""
 
 
+def _sync_profile_badge(state: dict[str, Any]) -> None:
+    is_default = (
+        state["kernels"] == ["linux-cachyos"]
+        and state["default_kernel"] == "linux-cachyos"
+        and not state["optional_packages"]
+        and state["btrfs_compression"] == "zstd"
+        and state["swap_mode"] == "auto"
+        and state["hardware_peripherals"] == "auto"
+        and state["cpu_profile"] == "auto"
+    )
+    if state.get("profile_name") != "nox-custom-manual":
+        state["profile_name"] = "nox-default" if is_default else "nox-custom"
+
+
 def _run_curses_wizard(
     disks: list[dict[str, Any]],
     net_diag: list[dict[str, Any]],
@@ -1583,268 +1955,531 @@ def _run_curses_wizard(
     payload_url: str,
     payload_sha: str,
     archinstall_ver: str,
+    cli_args: argparse.Namespace | None = None,
 ) -> dict[str, Any] | None:
-    step_titles = ["Boas-vindas", "Disco", "Confirmar", "Usuario", "Hostname", "Sistema", "Boot/CPU", "Resumo"]
+    step_titles = [
+        "Perfil",
+        "Disco",
+        "Conta",
+        "Regiao",
+        "Kernel/Boot",
+        "Opcional",
+        "Hardware",
+        "Instalar",
+    ]
+
+    def _done_flags(st: dict[str, Any]) -> list[bool]:
+        return [
+            True,
+            bool(st["disk"] and st["disk_confirmed_name"] == st["disk"]["name"]),
+            bool(st["username"] and st["password"]),
+            True,
+            bool(st["kernels"]),
+            True,
+            True,
+            False,
+        ]
+
+    def _pick_disk_and_confirm(stdscr: Any, colors: dict[str, int], st: dict[str, Any]) -> bool:
+        items = []
+        cur_idx = 0
+        for idx_d, d in enumerate(disks):
+            kind = "USB/REMOVIVEL" if d["removable"] else "INTERNO"
+            mnt = f" | MONTADO: {','.join(d['mounts'])}" if d["mounts"] else ""
+            items.append(
+                {
+                    "label": f"[{kind}] {d['path']} ({d['size_gib']:.1f} GiB) — {d['model']} [{d['tran']}]",
+                    "detail": f"Serial: {d['serial'] or 'N/A'}{mnt}",
+                    "enabled": not bool(d["mounts"]),
+                }
+            )
+            if st["disk"] and st["disk"]["path"] == d["path"]:
+                cur_idx = idx_d
+        act, idx = _tui_menu(
+            stdscr,
+            colors,
+            1,
+            step_titles,
+            "Selecao de Disco",
+            "Ao escolher um disco, TODAS as particoes dele serao apagadas para criar /boot (4 GiB) e Btrfs.\nDiscos com particoes montadas ou a midia da ISO ficam protegidos.",
+            items,
+            initial_idx=cur_idx,
+            done_flags=_done_flags(st),
+        )
+        if act != "ok":
+            return False
+        chosen = disks[idx]
+        act_c, _typed = _tui_prompt_input(
+            stdscr,
+            colors,
+            1,
+            step_titles,
+            "Confirmacao Destrutiva",
+            f"Disco alvo: {chosen['path']} ({chosen['size_gib']:.1f} GiB | {chosen['model']})\nAVISO: Todos os dados deste disco serao apagados permanentemente!",
+            f"Digite exatamente '{chosen['name']}' para confirmar:",
+            validator=lambda s: (True, s.strip()) if s.strip() == chosen["name"] else (False, f"Digite exatamente '{chosen['name']}'."),
+        )
+        if act_c != "ok":
+            return False
+        st["disk"] = chosen
+        st["disk_confirmed_name"] = chosen["name"]
+        return True
+
+    def _pick_account(stdscr: Any, colors: dict[str, int], st: dict[str, Any]) -> bool:
+        act, uname = _tui_prompt_input(
+            stdscr,
+            colors,
+            2,
+            step_titles,
+            "Conta de Usuario",
+            "Usuario = sua conta pessoal de login e administracao via sudo (o root fica bloqueado por seguranca).",
+            "Nome de usuario (minusculas, ex: awerkori):",
+            default_val=st["username"],
+            validator=validate_username,
+        )
+        if act != "ok":
+            return False
+        act1, pw1 = _tui_prompt_input(
+            stdscr,
+            colors,
+            2,
+            step_titles,
+            "Senha do Usuario",
+            f"Defina a senha para '{uname}' (tambem autoriza sudo; gravada apenas em tmpfs RAM).",
+            f"Senha para '{uname}':",
+            secret=True,
+            validator=lambda s: (True, s) if s else (False, "A senha nao pode ficar vazia."),
+        )
+        if act1 != "ok":
+            return False
+        act2, _pw2 = _tui_prompt_input(
+            stdscr,
+            colors,
+            2,
+            step_titles,
+            "Confirmar Senha",
+            "Repita a senha para evitar erros de digitacao.",
+            "Confirme a senha:",
+            secret=True,
+            validator=lambda s: (True, s) if s == pw1 else (False, "As senhas nao coincidem."),
+        )
+        if act2 != "ok":
+            return False
+        st["username"] = uname
+        st["password"] = pw1
+        return True
+
+    def _menu_profile(stdscr: Any, colors: dict[str, int], st: dict[str, Any]) -> None:
+        act, idx = _tui_menu(
+            stdscr,
+            colors,
+            0,
+            step_titles,
+            "Perfil Base do Sistema",
+            "Nox Padrao preserva a configuracao homologada (apenas linux-cachyos, zero apps extras, compress=zstd).\nVoce pode personalizar qualquer categoria depois.",
+            [
+                {
+                    "label": "Nox Padrao — Recomendado (Restaurar padroes homologados)",
+                    "detail": "Mantem disco/usuario/hostname atuais e restaura kernel unico, @swap e zero extras.",
+                    "enabled": True,
+                },
+                {
+                    "label": "Nox Personalizado (Configuracao livre)",
+                    "detail": "Permite combinar kernels extras, compressao Btrfs, @swap e pacotes opcionais.",
+                    "enabled": True,
+                },
+            ],
+            initial_idx=0 if st["profile_name"] == "nox-default" else 1,
+            done_flags=_done_flags(st),
+        )
+        if act != "ok":
+            return
+        if idx == 0:
+            defaults = build_default_install_state(base_cfg, cli_args)
+            for k in (
+                "locale",
+                "keyboard",
+                "timezone",
+                "cpu_profile",
+                "bootloader",
+                "kernels",
+                "default_kernel",
+                "optional_packages",
+                "btrfs_compression",
+                "swap_mode",
+                "hardware_peripherals",
+            ):
+                st[k] = defaults[k]
+            st["profile_name"] = "nox-default"
+        else:
+            st["profile_name"] = "nox-custom-manual"
+
+    def _menu_storage(stdscr: Any, colors: dict[str, int], st: dict[str, Any]) -> None:
+        while True:
+            act, idx = _tui_menu(
+                stdscr,
+                colors,
+                1,
+                step_titles,
+                "Armazenamento Btrfs & @swap",
+                "Define nivel de compressao Btrfs e politica do subvolume @swap (+ ZRAM).",
+                [
+                    {"label": f"Compressao Btrfs : {st['btrfs_compression']}", "detail": "Padrao: zstd (nivel 3 equilibrado)."},
+                    {"label": f"Politica @swap   : {st['swap_mode']}", "detail": "Padrao: auto (32 GiB fisico / 2 GiB VM + ZRAM)."},
+                    {"label": "Voltar ao menu principal", "detail": ""},
+                ],
+                done_flags=_done_flags(st),
+            )
+            if act != "ok" or idx == 2:
+                return
+            if idx == 0:
+                c_items = [{"label": lbl, "detail": code, "value": code} for code, lbl in BTRFS_COMPRESSION_OPTIONS]
+                c_init = next((i for i, (c, _) in enumerate(BTRFS_COMPRESSION_OPTIONS) if c == st["btrfs_compression"]), 0)
+                a_c, ci = _tui_menu(stdscr, colors, 1, step_titles, "Compressao Btrfs", "Escolha o nivel zstd da particao raiz.", c_items, initial_idx=c_init, done_flags=_done_flags(st))
+                if a_c == "ok":
+                    st["btrfs_compression"] = c_items[ci]["value"]
+            elif idx == 1:
+                s_items = [{"label": lbl, "detail": f"modo={code}", "value": code} for code, lbl in SWAP_MODE_OPTIONS]
+                s_init = next((i for i, (c, _) in enumerate(SWAP_MODE_OPTIONS) if c == st["swap_mode"]), 0)
+                a_s, si = _tui_menu(stdscr, colors, 1, step_titles, "Politica de @swap", "Controla o tamanho do swapfile em @swap + ZRAM.", s_items, initial_idx=s_init, done_flags=_done_flags(st))
+                if a_s == "ok":
+                    st["swap_mode"] = s_items[si]["value"]
+            _sync_profile_badge(st)
+
+    def _menu_region(stdscr: Any, colors: dict[str, int], st: dict[str, Any]) -> None:
+        while True:
+            act, idx = _tui_menu(
+                stdscr,
+                colors,
+                3,
+                step_titles,
+                "Idioma, Teclado e Fuso Horario",
+                "Ajuste idioma (fallback en_US.UTF-8 sempre incluido), layout do teclado e fuso horario.",
+                [
+                    {"label": f"Idioma / Locale : {st['locale']}", "detail": "Idioma principal e formato regional."},
+                    {"label": f"Layout Teclado  : {st['keyboard']}", "detail": "Usado no console TTY, Greeter e Umbriel."},
+                    {"label": f"Fuso Horario    : {st['timezone']}", "detail": "Relogio do sistema, Snapper e Noctalia."},
+                    {"label": "Voltar ao menu principal", "detail": ""},
+                ],
+                done_flags=_done_flags(st),
+            )
+            if act != "ok" or idx == 3:
+                return
+            if idx == 0:
+                loc_items = [{"label": lbl, "detail": code, "value": code} for code, lbl in LOCALE_PRESETS]
+                loc_items.append({"label": "Outro locale (digitar manualmente)", "detail": "Ex: en_GB.UTF-8", "value": "__custom__"})
+                act_l, l_idx = _tui_menu(stdscr, colors, 3, step_titles, "Idioma e Localizacao", "Escolha um preset ou digite manualmente.", loc_items, done_flags=_done_flags(st))
+                if act_l == "ok":
+                    chosen_loc = loc_items[l_idx]["value"]
+                    if chosen_loc == "__custom__":
+                        a_c, custom_loc = _tui_prompt_input(stdscr, colors, 3, step_titles, "Locale Personalizado", "Informe um locale UTF-8 valido.", "Locale:", default_val=st["locale"], validator=validate_locale)
+                        if a_c == "ok":
+                            st["locale"] = custom_loc
+                    else:
+                        st["locale"] = chosen_loc
+            elif idx == 1:
+                kb_items = [{"label": p["label"], "detail": f"console={p['vconsole']} xkb={p['xkb_layout']}({p['xkb_variant'] or 'padrao'})", "value": p["id"]} for p in KEYBOARD_PRESETS]
+                kb_init = next((i for i, p in enumerate(KEYBOARD_PRESETS) if p["id"] == st["keyboard"]), 0)
+                act_k, k_idx = _tui_menu(stdscr, colors, 3, step_titles, "Layout de Teclado", "Configura teclado no console e no Umbriel.", kb_items, initial_idx=kb_init, done_flags=_done_flags(st))
+                if act_k == "ok":
+                    st["keyboard"] = kb_items[k_idx]["value"]
+            elif idx == 2:
+                tz_items = [{"label": lbl, "detail": code, "value": code} for code, lbl in TIMEZONE_PRESETS]
+                tz_items.append({"label": "Outro fuso horario (digitar manualmente)", "detail": "Ex: America/Fortaleza", "value": "__custom__"})
+                act_t, t_idx = _tui_menu(stdscr, colors, 3, step_titles, "Fuso Horario", "Escolha um fuso ou digite manualmente.", tz_items, done_flags=_done_flags(st))
+                if act_t == "ok":
+                    chosen_tz = tz_items[t_idx]["value"]
+                    if chosen_tz == "__custom__":
+                        a_tz, custom_tz = _tui_prompt_input(stdscr, colors, 3, step_titles, "Fuso Personalizado", "Informe uma zona IANA valida.", "Fuso horario:", default_val=st["timezone"], validator=validate_timezone)
+                        if a_tz == "ok":
+                            st["timezone"] = custom_tz
+                    else:
+                        st["timezone"] = chosen_tz
+
+    def _menu_kernels_boot(stdscr: Any, colors: dict[str, int], st: dict[str, Any]) -> None:
+        while True:
+            act, idx = _tui_menu(
+                stdscr,
+                colors,
+                4,
+                step_titles,
+                "Kernels & Bootloader",
+                "Padrao Nox: SOMENTE 'linux-cachyos' no Limine. Voce pode instalar ou adicionar outros kernels depois com 'nox-kernel-ctl'.\nKernel EAC: use 'sudo eac-setup' pos-instalacao (systemd-boot assinado CachyOS + TPM/IOMMU).",
+                [
+                    {"label": f"Kernels selecionados : {', '.join(st['kernels'])}", "detail": "Padrao: apenas linux-cachyos (multi-select opcional)."},
+                    {"label": f"Kernel padrao boot   : {st['default_kernel']}", "detail": "Define qual kernel aparece primeiro no Limine."},
+                    {"label": f"Bootloader           : {st['bootloader']}", "detail": "GRUB e systemd-boot indisponiveis offline (ver docs/BOOTLOADER-ROADMAP.md)."},
+                    {"label": "Voltar ao menu principal", "detail": ""},
+                ],
+                done_flags=_done_flags(st),
+            )
+            if act != "ok" or idx == 3:
+                return
+            if idx == 0:
+                k_items = [
+                    {"id": k["id"], "label": k["label"], "detail": k["detail"], "enabled": k["available"]}
+                    for k in KERNEL_OPTIONS
+                ]
+                a_k, sel_k = _tui_checklist(
+                    stdscr,
+                    colors,
+                    4,
+                    step_titles,
+                    "Selecionar Kernels",
+                    "Espaco marca/desmarca. Recomenda-se manter apenas 'linux-cachyos' no Nox Padrao.",
+                    k_items,
+                    set(st["kernels"]),
+                    min_selected=1,
+                    done_flags=_done_flags(st),
+                )
+                if a_k == "ok":
+                    ordered = [k["id"] for k in KERNEL_OPTIONS if k["id"] in sel_k and k["available"]]
+                    st["kernels"] = ordered or ["linux-cachyos"]
+                    if st["default_kernel"] not in st["kernels"]:
+                        st["default_kernel"] = st["kernels"][0]
+            elif idx == 1:
+                dk_items = [{"label": k, "detail": "Entrada principal do Limine", "value": k} for k in st["kernels"]]
+                dk_init = next((i for i, k in enumerate(st["kernels"]) if k == st["default_kernel"]), 0)
+                a_d, di = _tui_menu(stdscr, colors, 4, step_titles, "Kernel Padrao no Limine", "Escolha o kernel prioritario no boot.", dk_items, initial_idx=dk_init, done_flags=_done_flags(st))
+                if a_d == "ok":
+                    st["default_kernel"] = dk_items[di]["value"]
+            elif idx == 2:
+                _tui_menu(
+                    stdscr,
+                    colors,
+                    4,
+                    step_titles,
+                    "Bootloader (Gerenciador de Inicializacao)",
+                    "O bootloader inicia o kernel e integra snapshots Snapper + Secure Boot.",
+                    [{"label": o["label"], "detail": o["detail"], "enabled": o["available"]} for o in BOOTLOADER_OPTIONS],
+                    done_flags=_done_flags(st),
+                )
+            _sync_profile_badge(st)
+
+    def _menu_hardware(stdscr: Any, colors: dict[str, int], st: dict[str, Any]) -> None:
+        while True:
+            eff_cpu = detect_cpu_profile_default() if st["cpu_profile"] == "auto" else st["cpu_profile"]
+            act, idx = _tui_menu(
+                stdscr,
+                colors,
+                6,
+                step_titles,
+                "Perfil de CPU & Perifericos",
+                "Seleciona tier de repositorios CachyOS e regras opcionais dos perifericos Nox.",
+                [
+                    {"label": f"Perfil de CPU   : {st['cpu_profile']} (efetivo: {eff_cpu})", "detail": "Seleciona repositorios znver4 ou x86-64-v4."},
+                    {"label": f"Perifericos Nox : {st['hardware_peripherals']}", "detail": "Controla regras Fuxi H3, 8BitDo e perfil de hardware."},
+                    {"label": "Voltar ao menu principal", "detail": ""},
+                ],
+                done_flags=_done_flags(st),
+            )
+            if act != "ok" or idx == 2:
+                return
+            if idx == 0:
+                cpu_items = [
+                    {"label": f"Automatico (detectado: {detect_cpu_profile_default()})", "detail": "Seleciona znver4 ou x86-64-v4 conforme CPU.", "value": "auto"},
+                    {"label": "AMD Zen 4 / Zen 5 (znver4)", "detail": "Otimizacoes especificas znver4.", "value": "zen4"},
+                    {"label": "Generico x86-64-v4", "detail": "Compativel com CPUs x86-64-v4 fora Zen 4/5.", "value": "generic-v4"},
+                ]
+                a_c, ci = _tui_menu(stdscr, colors, 6, step_titles, "Perfil de CPU", "Escolha o tier de pacotes CachyOS.", cpu_items, done_flags=_done_flags(st))
+                if a_c == "ok":
+                    st["cpu_profile"] = cpu_items[ci]["value"]
+            elif idx == 1:
+                hw_items = [{"label": lbl, "detail": f"modo={code}", "value": code} for code, lbl in HARDWARE_PERIPHERALS_OPTIONS]
+                a_h, hi = _tui_menu(stdscr, colors, 6, step_titles, "Perifericos & Hardware", "Define inclusao das regras udev/WirePlumber especificas.", hw_items, done_flags=_done_flags(st))
+                if a_h == "ok":
+                    st["hardware_peripherals"] = hw_items[hi]["value"]
+            _sync_profile_badge(st)
+
+    def _menu_optional_packages(stdscr: Any, colors: dict[str, int], st: dict[str, Any]) -> None:
+        chosen_set = set(st["optional_packages"])
+        while True:
+            items = []
+            for cat in OPTIONAL_PACKAGE_CATEGORIES:
+                cat_pkgs = [p["pkg"] for p in cat["packages"]]
+                cnt = sum(1 for p in cat_pkgs if p in chosen_set)
+                items.append(
+                    {
+                        "label": f"{cat['title']}  [{cnt}/{len(cat_pkgs)} selecionado(s)]",
+                        "detail": cat["detail"],
+                        "cat": cat,
+                    }
+                )
+            items.append({"label": "Limpar todos os pacotes opcionais", "detail": f"Atualmente: {len(chosen_set)} pacote(s) selecionado(s).", "cat": "clear"})
+            items.append({"label": "Voltar ao menu principal", "detail": "", "cat": None})
+            act, idx = _tui_menu(
+                stdscr,
+                colors,
+                5,
+                step_titles,
+                "Pacotes Opcionais por Categoria",
+                "Todos desmarcados por padrao (Steam, Discord, OBS, IDEs). Selecione apenas o que desejar.",
+                items,
+                done_flags=_done_flags(st),
+            )
+            if act != "ok":
+                return
+            sel_cat = items[idx]["cat"]
+            if sel_cat is None:
+                return
+            if sel_cat == "clear":
+                chosen_set.clear()
+            else:
+                cat_pkgs = [p["pkg"] for p in sel_cat["packages"]]
+                sub_items = [
+                    {
+                        "id": p["pkg"],
+                        "label": f"{p['pkg']}  ({p['source']})",
+                        "detail": p["desc"],
+                        "enabled": True,
+                    }
+                    for p in sel_cat["packages"]
+                ]
+                cur_cat_sel = {p for p in cat_pkgs if p in chosen_set}
+                a_sub, new_cat_sel = _tui_checklist(
+                    stdscr,
+                    colors,
+                    5,
+                    step_titles,
+                    sel_cat["title"],
+                    sel_cat["detail"],
+                    sub_items,
+                    cur_cat_sel,
+                    min_selected=0,
+                    done_flags=_done_flags(st),
+                )
+                if a_sub == "ok":
+                    for p in cat_pkgs:
+                        chosen_set.discard(p)
+                    chosen_set.update(new_cat_sel)
+            # Keep deterministic catalog order
+            st["optional_packages"] = [
+                p["pkg"]
+                for cat in OPTIONAL_PACKAGE_CATEGORIES
+                for p in cat["packages"]
+                if p["pkg"] in chosen_set
+            ]
+            _sync_profile_badge(st)
 
     def _wizard(stdscr: Any) -> dict[str, Any] | None:
         curses.curs_set(0)
         stdscr.keypad(True)
         colors = _init_curses_colors()
+        state = build_default_install_state(base_cfg, cli_args)
+        last_idx = 0
 
-        state: dict[str, Any] = {
-            "disk": None,
-            "username": "",
-            "password": "",
-            "hostname": str(base_cfg.get("hostname") or "Nox-Device-PC"),
-            "locale": "en_CA.UTF-8",
-            "keyboard": "us-acentos",
-            "timezone": "America/Sao_Paulo",
-            "cpu_profile": "auto",
-            "bootloader": "Limine",
-        }
+        net_ok = sum(1 for d in net_diag if d.get("ok"))
+        net_total = len(net_diag)
 
-        step = 0
         while True:
-            if step == 0:
-                diag_lines = [
-                    f"  [{'OK' if d['ok'] else 'FALHA'}] {d['name']}: {d['detail']}" for d in net_diag
-                ]
-                expl = (
-                    f"Configuracao : {config_mode_label}\n"
-                    f"Automatico   : GPT (/boot 4 GiB FAT32 + Btrfs compress=zstd), @/@home/@log/@pkg/@.snapshots/@swap\n"
-                    f"Sistema Nox  : linux-cachyos + Limine (sbctl) + Umbriel + Noctalia Obsidian Purple | Archinstall {archinstall_ver}\n"
-                    f"Payload      : {payload_url} ({payload_sha[:12]}...)\n"
-                    "Diagnostico de rede/mirrors:\n" + "\n".join(diag_lines[:5])
-                )
-                act, _ = _tui_menu(
-                    stdscr,
-                    colors,
-                    0,
-                    step_titles,
-                    "Boas-vindas",
-                    expl,
-                    [{"label": "Continuar para selecao de disco", "detail": "Inicia a configuracao guiada.", "enabled": True}],
-                    allow_back=False,
-                )
-                if act == "quit":
-                    return None
-                step = 1
-            elif step == 1:
-                items = []
-                for d in disks:
-                    kind = "USB/REMOVIVEL" if d["removable"] else "INTERNO"
-                    mnt = f" | MONTADO: {','.join(d['mounts'])}" if d["mounts"] else ""
-                    items.append(
-                        {
-                            "label": f"[{kind}] {d['path']} ({d['size_gib']:.1f} GiB) — {d['model']} [{d['tran']}]",
-                            "detail": f"Serial: {d['serial'] or 'N/A'}{mnt}",
-                            "enabled": not bool(d["mounts"]),
-                        }
-                    )
-                act, idx = _tui_menu(
-                    stdscr,
-                    colors,
-                    1,
-                    step_titles,
-                    "Selecao de Disco",
-                    "Ao escolher um disco, TODAS as particoes dele serao apagadas para criar /boot (4 GiB) e Btrfs.\nDiscos com particoes montadas ou a midia da ISO ficam protegidos.",
-                    items,
-                )
-                if act == "quit":
-                    return None
-                if act == "back":
-                    step = 0
-                    continue
-                state["disk"] = disks[idx]
-                step = 2
-            elif step == 2:
-                d = state["disk"]
-                act, typed = _tui_prompt_input(
-                    stdscr,
-                    colors,
-                    2,
-                    step_titles,
-                    "Confirmacao Destrutiva",
-                    f"Disco alvo: {d['path']} ({d['size_gib']:.1f} GiB | {d['model']})\nAVISO: Todos os dados deste disco serao apagados permanentemente!",
-                    f"Digite exatamente '{d['name']}' para confirmar:",
-                    validator=lambda s: (True, s.strip()) if s.strip() == d["name"] else (False, f"Digite exatamente '{d['name']}'."),
-                )
-                if act == "back":
-                    step = 1
-                    continue
-                step = 3
-            elif step == 3:
-                act, uname = _tui_prompt_input(
+            d = state["disk"]
+            disk_ok = bool(d and state["disk_confirmed_name"] == d["name"])
+            disk_txt = f"{d['path']} ({d['size_gib']:.1f} GiB) [CONFIRMADO]" if disk_ok else "[PENDENTE — obrigatorio]"
+            user_ok = bool(state["username"] and state["password"])
+            user_txt = f"{state['username']} (sudo/wheel)" if user_ok else "[PENDENTE — obrigatorio]"
+            eff_cpu = detect_cpu_profile_default() if state["cpu_profile"] == "auto" else state["cpu_profile"]
+            opt_txt = (
+                f"{len(state['optional_packages'])} pacote(s): {', '.join(state['optional_packages'][:4])}"
+                + ("..." if len(state["optional_packages"]) > 4 else "")
+                if state["optional_packages"]
+                else "0 selecionado (Nox Padrao limpo)"
+            )
+            prof_lbl = "Nox Padrao — Recomendado" if state["profile_name"] == "nox-default" else "Nox Personalizado"
+            net_lbl = f"{net_ok}/{net_total} checks OK" if net_total else "Preflight OK / --dry-run"
+
+            menu_items = [
+                {"label": f"Perfil Base           : {prof_lbl}", "detail": "Alternar entre Nox Padrao homologado e modo personalizado.", "action": "profile"},
+                {"label": f"Disco de Instalacao   : {disk_txt}", "detail": "Escolher SSD alvo e confirmar apagamento destrutivo.", "action": "disk"},
+                {"label": f"Armazenamento         : compress={state['btrfs_compression']} | @swap={state['swap_mode']}", "detail": "Configurar compressao Btrfs e politica de swap.", "action": "storage"},
+                {"label": f"Usuario & Senha       : {user_txt}", "detail": "Conta pessoal sudo (root permanece bloqueado).", "action": "account"},
+                {"label": f"Hostname              : {state['hostname']}", "detail": "Nome do computador na rede e no prompt (editavel).", "action": "hostname"},
+                {"label": f"Idioma/Teclado/Fuso   : {state['locale']} | {state['keyboard']} | {state['timezone']}", "detail": "Localizacao regional, teclado TTY/Wayland e horario.", "action": "region"},
+                {"label": f"Kernels & Bootloader  : {', '.join(state['kernels'])} (padrao: {state['default_kernel']}, {state['bootloader']})", "detail": "Kernel unico padrao, multiplos kernels futuros e notas EAC.", "action": "kernel"},
+                {"label": f"CPU & Perifericos     : {state['cpu_profile']} ({eff_cpu}) | hw={state['hardware_peripherals']}", "detail": "Tier CachyOS e regras udev/WirePlumber Fuxi/8BitDo.", "action": "hardware"},
+                {"label": f"Pacotes Opcionais     : {opt_txt}", "detail": "Steam, Discord, OBS, dev SDKs e utilitarios opcionais.", "action": "optional"},
+                {"label": f"Rede & Preflight      : {net_lbl}", "detail": f"{config_mode_label} | Archinstall {archinstall_ver}", "action": "network"},
+                {"label": ">>> INSTALAR PROJECT NOX AGORA <<<", "detail": "Abre resumo final completo antes de gravar em disco.", "action": "install"},
+                {"label": "Cancelar e Sair", "detail": "Encerra o instalador sem modificar discos.", "action": "quit"},
+            ]
+
+            expl = (
+                f"Modo: {config_mode_label} | Payload SHA {payload_sha[:10]}...\n"
+                "Navegue livremente pelos menus como no Archinstall, ajuste o que precisar e selecione INSTALAR quando estiver pronto."
+            )
+            act, idx = _tui_menu(
+                stdscr,
+                colors,
+                7 if (disk_ok and user_ok) else (1 if not disk_ok else 2),
+                step_titles,
+                "Menu Principal (Obsidian Purple)",
+                expl,
+                menu_items,
+                initial_idx=last_idx,
+                allow_back=False,
+                done_flags=_done_flags(state),
+            )
+            last_idx = idx
+            if act == "quit":
+                return None
+            choice = menu_items[idx]["action"]
+            if choice == "quit":
+                return None
+            if choice == "profile":
+                _menu_profile(stdscr, colors, state)
+            elif choice == "disk":
+                _pick_disk_and_confirm(stdscr, colors, state)
+            elif choice == "storage":
+                _menu_storage(stdscr, colors, state)
+            elif choice == "account":
+                _pick_account(stdscr, colors, state)
+            elif choice == "hostname":
+                act_h, host = _tui_prompt_input(
                     stdscr,
                     colors,
                     3,
-                    step_titles,
-                    "Conta de Usuario",
-                    "Usuario = sua conta pessoal de login e administracao via sudo (o root fica bloqueado por seguranca).",
-                    "Nome de usuario (minusculas, ex: awerkori):",
-                    default_val=state["username"],
-                    validator=validate_username,
-                )
-                if act == "back":
-                    step = 2
-                    continue
-                act1, pw1 = _tui_prompt_input(
-                    stdscr,
-                    colors,
-                    3,
-                    step_titles,
-                    "Senha do Usuario",
-                    f"Defina a senha para '{uname}' (tambem autoriza sudo; gravada apenas em tmpfs RAM).",
-                    f"Senha para '{uname}':",
-                    secret=True,
-                    validator=lambda s: (True, s) if s else (False, "A senha nao pode ficar vazia."),
-                )
-                if act1 == "back":
-                    continue
-                act2, _pw2 = _tui_prompt_input(
-                    stdscr,
-                    colors,
-                    3,
-                    step_titles,
-                    "Confirmar Senha",
-                    "Repita a senha para evitar erros de digitacao.",
-                    "Confirme a senha:",
-                    secret=True,
-                    validator=lambda s: (True, s) if s == pw1 else (False, "As senhas nao coincidem."),
-                )
-                if act2 == "back":
-                    continue
-                state["username"] = uname
-                state["password"] = pw1
-                step = 4
-            elif step == 4:
-                act, host = _tui_prompt_input(
-                    stdscr,
-                    colors,
-                    4,
                     step_titles,
                     "Nome do Computador (Hostname)",
-                    "Hostname identifica este computador na rede e no prompt do terminal (diferente do nome de usuario).\nO padrao do Nox e 'Nox-Device-PC', mas voce pode altera-lo livremente.",
+                    "Hostname identifica este computador na rede e no terminal (diferente do usuario).\nPadrao: 'Nox-Device-PC' — voce pode altera-lo livremente.",
                     "Hostname do sistema:",
                     default_val=state["hostname"],
                     validator=validate_hostname,
                 )
-                if act == "back":
-                    step = 3
-                    continue
-                state["hostname"] = host
-                step = 5
-            elif step == 5:
-                # Locale -> Keyboard -> Timezone
-                loc_items = [{"label": lbl, "detail": code, "value": code} for code, lbl in LOCALE_PRESETS]
-                loc_items.append({"label": "Outro locale (digitar manualmente)", "detail": "Ex: en_GB.UTF-8", "value": "__custom__"})
-                act, l_idx = _tui_menu(
-                    stdscr,
-                    colors,
-                    5,
-                    step_titles,
-                    "Idioma e Localizacao",
-                    "Define o idioma principal do sistema e formato regional (fallback en_US.UTF-8 sempre incluido).",
-                    loc_items,
-                )
-                if act == "quit":
-                    return None
-                if act == "back":
-                    step = 4
-                    continue
-                chosen_loc = loc_items[l_idx]["value"]
-                if chosen_loc == "__custom__":
-                    a_c, chosen_loc = _tui_prompt_input(
-                        stdscr, colors, 5, step_titles, "Locale Personalizado", "Informe um locale UTF-8 valido.", "Locale:", default_val=state["locale"], validator=validate_locale
-                    )
-                    if a_c == "back":
-                        continue
-                state["locale"] = chosen_loc
-
-                kb_items = [{"label": p["label"], "detail": f"console={p['vconsole']} xkb={p['xkb_layout']}({p['xkb_variant'] or 'padrao'})", "value": p["id"]} for p in KEYBOARD_PRESETS]
-                act_k, k_idx = _tui_menu(
-                    stdscr,
-                    colors,
-                    5,
-                    step_titles,
-                    "Layout de Teclado",
-                    "Configura teclado no console TTY, XWayland e compositor Umbriel (inclui suporte a cedilha).",
-                    kb_items,
-                )
-                if act_k == "quit":
-                    return None
-                if act_k == "back":
-                    continue
-                state["keyboard"] = kb_items[k_idx]["value"]
-
-                tz_items = [{"label": lbl, "detail": code, "value": code} for code, lbl in TIMEZONE_PRESETS]
-                tz_items.append({"label": "Outro fuso horario (digitar manualmente)", "detail": "Ex: America/Fortaleza", "value": "__custom__"})
-                act_t, t_idx = _tui_menu(
-                    stdscr,
-                    colors,
-                    5,
-                    step_titles,
-                    "Fuso Horario",
-                    "Usado pelo relogio do sistema, snapshots Snapper e barra Noctalia.",
-                    tz_items,
-                )
-                if act_t == "quit":
-                    return None
-                if act_t == "back":
-                    continue
-                chosen_tz = tz_items[t_idx]["value"]
-                if chosen_tz == "__custom__":
-                    a_tz, chosen_tz = _tui_prompt_input(
-                        stdscr, colors, 5, step_titles, "Fuso Personalizado", "Informe uma zona IANA valida.", "Fuso horario:", default_val=state["timezone"], validator=validate_timezone
-                    )
-                    if a_tz == "back":
-                        continue
-                state["timezone"] = chosen_tz
-                step = 6
-            elif step == 6:
-                act_b, _b_idx = _tui_menu(
-                    stdscr,
-                    colors,
-                    6,
-                    step_titles,
-                    "Bootloader (Gerenciador de Inicializacao)",
-                    "O bootloader inicia o kernel linux-cachyos e integra snapshots Snapper + Secure Boot.",
-                    [{"label": o["label"], "detail": o["detail"], "enabled": o["available"]} for o in BOOTLOADER_OPTIONS],
-                )
-                if act_b == "quit":
-                    return None
-                if act_b == "back":
-                    step = 5
-                    continue
-                cpu_items = [
-                    {"label": f"Automatico (detectado: {detect_cpu_profile_default()})", "detail": "Seleciona repositorios znver4 ou v4 conforme CPU.", "value": "auto"},
-                    {"label": "AMD Zen 4 / Zen 5 (znver4)", "detail": "Otimizacoes especificas znver4.", "value": "zen4"},
-                    {"label": "Generico x86-64-v4", "detail": "Compativel com CPUs x86-64-v4 fora da linha Zen 4/5.", "value": "generic-v4"},
+                if act_h == "ok":
+                    state["hostname"] = host
+            elif choice == "region":
+                _menu_region(stdscr, colors, state)
+            elif choice == "kernel":
+                _menu_kernels_boot(stdscr, colors, state)
+            elif choice == "hardware":
+                _menu_hardware(stdscr, colors, state)
+            elif choice == "optional":
+                _menu_optional_packages(stdscr, colors, state)
+            elif choice == "network":
+                diag_items = [
+                    {
+                        "label": f"[{'OK' if item['ok'] else 'FALHA'}] {item['name']}",
+                        "detail": f"{item['detail']}" + (f" -> {item['hint']}" if item.get("hint") else ""),
+                        "enabled": True,
+                    }
+                    for item in (net_diag or [{"name": "Preflight", "ok": True, "detail": "Sem falhas reportadas ou modo --skip-net-check/--dry-run", "hint": ""}])
                 ]
-                act_c, c_idx = _tui_menu(
-                    stdscr,
-                    colors,
-                    6,
-                    step_titles,
-                    "Perfil de Otimizacao de CPU",
-                    "Seleciona o tier de pacotes CachyOS a instalar.",
-                    cpu_items,
-                )
-                if act_c == "quit":
-                    return None
-                if act_c == "back":
-                    continue
-                state["cpu_profile"] = cpu_items[c_idx]["value"]
-                step = 7
-            elif step == 7:
-                d = state["disk"]
+                _tui_menu(stdscr, colors, 0, step_titles, "Diagnostico de Rede & Mirrors", "Resultado das verificacoes de DNS, mirrors e payload.", diag_items, done_flags=_done_flags(state))
+            elif choice == "install":
+                if not (state["disk"] and state["disk_confirmed_name"] == state["disk"]["name"]):
+                    if not _pick_disk_and_confirm(stdscr, colors, state):
+                        continue
+                if not (state["username"] and state["password"]):
+                    if not _pick_account(stdscr, colors, state):
+                        continue
+                d_final = state["disk"]
                 eff_cpu = detect_cpu_profile_default() if state["cpu_profile"] == "auto" else state["cpu_profile"]
                 summary = (
-                    f"Disco alvo    : {d['path']} ({d['model']}, {d['size_gib']:.1f} GiB) — APAGAR TUDO\n"
-                    f"Particoes     : GPT | /boot 4 GiB FAT32 + Btrfs compress=zstd (@, @home, @log, @pkg, @.snapshots, @swap)\n"
-                    f"Usuario / Host: {state['username']} (sudo/wheel, root bloqueado) @ {state['hostname']}\n"
-                    f"Idioma/Teclado: {state['locale']} | {state['keyboard']} | Fuso: {state['timezone']}\n"
-                    f"Boot / Perfil : Limine (Snapper + sbctl) | CPU: {eff_cpu} | Desktop: Umbriel + Noctalia Obsidian Purple"
+                    f"Perfil / Disco : {state['profile_name']} | {d_final['path']} ({d_final['model']}, {d_final['size_gib']:.1f} GiB) — APAGAR TUDO\n"
+                    f"Armazenamento  : GPT /boot 4GiB + Btrfs compress={state['btrfs_compression']} | @swap={state['swap_mode']}\n"
+                    f"Usuario / Host : {state['username']} (sudo/wheel, root bloqueado) @ {state['hostname']}\n"
+                    f"Idioma/Teclado : {state['locale']} | {state['keyboard']} | Fuso: {state['timezone']}\n"
+                    f"Kernels / Boot : {', '.join(state['kernels'])} (padrao={state['default_kernel']}) | {state['bootloader']}\n"
+                    f"CPU / Extras   : {eff_cpu} / hw={state['hardware_peripherals']} | Opcionais: {', '.join(state['optional_packages']) or 'nenhum'}"
                 )
                 act_f, f_idx = _tui_menu(
                     stdscr,
@@ -1854,17 +2489,16 @@ def _run_curses_wizard(
                     "Resumo Final Antes de Formatar",
                     summary,
                     [
-                        {"label": "CONFIRMAR E INICIAR INSTALACAO AGORA", "detail": "Apagara o disco selecionado e instalara o Project Nox.", "enabled": True},
-                        {"label": "Voltar para revisar opcoes", "detail": "Nenhuma alteracao foi feita em disco ainda.", "enabled": True},
+                        {"label": "CONFIRMAR E INICIAR INSTALACAO AGORA", "detail": "Apagara o disco confirmado e instalara o Project Nox.", "enabled": True},
+                        {"label": "Voltar ao Menu Principal", "detail": "Permite revisar ou editar qualquer opcao antes de formatar.", "enabled": True},
                         {"label": "Cancelar instalacao e sair", "detail": "Encerra sem modificar discos.", "enabled": True},
                     ],
+                    done_flags=_done_flags(state),
                 )
                 if act_f == "quit" or (act_f == "ok" and f_idx == 2):
                     return None
-                if act_f == "back" or f_idx == 1:
-                    step = 6
-                    continue
-                return state
+                if act_f == "ok" and f_idx == 0:
+                    return state
 
     return curses.wrapper(_wizard)
 
@@ -1880,168 +2514,203 @@ def _run_linear_wizard(
     theme: ThemePalette,
     cli_args: argparse.Namespace,
 ) -> dict[str, Any] | None:
-    print(theme.header("Instalacao Guiada e Personalizavel", "Interface texto com fallback compativel com terminal simples"))
-    print("Configuracoes aplicadas automaticamente pelo Project Nox:")
-    print(f"  * Configuracao    : {config_mode_label}")
-    print("  * Particionamento : GPT | /boot 4 GiB FAT32 + Btrfs compress=zstd")
-    print("  * Subvolumes      : @ (/), @home, @log, @pkg, @.snapshots, @swap")
-    print("  * Kernel & Boot   : linux-cachyos + Limine (Snapper + sbctl)")
-    print("  * Desktop         : Umbriel (dwindle) + Noctalia Obsidian Purple")
-    print("  * Privilegios     : sudo via senha do proprio usuario (root bloqueado)")
-    print(f"  * Payload         : {payload_url} ({payload_sha[:16]}...)")
-    print(f"  * Archinstall     : {archinstall_ver}")
+    print(theme.header("Menu Interativo (Modo Texto)", "Fallback compativel com terminal simples e acesso completo as opcoes"))
+    print(f"  * Configuracao : {config_mode_label}")
+    print(f"  * Payload      : {payload_url} ({payload_sha[:16]}...) | Archinstall {archinstall_ver}")
     if net_diag:
-        print("Diagnostico de rede:")
         for item in net_diag:
             tag = f"{theme.green}OK{theme.reset}" if item["ok"] else f"{theme.red}FALHA{theme.reset}"
             print(f"  [{tag}] {item['name']}: {item['detail']}")
-    print("-" * 72)
 
-    print("\n[1/5] Discos disponiveis (ao selecionar, o disco sera formatado em GPT + Btrfs):")
-    for idx, d in enumerate(disks, 1):
-        kind_tag = "USB/REMOVIVEL" if d["removable"] else "INTERNO"
-        id_str = f" | ID: {d['by_id']}" if d["by_id"] else ""
-        ser_str = f" | Serial: {d['serial']}" if d["serial"] else ""
-        mnt_str = f" | MONTADO: {','.join(d['mounts'])}" if d["mounts"] else ""
-        print(
-            f"  [{idx}] [{kind_tag}] {d['path']} ({d['size_gib']:.1f} GiB) | "
-            f"{d['model']} [{d['tran']}]{ser_str}{id_str}{mnt_str}"
-        )
+    state = build_default_install_state(base_cfg, cli_args)
 
-    chosen: dict[str, Any] | None = None
-    while chosen is None:
-        raw_choice = input("\nEscolha o numero do SSD de destino (ou 'q' para cancelar): ").strip()
-        if raw_choice.lower() in {"q", "quit", "sair", "exit"}:
-            print("Instalacao cancelada pelo usuario antes de modificar qualquer disco.")
-            return None
-        if not raw_choice or not raw_choice.isdigit():
-            print("Selecao invalida. Informe o numero correspondente ao disco desejado.")
-            continue
-        num = int(raw_choice)
-        if not (1 <= num <= len(disks)):
-            print(f"Numero fora do intervalo (1..{len(disks)}).")
-            continue
-        chosen = disks[num - 1]
-        if chosen["mounts"]:
-            print(f"AVISO: '{chosen['path']}' possui particoes montadas ({', '.join(chosen['mounts'])}).")
-            chosen = None
+    def _linear_pick_disk() -> None:
+        print("\nDiscos disponiveis (o disco escolhido sera formatado em GPT + Btrfs):")
+        for idx, d in enumerate(disks, 1):
+            kind_tag = "USB/REMOVIVEL" if d["removable"] else "INTERNO"
+            mnt_str = f" | MONTADO: {','.join(d['mounts'])}" if d["mounts"] else ""
+            print(f"  [{idx}] [{kind_tag}] {d['path']} ({d['size_gib']:.1f} GiB) | {d['model']} [{d['tran']}]{mnt_str}")
+        while True:
+            raw = input("Numero do disco alvo (ou Enter para cancelar): ").strip()
+            if not raw:
+                return
+            if not raw.isdigit() or not (1 <= int(raw) <= len(disks)):
+                print("Selecao invalida.")
+                continue
+            cand = disks[int(raw) - 1]
+            if cand["mounts"]:
+                print(f"AVISO: '{cand['path']}' possui particoes montadas ({', '.join(cand['mounts'])}).")
+                continue
+            confirm_name = input(f"CONFIRMACAO DESTRUTIVA — Digite exatamente '{cand['name']}' para confirmar apagar tudo: ").strip()
+            if confirm_name != cand["name"]:
+                print("Confirmacao nao corresponde. Disco nao confirmado.")
+                return
+            state["disk"] = cand
+            state["disk_confirmed_name"] = cand["name"]
+            return
 
-    print("\n[2/5] CONFIRMACAO DE APAGAMENTO DESTRUTIVO:")
-    print(f"  Disco selecionado : {chosen['path']} ({chosen['size_gib']:.1f} GiB)")
-    print(f"  Tipo / Barra      : {'USB/REMOVIVEL' if chosen['removable'] else 'INTERNO'} | {chosen['model']} [{chosen['tran']}]")
-    if chosen["by_id"]:
-        print(f"  Identificador     : {chosen['by_id']}")
-    print("  AVISO: TODAS as particoes e dados deste disco serao APAGADOS permanentemente!")
-    confirm_name = input(f"Digite exatamente '{chosen['name']}' para confirmar a formatacao deste disco: ").strip()
-    if confirm_name != chosen["name"]:
-        print("Confirmacao nao corresponde ao disco selecionado. Abortando sem modificacoes.")
-        return None
-
-    username = ""
-    while not username:
-        raw_user = input("\n[3/5] Nome de usuario (conta pessoal para login/sudo, ex: awerkori): ")
-        ok, res = validate_username(raw_user)
-        if not ok:
+    def _linear_pick_account() -> None:
+        while True:
+            raw_user = input(f"Nome de usuario [{state['username'] or 'ex: awerkori'}]: ").strip() or state["username"]
+            ok, res = validate_username(raw_user)
+            if ok:
+                uname = res
+                break
             print(f"Nome invalido: {res}")
-            continue
-        username = res
+        while True:
+            pw1 = getpass.getpass(f"Senha para '{uname}' (sudo): ")
+            if not pw1:
+                print("A senha nao pode ficar vazia.")
+                continue
+            pw2 = getpass.getpass("Confirme a senha: ")
+            if pw1 != pw2:
+                print("As senhas nao coincidem.")
+                continue
+            state["username"] = uname
+            state["password"] = pw1
+            return
 
-    password = ""
-    while not password:
-        pw1 = getpass.getpass(f"\n[4/5] Senha para '{username}' (tambem usada pelo sudo): ")
-        if not pw1:
-            print("A senha nao pode ficar vazia.")
-            continue
-        pw2 = getpass.getpass("Confirme a senha: ")
-        if pw1 != pw2:
-            print("As senhas nao coincidem. Tente novamente.")
-            continue
-        password = pw1
+    def _linear_pick_optional() -> None:
+        chosen = set(state["optional_packages"])
+        print("\nCategorias de pacotes opcionais (Padrao Nox: nenhum selecionado):")
+        flat: list[tuple[str, str, str]] = []
+        idx_num = 1
+        for cat in OPTIONAL_PACKAGE_CATEGORIES:
+            print(f"  -- {cat['title']} --")
+            for p in cat["packages"]:
+                mark = "x" if p["pkg"] in chosen else " "
+                print(f"  [{idx_num:2d}] [{mark}] {p['pkg']} ({p['source']}) — {p['desc']}")
+                flat.append((cat["id"], p["pkg"], p["desc"]))
+                idx_num += 1
+        raw = input("Digite os numeros separados por virgula para alternar, 'limpar' ou Enter para voltar: ").strip().lower()
+        if not raw:
+            return
+        if raw == "limpar":
+            chosen.clear()
+        else:
+            for tok in raw.replace(" ", ",").split(","):
+                if tok.isdigit():
+                    pos = int(tok)
+                    if 1 <= pos <= len(flat):
+                        pkg = flat[pos - 1][1]
+                        if pkg in chosen:
+                            chosen.remove(pkg)
+                        else:
+                            chosen.add(pkg)
+        state["optional_packages"] = [p for _, p, _ in flat if p in chosen]
+        _sync_profile_badge(state)
 
-    default_host = cli_args.hostname or str(base_cfg.get("hostname") or "Nox-Device-PC")
-    default_loc = cli_args.locale or "en_CA.UTF-8"
-    default_kb = cli_args.keymap or "us-acentos"
-    default_tz = cli_args.timezone or "America/Sao_Paulo"
-    cpu_profile = cli_args.cpu_profile or "auto"
-
-    print("\n[5/5] Personalizacao do sistema (pressione Enter para manter o padrao Nox):")
-    print("  * Hostname identifica o computador na rede/terminal; diferente do nome de usuario.")
-    hostname = default_host
     while True:
-        raw_h = input(f"  Hostname [{default_host}]: ").strip()
-        cand_h = raw_h or default_host
-        ok, res = validate_hostname(cand_h)
-        if ok:
-            hostname = res
-            break
-        print(f"  Hostname invalido: {res}")
-
-    locale = default_loc
-    while True:
-        raw_l = input(f"  Idioma/Locale (ex: en_CA.UTF-8, pt_BR.UTF-8) [{default_loc}]: ").strip()
-        cand_l = raw_l or default_loc
-        ok, res = validate_locale(cand_l)
-        if ok:
-            locale = res
-            break
-        print(f"  Locale invalido: {res}")
-
-    keyboard = default_kb
-    while True:
-        raw_k = input(f"  Teclado (us-acentos / br-abnt2 / us) [{default_kb}]: ").strip()
-        cand_k = raw_k or default_kb
-        try:
-            resolve_keyboard_choice(cand_k)
-            keyboard = cand_k
-            break
-        except ValueError as exc:
-            print(f"  {exc}")
-
-    timezone = default_tz
-    while True:
-        raw_tz = input(f"  Fuso horario [{default_tz}]: ").strip()
-        cand_tz = raw_tz or default_tz
-        ok, res = validate_timezone(cand_tz)
-        if ok:
-            timezone = res
-            break
-        print(f"  Fuso invalido: {res}")
-
-    print("  Bootloader        : Limine (Padrao homologado com Snapper + Secure Boot)")
-    print("                      GRUB e systemd-boot indisponiveis nesta versao (ver docs/BOOTLOADER-ROADMAP.md)")
-
-    eff_cpu = detect_cpu_profile_default() if cpu_profile == "auto" else cpu_profile
-    print("\n" + "=" * 72)
-    print("  RESUMO FINAL ANTES DE FORMATAR")
-    print("=" * 72)
-    print(f"  Disco alvo        : {chosen['path']} ({chosen['model']}, {chosen['size_gib']:.1f} GiB)")
-    print("  Acao no disco     : APAGAR TUDO e criar GPT (/boot 4 GiB + Btrfs)")
-    print("  Compressao Btrfs  : zstd (compress=zstd, @/@home/@log/@pkg/@.snapshots/@swap)")
-    print(f"  Usuario           : {username} (grupo wheel + sudo)")
-    print(f"  Hostname          : {hostname}")
-    print(f"  Idioma / Teclado  : {locale} | {keyboard}")
-    print(f"  Fuso horario      : {timezone}")
-    print(f"  Bootloader / CPU  : Limine | {eff_cpu}")
-    print("  Senha             : [definida - nao exibida]")
-    print("  Conta root        : bloqueada (administracao via sudo)")
-    print("=" * 72)
-    final_ans = input("Confirmar e iniciar a instalacao agora? [s/N]: ").strip().lower()
-    if final_ans not in {"s", "sim", "y", "yes"}:
-        del password
-        print("Instalacao cancelada pelo usuario antes da formatacao.")
-        return None
-
-    return {
-        "disk": chosen,
-        "username": username,
-        "password": password,
-        "hostname": hostname,
-        "locale": locale,
-        "keyboard": keyboard,
-        "timezone": timezone,
-        "cpu_profile": cpu_profile,
-        "bootloader": "Limine",
-    }
+        d = state["disk"]
+        disk_ok = bool(d and state["disk_confirmed_name"] == d["name"])
+        eff_cpu = detect_cpu_profile_default() if state["cpu_profile"] == "auto" else state["cpu_profile"]
+        print("\n" + "=" * 72)
+        print("  PROJECT NOX ARCHINSTALL — MENU PRINCIPAL")
+        print("=" * 72)
+        print(f"  [1] Perfil base         : {state['profile_name']}")
+        print(f"  [2] Disco de destino    : {d['path'] + ' [CONFIRMADO]' if disk_ok else '[PENDENTE]'}")
+        print(f"  [3] Armazenamento       : compress={state['btrfs_compression']} | @swap={state['swap_mode']}")
+        print(f"  [4] Usuario & Senha     : {state['username'] if (state['username'] and state['password']) else '[PENDENTE]'}")
+        print(f"  [5] Hostname            : {state['hostname']}")
+        print(f"  [6] Idioma/Teclado/Fuso : {state['locale']} | {state['keyboard']} | {state['timezone']}")
+        print(f"  [7] Kernels/Bootloader  : {', '.join(state['kernels'])} (padrao={state['default_kernel']}) | {state['bootloader']}")
+        print(f"  [8] CPU & Perifericos   : {state['cpu_profile']} ({eff_cpu}) | hw={state['hardware_peripherals']}")
+        print(f"  [9] Pacotes opcionais   : {', '.join(state['optional_packages']) or 'nenhum (padrao limpo)'}")
+        print("  [10] Confirmar resumo e INSTALAR | [q] Sair sem alterar disco")
+        cmd = input("Escolha uma opcao [1-10/q]: ").strip().lower()
+        if cmd in {"q", "quit", "sair", "exit"}:
+            return None
+        if cmd == "1":
+            p_ans = input("Restaurar Nox Padrao — Recomendado? [S/n]: ").strip().lower()
+            if p_ans in {"", "s", "sim", "y", "yes"}:
+                defaults = build_default_install_state(base_cfg, cli_args)
+                for k in ("locale", "keyboard", "timezone", "cpu_profile", "bootloader", "kernels", "default_kernel", "optional_packages", "btrfs_compression", "swap_mode", "hardware_peripherals"):
+                    state[k] = defaults[k]
+                state["profile_name"] = "nox-default"
+        elif cmd == "2":
+            _linear_pick_disk()
+        elif cmd == "3":
+            c_in = input(f"Compressao Btrfs (zstd / zstd:1 / zstd:6) [{state['btrfs_compression']}]: ").strip() or state["btrfs_compression"]
+            if c_in in ALLOWED_BTRFS_COMPRESSIONS:
+                state["btrfs_compression"] = c_in
+            s_in = input(f"Modo @swap (auto / zram-only / 16g / 32g) [{state['swap_mode']}]: ").strip() or state["swap_mode"]
+            if s_in in ALLOWED_SWAP_MODES:
+                state["swap_mode"] = s_in
+            _sync_profile_badge(state)
+        elif cmd == "4":
+            _linear_pick_account()
+        elif cmd == "5":
+            raw_h = input(f"Hostname [{state['hostname']}]: ").strip() or state["hostname"]
+            ok_h, res_h = validate_hostname(raw_h)
+            if ok_h:
+                state["hostname"] = res_h
+            else:
+                print(f"Hostname invalido: {res_h}")
+        elif cmd == "6":
+            raw_l = input(f"Locale [{state['locale']}]: ").strip() or state["locale"]
+            ok_l, res_l = validate_locale(raw_l)
+            if ok_l:
+                state["locale"] = res_l
+            raw_k = input(f"Teclado (us-acentos / br-abnt2 / us) [{state['keyboard']}]: ").strip() or state["keyboard"]
+            try:
+                resolve_keyboard_choice(raw_k)
+                state["keyboard"] = raw_k
+            except ValueError as exc:
+                print(f"Teclado invalido: {exc}")
+            raw_t = input(f"Fuso horario [{state['timezone']}]: ").strip() or state["timezone"]
+            ok_t, res_t = validate_timezone(raw_t)
+            if ok_t:
+                state["timezone"] = res_t
+        elif cmd == "7":
+            print("Kernels offline disponiveis: linux-cachyos (padrao), linux-cachyos-lts, linux-lts, linux-zen")
+            print("Nota EAC: linux-cachyos-eac deve ser configurado pos-instalacao via 'sudo eac-setup'.")
+            raw_ks = input(f"Kernels separados por virgula [{','.join(state['kernels'])}]: ").strip()
+            if raw_ks:
+                cands = [x.strip() for x in raw_ks.split(",") if x.strip() in ALLOWED_OFFLINE_KERNELS]
+                if cands:
+                    state["kernels"] = list(dict.fromkeys(cands))
+            if state["default_kernel"] not in state["kernels"]:
+                state["default_kernel"] = state["kernels"][0]
+            if len(state["kernels"]) > 1:
+                dk = input(f"Kernel padrao ({'/'.join(state['kernels'])}) [{state['default_kernel']}]: ").strip()
+                if dk in state["kernels"]:
+                    state["default_kernel"] = dk
+            _sync_profile_badge(state)
+        elif cmd == "8":
+            raw_c = input(f"Perfil CPU (auto / zen4 / generic-v4) [{state['cpu_profile']}]: ").strip() or state["cpu_profile"]
+            if raw_c in ("auto", "zen4", "generic-v4"):
+                state["cpu_profile"] = raw_c
+            raw_hw = input(f"Perifericos Nox (auto / generic) [{state['hardware_peripherals']}]: ").strip() or state["hardware_peripherals"]
+            if raw_hw in ALLOWED_HW_PERIPHERALS:
+                state["hardware_peripherals"] = raw_hw
+            _sync_profile_badge(state)
+        elif cmd == "9":
+            _linear_pick_optional()
+        elif cmd == "10":
+            if not (state["disk"] and state["disk_confirmed_name"] == state["disk"]["name"]):
+                _linear_pick_disk()
+                if not (state["disk"] and state["disk_confirmed_name"] == state["disk"]["name"]):
+                    continue
+            if not (state["username"] and state["password"]):
+                _linear_pick_account()
+                if not (state["username"] and state["password"]):
+                    continue
+            d_fin = state["disk"]
+            print("\n" + "=" * 72)
+            print("  RESUMO FINAL ANTES DE FORMATAR")
+            print("=" * 72)
+            print(f"  Perfil            : {state['profile_name']}")
+            print(f"  Disco alvo        : {d_fin['path']} ({d_fin['model']}, {d_fin['size_gib']:.1f} GiB) — APAGAR TUDO")
+            print(f"  Btrfs / @swap     : compress={state['btrfs_compression']} | @swap={state['swap_mode']}")
+            print(f"  Usuario / Host    : {state['username']} (sudo/wheel) @ {state['hostname']}")
+            print(f"  Idioma / Teclado  : {state['locale']} | {state['keyboard']} | {state['timezone']}")
+            print(f"  Kernels / Boot    : {', '.join(state['kernels'])} (padrao={state['default_kernel']}) | Limine")
+            print(f"  CPU / Perifericos : {eff_cpu} | hw={state['hardware_peripherals']}")
+            print(f"  Pacotes opcionais : {', '.join(state['optional_packages']) or 'nenhum'}")
+            print("=" * 72)
+            final_ans = input("Confirmar e iniciar a instalacao agora? [s/N]: ").strip().lower()
+            if final_ans in {"s", "sim", "y", "yes"}:
+                return state
 
 
 def resume_chroot_main(mnt_root: Path = Path("/mnt")) -> int:
@@ -2134,7 +2803,7 @@ def interactive_main(args: argparse.Namespace) -> int:
     use_tui = supports_curses_tui(getattr(args, "no_tui", False))
     if use_tui:
         selection = _run_curses_wizard(
-            disks, net_diag, base_cfg, config_mode_label, payload_url, payload_sha, archinstall_ver
+            disks, net_diag, base_cfg, config_mode_label, payload_url, payload_sha, archinstall_ver, cli_args=args
         )
     else:
         selection = _run_linear_wizard(
@@ -2169,6 +2838,13 @@ def interactive_main(args: argparse.Namespace) -> int:
         timezone=selection["timezone"],
         cpu_profile=selection["cpu_profile"],
         bootloader=selection["bootloader"],
+        kernels=selection.get("kernels", ("linux-cachyos",)),
+        default_kernel=selection.get("default_kernel", "linux-cachyos"),
+        optional_packages=selection.get("optional_packages", ()),
+        btrfs_compression=selection.get("btrfs_compression", "zstd"),
+        swap_mode=selection.get("swap_mode", "auto"),
+        hardware_peripherals=selection.get("hardware_peripherals", "auto"),
+        profile_name=selection.get("profile_name", "nox-default"),
     )
 
     tmp_root = select_tmpfs_dir()

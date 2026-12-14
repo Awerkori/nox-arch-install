@@ -1,48 +1,48 @@
 {
   "schema_version": 2,
   "version": "v1.1.0",
-  "payload_commit": "548f9ce3aca89813aa959d8e84c61132e8e448c9",
-  "source_commit": "548f9ce3aca89813aa959d8e84c61132e8e448c9",
-  "config_commit": "548f9ce3aca89813aa959d8e84c61132e8e448c9",
-  "bootstrap_commit": "174b165f7a74800100ea1f55ae36ccb643c352e7",
-  "launcher_commit": "f88a6452635b9a8c4a159eb9091d04edec0074b1",
-  "generated_at_utc": "2026-12-14T04:10:58Z",
+  "payload_commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
+  "source_commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
+  "config_commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
+  "bootstrap_commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
+  "launcher_commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
+  "generated_at_utc": "2026-12-14T05:55:19Z",
   "trust_model": "immutable-commit-and-sha256-pinning",
   "payload_url": "https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz",
-  "payload_sha256": "ae656607bc3a3abe0b54cdf2f0ad54a89f5c90dc05b8e0a5beab134fcc891473",
-  "config_sha256": "8ae44c9cdc7ae32dc14bd531a0900d20cb72480588540e1e1ca3414ec40c5f64",
-  "bootstrap_sha256": "bd67be43249223c2639d34a27465c6544a8a519d0a230cbeb9e52772792adaaf",
+  "payload_sha256": "4439900fa6b5bb76ff5e8053d3aca85ca03533ca38156957591acf066bd2f8f1",
+  "config_sha256": "14239405088252dcf82ba5cc042299521064ce3b5096d68dcc8275365ec22aba",
+  "bootstrap_sha256": "54e251f493333db2547b11fc6c217be734d7cf31c5e3d980e431b17e1c1e745d",
   "launcher_sha256": "2601c192d929f3142db294cf5f2e263fc91f589e702e7e617b366bf7d26e8025",
   "artifacts": {
     "launcher": {
       "name": "i",
       "path": "i",
-      "commit": "f88a6452635b9a8c4a159eb9091d04edec0074b1",
-      "url": "https://raw.githubusercontent.com/Awerkori/nox-arch-install/f88a6452635b9a8c4a159eb9091d04edec0074b1/i",
+      "commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
+      "url": "https://raw.githubusercontent.com/Awerkori/nox-arch-install/56531c38a4ec0ecae28d5c9538c62c2da7be851e/i",
       "sha256": "2601c192d929f3142db294cf5f2e263fc91f589e702e7e617b366bf7d26e8025"
     },
     "bootstrap": {
       "name": "nox-install.py",
       "path": "bootstrap/nox-install.py",
-      "commit": "174b165f7a74800100ea1f55ae36ccb643c352e7",
-      "url": "https://raw.githubusercontent.com/Awerkori/nox-arch-install/174b165f7a74800100ea1f55ae36ccb643c352e7/bootstrap/nox-install.py",
-      "sha256": "bd67be43249223c2639d34a27465c6544a8a519d0a230cbeb9e52772792adaaf"
+      "commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
+      "url": "https://raw.githubusercontent.com/Awerkori/nox-arch-install/56531c38a4ec0ecae28d5c9538c62c2da7be851e/bootstrap/nox-install.py",
+      "sha256": "54e251f493333db2547b11fc6c217be734d7cf31c5e3d980e431b17e1c1e745d"
     },
     "config": {
       "name": "user_configuration.json",
       "path": "user_configuration.json",
-      "commit": "548f9ce3aca89813aa959d8e84c61132e8e448c9",
-      "url": "https://raw.githubusercontent.com/Awerkori/nox-arch-install/548f9ce3aca89813aa959d8e84c61132e8e448c9/user_configuration.json",
-      "sha256": "8ae44c9cdc7ae32dc14bd531a0900d20cb72480588540e1e1ca3414ec40c5f64"
+      "commit": "56531c38a4ec0ecae28d5c9538c62c2da7be851e",
+      "url": "https://raw.githubusercontent.com/Awerkori/nox-arch-install/56531c38a4ec0ecae28d5c9538c62c2da7be851e/user_configuration.json",
+      "sha256": "14239405088252dcf82ba5cc042299521064ce3b5096d68dcc8275365ec22aba"
     },
     "payload": {
       "name": "nox-archinstall-payload-v1.1.0.tar.gz",
       "url": "https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz",
-      "sha256": "ae656607bc3a3abe0b54cdf2f0ad54a89f5c90dc05b8e0a5beab134fcc891473"
+      "sha256": "4439900fa6b5bb76ff5e8053d3aca85ca03533ca38156957591acf066bd2f8f1"
     },
     "payload_checksum_file": {
       "name": "nox-archinstall-payload-v1.1.0.tar.gz.sha256",
-      "sha256": "afddb47a584c6ade51089d23a953fdc13d5cf5c0fa575de92134955d6dd19713"
+      "sha256": "1d7bb6c77762cddcba87e08fe74054e970cbc94a7c4dfb1cecdb00a1fedeb569"
     }
   },
   "reproducibility": {

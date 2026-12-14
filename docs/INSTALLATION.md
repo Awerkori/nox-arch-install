@@ -137,11 +137,12 @@ Para conferência histórica, os digests originais das releases anteriores perma
 
 > **AVISO CRÍTICO:** O disco selecionado na etapa de armazenamento terá **todas as suas partições e dados apagados permanentemente**. Nunca tente adivinhar qual disco escolher.
 
-Na `v1.1.0`, o assistente TUI em `curses` (com fallback automático `--no-tui` / `NO_COLOR`) conduz todas as escolhas com explicações curtas e resumo final:
-1. **Boas-vindas e Diagnóstico de Rede:** testa DNS (`archlinux.org`, `mirror.cachyos.org`), TLS/relógio, payload oficial e espelho ativo do `pacman` antes de prosseguir.
-2. **Disco de destino e Confirmação Destrutiva:** lista SSDs elegíveis (`>= 20 GiB`) e exige digitar exatamente o nome curto do dispositivo (por exemplo, `nvme0n1` ou `vda`) — abortando se houver divergência.
-3. **Personalização do Sistema:** usuário principal (por exemplo, `usuario`), senha com confirmação em `tmpfs` (`0700`/`0600`), **hostname editável** (padrão `Nox-Device-PC`), locale UTF-8 (padrão `en_CA.UTF-8`), layout de teclado (`us-acentos`, `br-abnt2`, `us`), fuso horário (`America/Sao_Paulo`) e perfil de CPU (`auto`, `zen4`, `generic-v4`). **Bootloader:** apenas **Limine** está selecionável como caminho homologado; GRUB e `systemd-boot` estão documentados em [`BOOTLOADER-ROADMAP.md`](BOOTLOADER-ROADMAP.md).
-4. **Progresso em Tempo Real e Retomada (`--resume-chroot`):** acompanha as 13 etapas (`00-preflight`–`90-first-boot`) via `/var/lib/nox-archinstall/progress.jsonl`, grava logs individuais em `/var/log/nox-archinstall/stages/` e permite retomar falhas pós-`pacstrap` sem reformatar com `nox-install.py --resume-chroot`.
+Na `v1.1.0`, o assistente TUI em `curses` (com fallback automático em menu texto `--no-tui` / `NO_COLOR`) segue o modelo de **Menu Principal e Submenus** inspirado no Archinstall, permitindo navegar, editar escolhas e voltar livremente mantendo o perfil **Nox Padrão — Recomendado** pré-selecionado:
+1. **Perfil Base & Diagnóstico de Rede:** alterna entre **Nox Padrão — Recomendado** (`linux-cachyos` único, zero pacotes extras, `zstd`, `@swap=auto`) e modo personalizado; testa DNS (`archlinux.org`, `mirror.cachyos.org`), TLS/relógio, payload oficial e espelho ativo do `pacman`.
+2. **Disco de Destino e Armazenamento:** lista SSDs elegíveis (`>= 20 GiB`) exigindo digitação exata do dispositivo (`nvme0n1`/`vda`), e permite ajustar compressão Btrfs (`zstd`, `zstd:1`, `zstd:6`) e política do subvolume `@swap` (`auto`, `zram-only`, `16g`, `32g`).
+3. **Conta, Hostname & Região:** usuário `sudo` (`wheel`, `root` bloqueado), senha em `tmpfs` (`0700`/`0600`), **hostname editável** (padrão `Nox-Device-PC`), locale UTF-8 (padrão `en_CA.UTF-8`), teclado (`us-acentos`, `br-abnt2`, `us`) e fuso horário (`America/Sao_Paulo`).
+4. **Kernels, Bootloader, CPU & Pacotes Opcionais:** padrão **único `linux-cachyos`** (permitindo selecionar kernels adicionais padrão e definir o kernel padrão do Limine; veja [`KERNELS-AND-EAC.md`](KERNELS-AND-EAC.md) para uso pós-instalação de `nox-kernel-ctl` e `linux-cachyos-eac` via `sudo eac-setup`), **Limine** homologado ([`BOOTLOADER-ROADMAP.md`](BOOTLOADER-ROADMAP.md)), perfil CPU/periféricos (`auto`/`zen4`/`generic-v4` + hardware Nox vs genérico) e seleção por categorias de pacotes opcionais (todos desmarcados por padrão).
+5. **Resumo Final, Progresso Real & Retomada (`--resume-chroot`):** exibe resumo integral antes de formatar, acompanha as 13 etapas (`00-preflight`–`90-first-boot`) via `/var/lib/nox-archinstall/progress.jsonl`, grava logs individuais em `/var/log/nox-archinstall/stages/` e permite retomar falhas pós-`pacstrap` sem reformatar com `nox-install.py --resume-chroot`.
 
 ---
 
@@ -183,7 +184,7 @@ Nenhuma configuração manual é necessária após reiniciar:
    - O wallpaper animado entra em execução via `mpvpaper`.
    - Se os dois monitores de referência (Samsung Odyssey G5 em `DP-1` e AOC vertical em `HDMI-A-1`) estiverem conectados, o `nox-display-profile` aplica automaticamente as resoluções (`2560x1440@165Hz` e `1920x1080@100Hz` rotacionado a 90°) e sincroniza a animação entre ambos.
 4. **Atalhos principais para começar a usar:**
-   - `Super` ou `Super + R`: abre o **Launcher minimalista** do Noctalia (`Firefox`, `kitty`, `Luciole`, `ProtonPlus`, ou digite `/tools` para ferramentas técnicas).
+   - `Super` ou `Super + R`: abre o **Launcher minimalista** do Noctalia (`Firefox`, `kitty`, `Luciole`, `ProtonPlus` e apps convencionais na lista inicial limpa; digite o nome de ferramentas Java/SDK, jogos da Steam ou apps Waydroid para encontrá-los diretamente na pesquisa normal ou use `/tools`).
    - `Super + Q`: abre o terminal **Kitty** (exibindo o painel `nox-fastfetch`).
    - `Super + E` ou `Ctrl + E`: abre o gerenciador de arquivos **Luciole**.
    - `Super + C`: fecha a janela focada.

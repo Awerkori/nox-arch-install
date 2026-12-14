@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# Kernel management & EAC Linux v2 helper for Nox Archinstall.
+# Preserves Limine + sbctl + Snapper for standard kernels and routes linux-cachyos-eac
+# strictly through CachyOS's signed systemd-boot chain (`eac-setup` / `eac-setup boot`).
+set -Eeuo pipefail
+
+DEFAULT_KERNEL_FILE="${NOX_DEFAULT_KERNEL_FILE:-/etc/nox-archinstall/default-kernel}"
+ESP="${ESP_PATH:-/boot}"
+if [[ -z "${ESP_PATH:-}" ]] && ! findmnt "$ESP" >/dev/null 2>&1 && findmnt /efi >/dev/null 2>&1; then
+  ESP="/efi"
+fi
+LIMINE_CONF="${ESP}/limine.conf"
+INTEGRITY_BIN="${NOX_INTEGRITY_HELPER:-/usr/local/libexec/nox/nox-limine-integrity}"
+
+usage() {
+  cat <<'USAGE'
+Uso: nox-kernel-ctl <comando>
+  status                 Lista kernel ativo, kernels instalados, entradas Limine e estado EAC Linux v2
+  set-default <kernel>   Define kernel padrao do Limine (ex: linux-cachyos ou linux-lts)
+  sync                   Reexecuta limine-update e nox-limine-integrity apos instalar/remover kernels
+  eac-boot               Inicializa uma vez no ambiente CachyOS EAC via UEFI BootNext (eac-setup boot)
+USAGE
+}
+
+current_default_kernel() {
+  if [[ -f "$DEFAULT_KERNEL_FILE" ]]; then
+    local val
+    val="$(tr -d '[:space:]' <"$DEFAULT_KERNEL_FILE" 2>/dev/null || true)"
+    if [[ -n "$val" ]]; then
+      printf '%s\n' "$val"
+      return 0
+    fi
+  fi
+  printf 'linux-cachyos\n'
+}
+
+installed_kernels() {
+  pacman -Qq 2>/dev/null | grep -E '^linux(-cachyos)?(-[a-z0-9]+)?$' | grep -Ev '(-headers|-api-headers|-firmware)$' | sort -u || true
+}
+
+cmd_status() {
+  local def_k
+  def_k="$(current_default_kernel)"
+  echo "Kernel em execucao  : $(uname -r)"
+  echo "Kernel padrao Limine: ${def_k} (alias //Project Nox)"
+  echo "Kernels instalados  :"
+  while IFS= read -r k; do
+    [[ -n "$k" ]] || continue
+    if [[ "$k" == "linux-cachyos-eac" ]]; then
+      echo "  - $k (EAC Linux v2: requer 'sudo eac-setup' + UEFI BootNext)"
+    elif [[ "$k" == "$def_k" ]]; then
+      echo "  - $k [PADRAO]"
+    else
+      echo "  - $k"
+    fi
+  done < <(installed_kernels)
+
+  if [[ -f "$LIMINE_CONF" ]]; then
+    echo "Entradas no Limine  :"
+    grep -E '^[[:space:]]*//[^/]' "$LIMINE_CONF" | sed 's/^[[:space:]]*//; s/^/  /' || true
+  fi
+
+  if pacman -Qq linux-cachyos-eac >/dev/null 2>&1; then
+    if [[ -f "${ESP}/loader/entries/cachyos-eac.conf" ]]; then
+      echo "Ambiente EAC v2     : pronto ('sudo nox-kernel-ctl eac-boot' ou 'sudo eac-setup boot')"
+    else
+      echo "Ambiente EAC v2     : kernel instalado, mas ainda nao configurado ('sudo eac-setup')"
+    fi
+  else
+    echo "Ambiente EAC v2     : nao instalado (opcional futuro: 'sudo pacman -S linux-cachyos-eac && sudo eac-setup')"
+  fi
+}
+
+cmd_set_default() {
+  local target="${1:-}"
+  [[ -n "$target" ]] || {
+    echo "ERRO: informe o nome do pacote de kernel (ex: linux-cachyos ou linux-lts)." >&2
+    exit 2
+  }
+  if [[ "$target" == "linux-cachyos-eac" ]]; then
+    echo "ERRO: 'linux-cachyos-eac' nao e suportado como kernel padrao do Limine." >&2
+    echo "Use 'sudo nox-kernel-ctl eac-boot' (ou 'sudo eac-setup boot') para iniciar EAC sob demanda." >&2
+    exit 1
+  fi
+  if ((EUID != 0)); then
+    echo "ERRO: execute como root (sudo nox-kernel-ctl set-default $target)." >&2
+    exit 1
+  fi
+  if ! pacman -Qq "$target" >/dev/null 2>&1; then
+    echo "ERRO: kernel '$target' nao esta instalado." >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$DEFAULT_KERNEL_FILE")"
+  printf '%s\n' "$target" >"$DEFAULT_KERNEL_FILE"
+  chmod 0644 "$DEFAULT_KERNEL_FILE"
+  ESP_PATH="$ESP" "$INTEGRITY_BIN" --force
+  echo "Kernel padrao atualizado para '$target' (//Project Nox em ${LIMINE_CONF})."
+}
+
+cmd_sync() {
+  if ((EUID != 0)); then
+    echo "ERRO: execute como root (sudo nox-kernel-ctl sync)." >&2
+    exit 1
+  fi
+  limine-update
+  ESP_PATH="$ESP" "$INTEGRITY_BIN" --force
+}
+
+cmd_eac_boot() {
+  if ! pacman -Qq linux-cachyos-eac >/dev/null 2>&1; then
+    echo "ERRO: pacote 'linux-cachyos-eac' nao esta instalado." >&2
+    echo "Passos oficiais:" >&2
+    echo "  1. Confirme Secure Boot, TPM 2.0 e IOMMU ativos na UEFI." >&2
+    echo "  2. Execute: sudo eac-setup" >&2
+    echo "  3. Depois utilize: sudo nox-kernel-ctl eac-boot (ou sudo eac-setup boot)" >&2
+    exit 1
+  fi
+  if [[ ! -f "${ESP}/loader/entries/cachyos-eac.conf" ]]; then
+    echo "ERRO: entrada '${ESP}/loader/entries/cachyos-eac.conf' ausente." >&2
+    echo "Execute 'sudo eac-setup' antes de tentar iniciar o ambiente EAC." >&2
+    exit 1
+  fi
+  if ((EUID != 0)); then
+    echo "ERRO: execute como root (sudo nox-kernel-ctl eac-boot)." >&2
+    exit 1
+  fi
+  command -v eac-setup >/dev/null 2>&1 || {
+    echo "ERRO: ferramenta oficial 'eac-setup' (cachyos-settings) nao encontrada." >&2
+    exit 1
+  }
+  exec eac-setup boot
+}
+
+case "${1:-status}" in
+  status) cmd_status ;;
+  set-default) cmd_set_default "${2:-}" ;;
+  sync) cmd_sync ;;
+  eac-boot) cmd_eac_boot ;;
+  -h | --help) usage ;;
+  *)
+    echo "Comando desconhecido: $1" >&2
+    usage >&2
+    exit 2
+    ;;
+esac

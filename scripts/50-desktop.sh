@@ -171,4 +171,26 @@ for forbidden in hyprland sddm nemo plasma-desktop gnome-shell chromium steam di
   fi
 done
 
+# Optional user-selected packages from the v1.1.0 TUI menu (default: empty / zero extra apps)
+mapfile -t OPTIONAL_PKGS < <(nox_read_install_choice_lines "optional_packages")
+APPROVED_OPTIONAL_PKGS=()
+for opt_pkg in "${OPTIONAL_PKGS[@]}"; do
+  [[ -n "$opt_pkg" ]] || continue
+  case "$opt_pkg" in
+    chromium | discord | steam | obs-studio | mangohud | gamescope | openrgb | waydroid | flatpak | scrcpy | code | jdk21-openjdk | kotlin | gradle | nodejs | npm | yarn | android-tools | vlc | gimp | libreoffice-fresh)
+      APPROVED_OPTIONAL_PKGS+=("$opt_pkg")
+      ;;
+    *)
+      nox_die "Pacote opcional fora do catalogo confiavel Nox: ${opt_pkg}"
+      ;;
+  esac
+done
+
+if ((${#APPROVED_OPTIONAL_PKGS[@]} > 0)); then
+  nox_step "Instalando pacotes opcionais selecionados pelo usuario" "${APPROVED_OPTIONAL_PKGS[*]}"
+  pacman -S --needed --noconfirm "${APPROVED_OPTIONAL_PKGS[@]}"
+else
+  nox_info "Nenhum pacote opcional extra selecionado (perfil Nox Padrao limpo)."
+fi
+
 nox_info "Stack desktop base instalado e auditado com sucesso."

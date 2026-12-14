@@ -25,7 +25,39 @@ DEFAULT_SYSTEM_DIRS = (
     Path("/var/lib/flatpak/exports/share/applications"),
 )
 
-# Technical / SDK / console-helper desktop IDs that should stay out of normal app view
+
+def default_source_dirs() -> tuple[Path, ...]:
+    """Return read-only system and user Flatpak export directories to index/filter."""
+    user_flatpak = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "flatpak/exports/share/applications"
+    return (*DEFAULT_SYSTEM_DIRS, user_flatpak)
+
+# Conventional desktop apps and graphical hardware utilities that stay visible in initial view
+PROTECTED_VISIBLE_IDS = {
+    "Waydroid.desktop",
+    "steam.desktop",
+    "steam-native.desktop",
+    "com.vysp3r.ProtonPlus.desktop",
+    "firefox.desktop",
+    "chromium.desktop",
+    "code-oss.desktop",
+    "code.desktop",
+    "kitty.desktop",
+    "dev.noctalia.luciole.desktop",
+    "org.openrgb.OpenRGB.desktop",
+    "com.obsproject.Studio.desktop",
+    "obsidian.desktop",
+    "epic-games-launcher.desktop",
+    "scrcpy.desktop",
+    "virt-manager.desktop",
+    "discord.desktop",
+    "discord-ptb.desktop",
+    "fluxer.desktop",
+    "app.openmouse.desktop.desktop",
+    "f75-studio.desktop",
+}
+
+# Technical / SDK / console-helper desktop IDs that stay hidden from initial view
+# while remaining searchable in global search via nox-system-tools-list.
 KNOWN_TECHNICAL_IDS = {
     "dev.noctalia.Noctalia.desktop",
     "dev.noctalia.Noctalia.Annotator.desktop",
@@ -43,6 +75,7 @@ KNOWN_TECHNICAL_IDS = {
     "nvtop.desktop",
     "zaproxy.desktop",
     "owasp-zap.desktop",
+    "uad-ng.desktop",
     "avahi-discover.desktop",
     "bssh.desktop",
     "bvnc.desktop",
@@ -56,8 +89,20 @@ KNOWN_TECHNICAL_IDS = {
     "qv4l2-qt6.desktop",
 }
 
-JAVA_TOOL_ID_RE = re.compile(r"^(?:jconsole|jshell|policytool|jvisualvm)(?:-.*)?\.desktop$", re.IGNORECASE)
-JAVA_TOOL_EXEC_RE = re.compile(r"(?:^|[\s/])(?:jconsole|jshell|policytool|jvisualvm)(?:\s|$)")
+JAVA_TOOL_ID_RE = re.compile(
+    r"^(?:jconsole|jshell|policytool|jvisualvm|jmc|javaws)(?:-.*)?\.desktop$",
+    re.IGNORECASE,
+)
+JAVA_TOOL_EXEC_RE = re.compile(
+    r"(?:^|[\s/\"'])(?:jconsole|jshell|policytool|jvisualvm|jmc|javaws)(?:\s|$|[\"'])"
+)
+SDK_DEV_TOOL_ID_RE = re.compile(
+    r"^(?:android-sdk.*|sdkmanager|avdmanager|uiautomatorviewer|kotlinc?.*|gradle.*)\.desktop$",
+    re.IGNORECASE,
+)
+SDK_DEV_TOOL_EXEC_RE = re.compile(
+    r"(?:^|[\s/\"'])(?:sdkmanager|avdmanager|uiautomatorviewer|monitor|ddms|kotlinc?)(?:\s|$|[\"'])"
+)
 
 DEFAULT_POLICY_TEMPLATE = """# Project Nox — Politica de visibilidade do launcher Noctalia
 # Adicione nomes de arquivos .desktop (ex: "btop.desktop", "Undertale.desktop")
@@ -136,8 +181,8 @@ def classify_desktop_entry(
     if not data:
         return False, "empty"
 
-    # Never hide primary Waydroid or Steam launchers
-    if desktop_id in {"Waydroid.desktop", "steam.desktop", "steam-native.desktop", "com.vysp3r.ProtonPlus.desktop"}:
+    # Never hide primary conventional desktop launchers
+    if desktop_id in PROTECTED_VISIBLE_IDS:
         return False, "protected-app"
 
     exec_cmd = data.get("Exec", "")
@@ -156,11 +201,23 @@ def classify_desktop_entry(
     if "steam://rungameid/" in exec_cmd or comment == "Play this game on Steam":
         return True, "steam-game-shortcut"
 
-    # 3. Java/OpenJDK internal consoles and shells
-    if JAVA_TOOL_ID_RE.match(desktop_id) or JAVA_TOOL_EXEC_RE.search(exec_cmd):
+    # 3. Java/OpenJDK internal consoles, shells, and utilities
+    if (
+        JAVA_TOOL_ID_RE.match(desktop_id)
+        or JAVA_TOOL_EXEC_RE.search(exec_cmd)
+        or ("openjdk" in name.lower() and any(w in name.lower() for w in ("console", "shell", "policy")))
+    ):
         return True, "java-console-tool"
 
-    # 4. Console twin of a GUI application (e.g. scrcpy-console.desktop when scrcpy.desktop exists)
+    # 4. Android SDK / Kotlin / build helper technical desktop entries
+    if (
+        SDK_DEV_TOOL_ID_RE.match(desktop_id)
+        or SDK_DEV_TOOL_EXEC_RE.search(exec_cmd)
+        or (terminal and any(w in name.lower() for w in ("repl", "interactive shell")))
+    ):
+        return True, "sdk-dev-tool"
+
+    # 5. Console twin of a GUI application (e.g. scrcpy-console.desktop when scrcpy.desktop exists)
     if desktop_id.endswith("-console.desktop"):
         twin = desktop_id[: -len("-console.desktop")] + ".desktop"
         if twin in all_ids:
@@ -168,7 +225,7 @@ def classify_desktop_entry(
     if terminal and "(console)" in name.lower():
         return True, "console-duplicate"
 
-    # 5. Explicitly identified technical/SDK/admin tools
+    # 6. Explicitly identified technical/SDK/admin tools
     if desktop_id in KNOWN_TECHNICAL_IDS:
         return True, "technical-tool"
 
@@ -252,10 +309,12 @@ def _rewrite_desktop_entry_visibility(raw_text: str, hide: bool) -> str:
 
 def sync_launcher_entries(
     user_dir: Path,
-    sys_dirs: tuple[Path, ...] = DEFAULT_SYSTEM_DIRS,
+    sys_dirs: tuple[Path, ...] | None = None,
     policy_path: Path | None = None,
     dry_run: bool = False,
 ) -> dict[str, list[str]]:
+    if sys_dirs is None:
+        sys_dirs = default_source_dirs()
     allow: set[str] = set()
     deny: set[str] = set()
     if policy_path is not None:
@@ -391,7 +450,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
-    sys_dirs = tuple(args.sys_dir) if args.sys_dir else DEFAULT_SYSTEM_DIRS
+    sys_dirs = tuple(args.sys_dir) if args.sys_dir else default_source_dirs()
 
     lock_dir = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
     lock_dir.mkdir(parents=True, exist_ok=True)

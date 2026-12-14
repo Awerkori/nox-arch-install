@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Safely launch a hidden technical tool selected from Noctalia global search."""
+"""Safely launch a hidden app/tool selected from Noctalia global search or /tools."""
 from __future__ import annotations
 
 import argparse
+import importlib.machinery
+import importlib.util
 import os
 import re
 import shlex
@@ -14,28 +16,14 @@ from pathlib import Path
 FIELD_CODE_RE = re.compile(r"%[fFuUdDnNickvm]")
 
 
-def parse_desktop_entry(path: Path) -> dict[str, str]:
-    data: dict[str, str] = {}
-    in_main = False
-    try:
-        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
-        return data
-    for raw in lines:
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("[") and line.endswith("]"):
-            if in_main:
-                break
-            in_main = line == "[Desktop Entry]"
-            continue
-        if in_main and "=" in line:
-            k, v = line.split("=", 1)
-            key = k.strip()
-            if "[" not in key and key not in data:
-                data[key] = v.strip()
-    return data
+def _load_list_module():
+    list_path = Path(__file__).with_name("nox-system-tools-list")
+    loader = importlib.machinery.SourceFileLoader("nox_system_tools_list", str(list_path))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def build_command(desktop_id: str, entry: dict[str, str]) -> list[str]:
@@ -62,46 +50,54 @@ def build_command(desktop_id: str, entry: dict[str, str]) -> list[str]:
     return cleaned
 
 
-def resolve_selection(selection: str, user_dir: Path, sys_dir: Path) -> tuple[str, dict[str, str]] | None:
+def resolve_selection(
+    selection: str,
+    user_dir: Path,
+    sys_dirs: Path | tuple[Path, ...] | None = None,
+) -> tuple[str, dict[str, str]] | None:
     target = selection.split("\t", 1)[0].strip()
-    if not target or not user_dir.is_dir():
+    if not target:
         return None
-    for ov in sorted(user_dir.glob("*.desktop")):
-        ov_data = parse_desktop_entry(ov)
-        if ov_data.get("NoDisplay", "").lower() != "true":
-            continue
-        sys_file = sys_dir / ov.name
-        if not sys_file.is_file():
-            continue
-        sys_data = parse_desktop_entry(sys_file)
-        name = (sys_data.get("Name") or ov_data.get("Name") or ov.stem).strip()
-        if name.lower() == target.lower():
-            return ov.name, sys_data
+    mod = _load_list_module()
+    items = mod.collect_hidden_tools(user_dir, sys_dirs)
+    for item in items:
+        if str(item["title"]).strip().lower() == target.lower():
+            return str(item["desktop_id"]), dict(item["entry"])
+    # Secondary match against untransformed Name if unambiguous
+    for item in items:
+        raw_name = str(item["entry"].get("Name", "")).strip().lower()
+        if raw_name and raw_name == target.lower():
+            return str(item["desktop_id"]), dict(item["entry"])
     return None
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Launch a hidden technical tool by name.")
+    parser = argparse.ArgumentParser(description="Launch a hidden app/tool safely by selection title.")
     parser.add_argument(
         "--user-dir",
         default=str(Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "applications"),
     )
-    parser.add_argument("--sys-dir", default="/usr/share/applications")
+    parser.add_argument("--sys-dir", action="append", default=None)
     parser.add_argument("--dry-run", action="store_true", help="Print resolved argv without executing.")
     parser.add_argument("selection", nargs="+", help="Selected entry title from dmenu.")
     args = parser.parse_args(argv)
 
     selection = " ".join(args.selection).strip()
-    found = resolve_selection(selection, Path(args.user_dir), Path(args.sys_dir))
+    sys_dirs = tuple(Path(p) for p in args.sys_dir) if args.sys_dir else None
+    found = resolve_selection(selection, Path(args.user_dir), sys_dirs)
     if not found:
-        print(f"ERROR: hidden technical tool not found: {selection}", file=sys.stderr)
+        print(f"ERROR: hidden searchable app/tool not found: {selection}", file=sys.stderr)
         return 1
 
-    desktop_id, sys_data = found
-    cmd = build_command(desktop_id, sys_data)
+    desktop_id, entry = found
+    cmd = build_command(desktop_id, entry)
     if not cmd:
         print(f"ERROR: no executable command for {desktop_id}", file=sys.stderr)
         return 1
+
+    work_dir = entry.get("Path", "").strip() or None
+    if work_dir and not Path(work_dir).is_dir():
+        work_dir = None
 
     if args.dry_run:
         print(" ".join(shlex.quote(c) for c in cmd))
@@ -109,6 +105,7 @@ def main(argv: list[str]) -> int:
 
     subprocess.Popen(
         cmd,
+        cwd=work_dir,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
