@@ -21,13 +21,20 @@ Os itens abaixo dependem de periféricos e GPU físicos (Tipo C) e não podem se
    - Testar no Kitty e no Luciole: `' + e -> é`, `' + c -> ç`, `~ + a -> ã`, `^ + e -> ê`, `" + space -> "`.
    - Diagnosticar duplicação apenas se ocorrer: `sudo libinput debug-events`.
 
-4. **Headset HAVIT Fuxi H3 (`FuxiH3`):**
+4. **Headset HAVIT Fuxi H3 (`FuxiH3`, `040b:0897`):**
    ```bash
+   lsusb -nn | grep -i 040b:0897
+   cat /etc/udev/rules.d/99-fuxi-h3-power.rules
+   cat ~/.config/wireplumber/wireplumber.conf.d/99-fuxi-h3-mic.conf
    pactl list cards | grep -A15 -i fuxi
    amixer -c FuxiH3 contents | grep -A2 "PCM Playback Volume"
    paplay /usr/share/sounds/alsa/Front_Left.wav
    paplay /usr/share/sounds/alsa/Front_Right.wav
    ```
+
+   **Controle 8BitDo Ultimate 2 Wireless (`2dc8:6012` DInput / `2dc8:310b` XInput / `2dc8:6013` receptor ocioso):**
+   - Para utilizar os botões extras (`PL`, `PR`, `L4`, `R4`) e o giroscópio no Steam Input (com firmware compatível), desligue o controle fora da base e ligue segurando **`B + Home`** (modo DInput `2dc8:6012`).
+   - Valide a regra permanente em `/etc/udev/rules.d/71-8bitdo-u2w.rules` (`MODE="0660", TAG+="uaccess"`) e permissões de `/dev/hidraw*` ao conectar.
 
 5. **Microfone analógico P2 e infraestrutura de áudio (sem HushMic):**
    ```bash
@@ -78,11 +85,11 @@ Os itens abaixo dependem de periféricos e GPU físicos (Tipo C) e não podem se
       sudo /usr/local/libexec/nox/nox-limine-integrity --verify
       ```
 
-10. **Topgrade, ProtonPlus, GE-Proton e DWProton (`PENDENTE-HARDWARE` após instalar Steam/launcher):**
-    - `Proton-CachyOS SLR` já vem pré-instalado em `/usr/share/steam/compatibilitytools.d/proton-cachyos-slr/` e é atualizado via `topgrade` (`paru`).
+10. **Pacman, Paru, ProtonPlus, GE-Proton e DWProton (`PENDENTE-HARDWARE` após instalar Steam/launcher):**
+    - `Proton-CachyOS SLR` já vem pré-instalado em `/usr/share/steam/compatibilitytools.d/proton-cachyos-slr/` e é atualizado via `sudo pacman -Syu` ou `paru -Syu`.
     - Sem `Steam`/`Heroic`/`Lutris`/`Bottles` instalados, o `ProtonPlus` não possui diretório-alvo ativo para baixar `GE-Proton` ou `DWProton` durante a instalação offline. Depois de instalar seu launcher de jogos:
-      1. Abra o **ProtonPlus** pelo launcher do Noctalia (visível na listagem principal) ou execute `protonplus install steam ge-proton` e `protonplus install steam dwproton`.
-      2. Execute `topgrade` como usuário normal no Kitty para validar atualização conjunta (`paru` + `protonplus update all`) e criação/consolidação automática de `Ponto de Segurança` e `Estado Atualizado`.
+      1. Abra o **ProtonPlus** pelo launcher do Noctalia (visível na listagem principal) ou gerencie novas versões Proton diretamente pela interface do ProtonPlus.
+      2. Execute `sudo pacman -Syu` ou `paru -Syu` no Kitty para validar atualizações do sistema e criação/consolidação automática de `Ponto de Segurança` e `Estado Atualizado` no Snapper/Limine.
 
 11. **Discord Game Presence após instalar Discord e um jogo (`PENDENTE-HARDWARE`):**
     - O daemon `discord-game-presence.service` já inicia ativo por padrão no login gráfico (`systemctl --user is-active discord-game-presence.service`).
