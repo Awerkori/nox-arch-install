@@ -129,9 +129,90 @@ class TestDisplayProfile(unittest.TestCase):
         )
         self.assertIn('xwayland_primary_output = "DP-1"', out)
         self.assertIn('mode = "2560x1440@165"', out)
+        self.assertIn('mode = "1920x1080@100"', out)
         self.assertIn('position = [0, 0]', out)
         self.assertIn('position = [2560, -350]', out)
         self.assertIn('transform = "90"', out)
+
+    def test_umbriel_json_refresh_mhz_prefers_100hz_and_165hz_over_preferred_60hz(self) -> None:
+        # Reproduces the physical installation bug where Umbriel reports refresh_mhz and AOC marks 60 Hz preferred
+        out = self.run_profile(
+            [
+                {
+                    "name": "DP-1",
+                    "make": "Samsung Electric Company",
+                    "model": "Odyssey G5",
+                    "config_name": "Samsung Electric Company Odyssey G5 HX5Y800007",
+                    "modes": [
+                        {"width": 2560, "height": 1440, "refresh_mhz": 164835, "preferred": True, "current": True},
+                        {"width": 2560, "height": 1440, "refresh_mhz": 119998, "preferred": False, "current": False},
+                        {"width": 2560, "height": 1440, "refresh_mhz": 59951, "preferred": False, "current": False},
+                    ],
+                },
+                {
+                    "name": "HDMI-A-1",
+                    "make": "AOC",
+                    "model": "24B35HM2",
+                    "config_name": "AOC 24B35HM2 27ZPAXA010368",
+                    "modes": [
+                        {"width": 1920, "height": 1080, "refresh_mhz": 60000, "preferred": True, "current": False},
+                        {"width": 1920, "height": 1080, "refresh_mhz": 100000, "preferred": False, "current": True},
+                        {"width": 1920, "height": 1080, "refresh_mhz": 75003, "preferred": False, "current": False},
+                    ],
+                },
+            ]
+        )
+        self.assertIn('xwayland_primary_output = "DP-1"', out)
+        self.assertIn('mode = "2560x1440@164.835"', out)
+        self.assertIn('mode = "1920x1080@100"', out)
+        self.assertNotIn('mode = "1920x1080@60"', out)
+        self.assertIn('position = [2560, -350]', out)
+        self.assertIn('transform = "90"', out)
+
+    def test_unrelated_monitors_do_not_receive_aoc_90deg_profile(self) -> None:
+        out = self.run_profile(
+            [
+                {
+                    "name": "DP-1",
+                    "make": "Dell Inc.",
+                    "model": "DELL U2723QE",
+                    "modes": [{"width": 3840, "height": 2160, "refresh_mhz": 60000}],
+                },
+                {
+                    "name": "HDMI-A-1",
+                    "make": "LG Electronics",
+                    "model": "LG ULTRAGEAR",
+                    "modes": [{"width": 2560, "height": 1440, "refresh_mhz": 144000}],
+                },
+            ]
+        )
+        self.assertIn('mode = "3840x2160@60"', out)
+        self.assertIn('mode = "2560x1440@144"', out)
+        self.assertNotIn('transform = "90"', out)
+        self.assertNotIn("2560, -350", out)
+
+    def test_manual_outputs_toml_is_never_overwritten(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            out_file = root / "outputs.toml"
+            manual_txt = "# Custom user monitors\n[output.\"DP-1\"]\nmode = \"2560x1440@120\"\n"
+            out_file.write_text(manual_txt, encoding="utf-8")
+            in_json = root / "outs.json"
+            in_json.write_text(json.dumps([{"name": "Virtual-1", "modes": ["1920x1080@60"]}]), encoding="utf-8")
+            subprocess.run(
+                [
+                    "python3",
+                    str(REPO / "configs/bin/nox-display-profile"),
+                    "--profile",
+                    str(REPO / "profiles/hardware.json"),
+                    "--input-json",
+                    str(in_json),
+                    "--output",
+                    str(out_file),
+                ],
+                check=True,
+            )
+            self.assertEqual(out_file.read_text(encoding="utf-8"), manual_txt)
 
     def test_sysfs_edid_identification_matches_g5_and_aoc(self) -> None:
         loader = importlib.machinery.SourceFileLoader(
@@ -164,6 +245,8 @@ class TestDisplayProfile(unittest.TestCase):
             self.assertEqual(cfg["displays"]["primary"]["preferred_connectors"][0], "DP-1")
             rendered = mod.render_outputs_toml(outs, cfg)
             self.assertIn('xwayland_primary_output = "DP-1"', rendered)
+            self.assertIn('mode = "2560x1440@165"', rendered)
+            self.assertIn('mode = "1920x1080@100"', rendered)
             self.assertIn('[output."HDMI-A-1"]', rendered)
             self.assertIn('transform = "90"', rendered)
 
@@ -467,6 +550,7 @@ class TestSystemToolsLauncher(unittest.TestCase):
         snapshots_sh = (REPO / "scripts/60-snapshots.sh").read_text(encoding="utf-8")
         val_sh = (REPO / "scripts/80-validation.sh").read_text(encoding="utf-8")
         self.assertIn("nox_sync_hidden_tech_desktops()", common_sh)
+        self.assertIn("nox-launcher-filter", common_sh)
         self.assertIn('install -d -m 0755 -o "$uid" -g "$gid"', common_sh)
         self.assertIn('"${uhome}/.local" "${uhome}/.local/share"', common_sh)
         self.assertIn("nox_sync_hidden_tech_desktops", appearance_sh)
@@ -502,6 +586,21 @@ class TestObsidianPurplePolish(unittest.TestCase):
         launcher_toml = tomllib.loads((REPO / "configs/noctalia/nox-launcher.toml").read_text(encoding="utf-8"))
         self.assertEqual(launcher_toml["shell"]["launcher"]["providers"]["calculator"]["global"], False)
         self.assertEqual(launcher_toml["shell"]["launcher"]["providers"]["calculator"]["prefix"], "calc")
+        self.assertEqual(launcher_toml["shell"]["launcher"]["dmenu"]["entry"]["system-tools"]["global"], False)
+        self.assertEqual(launcher_toml["shell"]["launcher"]["dmenu"]["entry"]["system-tools"]["prefix"], "tools")
+
+        app_toml = tomllib.loads((REPO / "configs/noctalia/nox-appearance.toml").read_text(encoding="utf-8"))
+        self.assertEqual(app_toml["bar"]["default"]["background_opacity"], 0.0)
+        self.assertEqual(app_toml["bar"]["default"]["center"], ["group:g1"])
+        self.assertEqual(app_toml["bar"]["default"]["capsule_group"][0]["members"], ["clock", "media"])
+        self.assertEqual(app_toml["dock"]["background_opacity"], 0.0)
+        self.assertEqual(app_toml["dock"]["enabled"], True)
+        self.assertEqual(app_toml["dock"]["smart_auto_hide"], True)
+        self.assertEqual(app_toml["dock"]["pinned"], ["firefox"])
+        self.assertEqual(app_toml["widget"]["clock"]["scale"], 1.2)
+        self.assertEqual(app_toml["widget"]["network"]["scale"], 1.15)
+        self.assertEqual(app_toml["osd"]["kinds"]["media"], False)
+        self.assertEqual(app_toml["osd"]["kinds"]["privacy"], False)
 
         power_toml = tomllib.loads((REPO / "configs/noctalia/nox-power.toml").read_text(encoding="utf-8"))
         for key in ("lock", "screen-off", "lock-and-suspend"):
@@ -621,31 +720,34 @@ class TestSnapperCleanup(unittest.TestCase):
         self.assertEqual(out["reason"], "unpaired-newer-pre-preserved")
 
 
-class TestTopgradeAndSnapperSession(unittest.TestCase):
-    def test_topgrade_configs_and_proton_visibility_contracts(self) -> None:
-        import tomllib
-
-        arch_cfg = tomllib.loads((REPO / "configs/topgrade/50-nox-arch.toml").read_text(encoding="utf-8"))
-        self.assertEqual(arch_cfg["linux"]["arch_package_manager"], "paru")
-
-        self_cfg = tomllib.loads((REPO / "configs/topgrade/98-disable-self-update.toml").read_text(encoding="utf-8"))
-        self.assertEqual(self_cfg["misc"]["no_self_update"], True)
-
-        ctr_cfg = tomllib.loads((REPO / "configs/topgrade/99-disable-containers.toml").read_text(encoding="utf-8"))
-        self.assertIn("containers", ctr_cfg["misc"]["disable"])
+class TestNoTopgradeAndParuSnapperSession(unittest.TestCase):
+    def test_topgrade_removed_and_proton_preserved(self) -> None:
+        self.assertFalse((REPO / "configs/bin/nox-topgrade").exists())
+        self.assertFalse((REPO / "configs/topgrade").exists())
 
         desktop_sh = (REPO / "scripts/50-desktop.sh").read_text(encoding="utf-8")
         self.assertIn("  protonplus\n", desktop_sh)
         self.assertIn("  proton-cachyos-slr\n", desktop_sh)
-        self.assertIn('nox_aur_install_pkg "topgrade-bin"', desktop_sh)
+        self.assertNotIn("topgrade-bin\"", desktop_sh)
+        self.assertIn("topgrade-bin", desktop_sh)  # forbidden list
         self.assertNotIn("  steam\n", desktop_sh)
         self.assertNotIn("  proton-cachyos\n", desktop_sh)
 
-        common_sh = (REPO / "scripts/lib/common.sh").read_text(encoding="utf-8")
-        self.assertNotIn("ProtonPlus", common_sh)
-        self.assertTrue((REPO / "configs/bin/nox-topgrade").is_file())
+        appearance_sh = (REPO / "scripts/53-appearance.sh").read_text(encoding="utf-8")
+        self.assertNotIn("topgrade", appearance_sh)
 
-    def test_multi_transaction_session_consolidates_onto_anchor_pre(self) -> None:
+        session_init = (REPO / "configs/bin/nox-session-init").read_text(encoding="utf-8")
+        self.assertNotIn("topgrade", session_init)
+
+        val_sh = (REPO / "scripts/80-validation.sh").read_text(encoding="utf-8")
+        self.assertIn("! pacman -Q topgrade", val_sh)
+        self.assertIn("test ! -e /usr/local/bin/topgrade", val_sh)
+
+        cleanup_py = (REPO / "configs/bin/nox-snapper-cleanup").read_text(encoding="utf-8")
+        self.assertNotIn("/usr/bin/topgrade", cleanup_py)
+        self.assertIn("paru", cleanup_py)
+
+    def test_multi_transaction_paru_session_consolidates_onto_anchor_pre(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             state_file = root / "session.json"
@@ -671,7 +773,7 @@ class TestTopgradeAndSnapperSession(unittest.TestCase):
             )
             mock_snapper.chmod(0o755)
 
-            # Txn 1 inside topgrade session: initializes anchor_pre=7 and deletes prior 5,6
+            # Txn 1 inside paru session: initializes anchor_pre=7 and deletes prior 5,6
             subprocess.run(
                 [
                     "python3",
@@ -679,7 +781,7 @@ class TestTopgradeAndSnapperSession(unittest.TestCase):
                     "--input-json",
                     str(t1_json),
                     "--session-id",
-                    "topgrade:4242:100",
+                    "paru:4242:100",
                     "--state-file",
                     str(state_file),
                     "--snapper-bin",
@@ -691,7 +793,7 @@ class TestTopgradeAndSnapperSession(unittest.TestCase):
             self.assertEqual(saved["anchor_pre"], 7)
             self.assertEqual(saved["latest_post"], 8)
 
-            # Txn 2 inside SAME topgrade session: deletes old post 8, creates post 11 -> pre 7, deletes 9,10
+            # Txn 2 inside SAME paru session: deletes old post 8, creates post 11 -> pre 7, deletes 9,10
             entries_t2 = [
                 {"number": 0, "type": "single", "cleanup": ""},
                 {"number": 7, "type": "pre", "cleanup": "number"},
@@ -708,7 +810,7 @@ class TestTopgradeAndSnapperSession(unittest.TestCase):
                     "--input-json",
                     str(t2_json),
                     "--session-id",
-                    "topgrade:4242:100",
+                    "paru:4242:100",
                     "--state-file",
                     str(state_file),
                     "--snapper-bin",
@@ -736,7 +838,7 @@ class TestTopgradeAndSnapperSession(unittest.TestCase):
                     "--input-json",
                     str(t3_json),
                     "--session-id",
-                    "topgrade:4242:100",
+                    "paru:4242:100",
                     "--state-file",
                     str(state_file),
                     "--dry-run",
@@ -1532,14 +1634,15 @@ class TestBootstrapAndHostSafetyHardening(unittest.TestCase):
             mock_run.assert_not_called()
 
         # 3. Declining final confirmation [s/N] aborts with rc=130 without calling archinstall
+        args_notui = mod.parse_args(["--config", str(REPO / "user_configuration.json"), "--dry-run", "--skip-net-check", "--no-tui"])
         with (
             mock.patch.object(mod, "ensure_interactive_tty"),
             mock.patch.object(mod, "list_candidate_disks", return_value=fake_disks),
-            mock.patch("builtins.input", side_effect=["1", "nvme0n1", "awerkori", "n"]),
+            mock.patch("builtins.input", side_effect=["1", "nvme0n1", "awerkori", "", "", "", "", "n"]),
             mock.patch.object(mod.getpass, "getpass", side_effect=["SecretPass123!", "SecretPass123!"]),
             mock.patch.object(mod.subprocess, "run") as mock_run2,
         ):
-            rc2 = mod.interactive_main(args)
+            rc2 = mod.interactive_main(args_notui)
             self.assertEqual(rc2, 130)
             mock_run2.assert_not_called()
 
@@ -1598,7 +1701,7 @@ class TestSnapperConcurrencyAndEdgeCases(unittest.TestCase):
             root = Path(td)
             state_file = root / "session.json"
             state_file.write_text(
-                json.dumps({"session_id": "topgrade:99:1", "anchor_pre": 7, "latest_post": 8}),
+                json.dumps({"session_id": "paru:99:1", "anchor_pre": 7, "latest_post": 8}),
                 encoding="utf-8",
             )
             log_file = root / "snapper.log"
@@ -1633,7 +1736,7 @@ class TestSnapperConcurrencyAndEdgeCases(unittest.TestCase):
                     "--input-json",
                     str(in_json),
                     "--session-id",
-                    "topgrade:99:1",
+                    "paru:99:1",
                     "--state-file",
                     str(state_file),
                     "--snapper-bin",
@@ -1663,7 +1766,7 @@ class TestSnapperConcurrencyAndEdgeCases(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             state_file = root / "state.json"
-            initial_state = json.dumps({"session_id": "topgrade:1:1", "anchor_pre": 5, "latest_post": 6})
+            initial_state = json.dumps({"session_id": "paru:1:1", "anchor_pre": 5, "latest_post": 6})
             state_file.write_text(initial_state, encoding="utf-8")
             snap_log = root / "snapper.log"
             mock_snapper = root / "mock-snapper"
@@ -2320,7 +2423,7 @@ class TestDocumentationAndManifestIntegrity(unittest.TestCase):
                 "removable": False,
                 "mounts": [],
             }
-            answers = iter(["1", "vda", "noxdev", "s"])
+            answers = iter(["1", "vda", "noxdev", "", "", "", "", "s"])
 
             def fake_run(cmd, *args, **kwargs):
                 cur_umask = os.umask(0o022)
@@ -2347,6 +2450,7 @@ class TestDocumentationAndManifestIntegrity(unittest.TestCase):
                         "--payload-sha256",
                         payload_sha,
                         "--skip-net-check",
+                        "--no-tui",
                     ]
                 )
                 with (
@@ -2775,6 +2879,11 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         "user_configuration.json": "9cb32121cb9a87b54b7c07749a92d3b8cb6cffcf6e4dadc502f3fa9a3da3a867",
         "payload": "52008f9c454c8b39c91d6e51b3546f6a76546f021c3c6a0850dc7a55d5bf92b2",
     }
+    V102_FROZEN = {
+        "nox-install.py": "6d0bf5a220badb5c67d057d7ae81947ff90fca6011c4de4b7a2f442bf8042ddf",
+        "user_configuration.json": "c7c27cbb719d2dce415c68b2c1926fcafd4656045cfe966ebb3331fb2ffe8775",
+        "payload": "723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774",
+    }
 
     def test_relative_markdown_links_and_images_resolve(self) -> None:
         import re
@@ -2848,13 +2957,13 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         comp_doc = (REPO / "docs/INSTALLED-COMPONENTS.md").read_text(encoding="utf-8")
         rel_manifest = json.loads((REPO / "manifests/release.json").read_text(encoding="utf-8"))
 
-        # README must expose only ONE bash install block, targeting published Latest (v1.0.2) on Awerkori/nox-arch-install
+        # README must expose only ONE bash install block, targeting current release v1.1.0 on Awerkori/nox-arch-install
         bash_blocks = re.findall(r"```bash\n(.*?)```", readme, flags=re.S)
         self.assertEqual(len(bash_blocks), 1, "README.md must contain exactly ONE primary live bash install block")
         cmd = bash_blocks[0]
-        self.assertIn("https://github.com/Awerkori/nox-arch-install/releases/download/v1.0.2/nox-install.py", cmd)
+        self.assertIn("https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-install.py", cmd)
         self.assertIn(rel_manifest["bootstrap_sha256"], cmd)
-        self.assertIn("https://github.com/Awerkori/nox-arch-install/releases/download/v1.0.2/user_configuration.json", cmd)
+        self.assertIn("https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/user_configuration.json", cmd)
         self.assertIn(rel_manifest["config_sha256"], cmd)
         self.assertIn("mktemp -d", cmd)
         self.assertIn("trap ", cmd)
@@ -2863,21 +2972,25 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         self.assertNotIn("/tmp/nox-cfg.json", cmd)
         self.assertNotIn("releases/download/v1.0.0", cmd)
         self.assertNotIn("releases/download/v1.0.1", cmd)
+        self.assertNotIn("releases/download/v1.0.2", cmd)
         self.assertNotIn("Awerkori/arch-install", cmd)
         self.assertNotIn("/refs/heads/main", cmd)
         self.assertNotIn("/main/", cmd)
 
-        # Destructive warning before command, dynamic CI badge, and accurate interactive steps (4 numbered + final confirmation)
+        # Destructive warning before command, dynamic CI badge, and accurate prose guards
         self.assertLess(readme.index("AVISO DESTRUTIVO"), readme.index("```bash"))
         self.assertIn("actions/workflows/ci.yml/badge.svg", readme)
         self.assertIn("Awerkori/nox-arch-install/actions/workflows/ci.yml", readme)
+        self.assertIn("RELEASE-NOTES-v1.1.0.md", readme)
+        self.assertIn("BOOTLOADER-ROADMAP.md", readme)
         self.assertNotIn("5 etapas", readme.lower())
         self.assertNotIn("5 confirmações", readme.lower())
         self.assertNotIn("5 etapas", install_doc.lower())
         self.assertNotIn("rollback automático", readme.lower())
         self.assertIn("mktemp -d", install_doc)
 
-        # Must advertise published v1.0.2 as Latest while preserving v1.0.1/v1.0.0 history
+        # Must advertise v1.1.0 while preserving v1.0.2/v1.0.1/v1.0.0 history
+        self.assertIn("v1.1.0", readme)
         self.assertIn("v1.0.2", readme)
         self.assertIn("v1.0.1", readme)
         self.assertIn("v1.0.0", readme)
@@ -2886,12 +2999,15 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         self.assertNotIn("Awerkori/arch-install", install_doc)
         self.assertNotIn("Awerkori/arch-install", comp_doc)
 
-        # INSTALLATION.md must carry v1.0.2 primary hashes & URLs plus v1.0.1 and v1.0.0 historical references
+        # INSTALLATION.md must carry v1.1.0 primary hashes & URLs plus v1.0.2, v1.0.1 and v1.0.0 historical references
         self.assertIn(rel_manifest["bootstrap_sha256"], install_doc)
         self.assertIn(rel_manifest["config_sha256"], install_doc)
         self.assertIn(rel_manifest["payload_sha256"], install_doc)
-        self.assertIn("releases/download/v1.0.2/nox-install.py", install_doc)
-        self.assertIn("releases/download/v1.0.2/user_configuration.json", install_doc)
+        self.assertIn("releases/download/v1.1.0/nox-install.py", install_doc)
+        self.assertIn("releases/download/v1.1.0/user_configuration.json", install_doc)
+        self.assertIn(self.V102_FROZEN["nox-install.py"], install_doc)
+        self.assertIn(self.V102_FROZEN["user_configuration.json"], install_doc)
+        self.assertIn(self.V102_FROZEN["payload"], install_doc)
         self.assertIn(self.V101_FROZEN["nox-install.py"], install_doc)
         self.assertIn(self.V101_FROZEN["user_configuration.json"], install_doc)
         self.assertIn(self.V101_FROZEN["payload"], install_doc)
@@ -2913,6 +3029,7 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         self.assertIn(rel_manifest["config_sha256"], audit_doc)
         self.assertIn(self.V100_FROZEN["payload"], comp_doc)
         self.assertIn(self.V101_FROZEN["payload"], comp_doc)
+        self.assertIn(self.V102_FROZEN["payload"], comp_doc)
         self.assertIn(rel_manifest["payload_sha256"], comp_doc)
         self.assertIn("discord-game-presence", comp_doc)
 
@@ -3103,6 +3220,235 @@ class TestAurAndDiscordGamePresenceContracts(unittest.TestCase):
             )
             self.assertNotEqual(bad_res.returncode, 0)
             self.assertIn("WantedBy invalido", bad_res.stderr)
+
+
+class TestInstallerV110Enhancements(unittest.TestCase):
+    def test_hostname_locale_timezone_and_keyboard_validators(self) -> None:
+        mod = TestTrustChainHardening._load_nox_install()
+
+        self.assertTrue(mod.validate_hostname("Nox-Device-PC")[0])
+        self.assertTrue(mod.validate_hostname("workstation-01")[0])
+        self.assertFalse(mod.validate_hostname("")[0])
+        self.assertFalse(mod.validate_hostname("localhost")[0])
+        self.assertFalse(mod.validate_hostname("-badhost")[0])
+
+        self.assertTrue(mod.validate_locale("en_CA.UTF-8")[0])
+        self.assertTrue(mod.validate_locale("pt_BR.UTF-8")[0])
+        self.assertFalse(mod.validate_locale("invalid_loc")[0])
+
+        with tempfile.TemporaryDirectory() as td:
+            zi = Path(td)
+            (zi / "America").mkdir()
+            (zi / "America/Sao_Paulo").write_text("TZif", encoding="utf-8")
+            self.assertTrue(mod.validate_timezone("America/Sao_Paulo", zoneinfo_dir=zi)[0])
+            self.assertFalse(mod.validate_timezone("America/NonExistent", zoneinfo_dir=zi)[0])
+            self.assertFalse(mod.validate_timezone("../etc/passwd", zoneinfo_dir=zi)[0])
+
+        kb = mod.resolve_keyboard_choice("br-abnt2")
+        self.assertEqual((kb["vconsole"], kb["xkb_layout"], kb["xkb_variant"]), ("br-abnt2", "br", "abnt2"))
+
+    def test_build_final_configs_custom_choices_and_bootloader_guard(self) -> None:
+        import base64
+
+        mod = TestTrustChainHardening._load_nox_install()
+        base_cfg = json.loads((REPO / "user_configuration.json").read_text(encoding="utf-8"))
+        disk = {"name": "vda", "path": "/dev/vda", "size_bytes": 60 * 1024**3}
+
+        cfg, _creds = mod.build_final_configs(
+            base_cfg,
+            disk,
+            "noxuser",
+            "$6$salt$hash",
+            hostname="My-Nox-Box",
+            locale="pt_BR.UTF-8",
+            keyboard_preset="br-abnt2",
+            timezone="America/Manaus",
+            cpu_profile="generic-v4",
+            bootloader="Limine",
+        )
+        self.assertEqual(cfg["hostname"], "My-Nox-Box")
+        self.assertEqual(cfg["timezone"], "America/Manaus")
+        self.assertEqual(cfg["locale_config"]["sys_lang"], "pt_BR.UTF-8")
+        self.assertEqual(cfg["locale_config"]["kb_layout"], "br-abnt2")
+        self.assertEqual(cfg["bootloader_config"]["bootloader"], "Limine")
+
+        cmd = cfg["custom_commands"][0]
+        self.assertIn("--profile generic-v4", cmd)
+        self.assertIn("/etc/nox-archinstall/install-choices.json", cmd)
+        b64_match = cmd.split("printf '%s' '", 1)[1].split("'", 1)[0]
+        decoded = json.loads(base64.b64decode(b64_match).decode("utf-8"))
+        self.assertEqual(decoded["hostname"], "My-Nox-Box")
+        self.assertEqual(decoded["xkb_layout"], "br")
+        self.assertEqual(decoded["xkb_variant"], "abnt2")
+
+        # Validate payload extraction still works after injection
+        url, sha = mod.extract_payload_spec(cfg)
+        self.assertTrue(url.startswith("https://"))
+        self.assertEqual(len(sha), 64)
+
+        with self.assertRaises(ValueError):
+            mod.build_final_configs(base_cfg, disk, "noxuser", "$6$s$h", bootloader="GRUB")
+
+    def test_error_classification_resume_and_no_color_fallback(self) -> None:
+        mod = TestTrustChainHardening._load_nox_install()
+
+        self.assertEqual(mod.classify_install_error("error: failed retrieving file 'core.db': Could not resolve host")[0], "rede_mirror")
+        self.assertEqual(mod.classify_install_error("error: linux-cachyos: signature from X is invalid or corrupted package (PGP signature)")[0], "assinatura_gpg")
+        self.assertEqual(mod.classify_install_error("error: installing x breaks dependency y")[0], "dependencia_abi")
+        self.assertEqual(mod.classify_install_error("error: target not found: foo-bar")[0], "pacote_indisponivel")
+        self.assertEqual(mod.classify_install_error("cp: error writing: No space left on device")[0], "disco_espaco")
+        # Benign pacman keyring line earlier in log must NEVER mask real boot/secureboot failure
+        benign_plus_sb = (
+            "gpg: Generating pacman keyring master key...\n"
+            "[FAIL] Stage 4/5 (Firmware Status): UNKNOWN — sbctl status --json failed\n"
+            "[ERROR] Falha na verificacao de assinatura/checksum Limine+sbctl via nox-secureboot-verify\n"
+        )
+        self.assertEqual(mod.classify_install_error(benign_plus_sb)[0], "boot_secureboot")
+
+        with tempfile.TemporaryDirectory() as td:
+            mnt = Path(td)
+            self.assertIsNone(mod.detect_resumable_target(mnt))
+            (mnt / "var/lib/nox-archinstall/payload").mkdir(parents=True)
+            (mnt / "var/lib/nox-archinstall/payload/install.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+            (mnt / "var/lib/nox-archinstall/stages").mkdir(parents=True)
+            (mnt / "var/lib/nox-archinstall/stages/00-preflight.done").write_text("{}", encoding="utf-8")
+            res = mod.detect_resumable_target(mnt)
+            assert res is not None
+            self.assertEqual(res["done_stages"], ["00-preflight"])
+
+        plain = mod.ThemePalette(use_color=False)
+        rendered = plain.header("Titulo Teste", "Subtitulo")
+        self.assertNotIn("\033[", rendered)
+        self.assertIn("Titulo Teste", rendered)
+        self.assertTrue((REPO / "docs/BOOTLOADER-ROADMAP.md").is_file())
+
+
+class TestPeripheralsFuxiAnd8BitDo(unittest.TestCase):
+    def test_fuxi_h3_power_udev_and_wireplumber_mic_configs(self) -> None:
+        udev_rule = (REPO / "configs/udev/99-fuxi-h3-power.rules").read_text(encoding="utf-8")
+        self.assertIn('ATTR{idVendor}=="040b"', udev_rule)
+        self.assertIn('ATTR{idProduct}=="0897"', udev_rule)
+        self.assertIn('ATTR{power/control}="on"', udev_rule)
+        self.assertEqual(len([l for l in udev_rule.splitlines() if l.strip() and not l.strip().startswith("#")]), 1)
+
+        wp_conf = (REPO / "configs/wireplumber/99-fuxi-h3-mic.conf").read_text(encoding="utf-8")
+        self.assertIn("monitor.alsa.rules", wp_conf)
+        self.assertIn("alsa_input.usb-XiiSound_Technology_Corporation_Fuxi-H3-00.mono-fallback", wp_conf)
+        self.assertIn("session.suspend-timeout-seconds = 0", wp_conf)
+
+        audio_sh = (REPO / "scripts/52-audio.sh").read_text(encoding="utf-8")
+        self.assertIn("99-fuxi-h3-power.rules", audio_sh)
+        self.assertIn("99-fuxi-h3-mic.conf", audio_sh)
+
+    def test_8bitdo_u2w_udev_rules_and_restrictions(self) -> None:
+        u2w_rule = (REPO / "configs/udev/71-8bitdo-u2w.rules").read_text(encoding="utf-8")
+        self.assertIn('ATTRS{idProduct}=="6012"', u2w_rule)
+        self.assertIn('ATTRS{idVendor}=="2dc8"', u2w_rule)
+        self.assertIn('KERNELS=="*2DC8:6012*"', u2w_rule)
+        self.assertIn('MODE="0660"', u2w_rule)
+        self.assertIn('TAG+="uaccess"', u2w_rule)
+        self.assertNotIn("0666", u2w_rule)
+
+        input_sh = (REPO / "scripts/51-input-displays.sh").read_text(encoding="utf-8")
+        self.assertIn("71-8bitdo-u2w.rules", input_sh)
+
+        hw = json.loads((REPO / "profiles/hardware.json").read_text(encoding="utf-8"))
+        gp = hw["peripherals"]["gamepad_8bitdo_u2w"]
+        self.assertEqual(gp["dinput_product_id"], "6012")
+        self.assertEqual(gp["xinput_product_id"], "310b")
+        self.assertEqual(gp["receiver_idle_product_id"], "6013")
+
+
+class TestSmartNoctaliaLauncherFilter(unittest.TestCase):
+    @staticmethod
+    def _load_filter():
+        loader = importlib.machinery.SourceFileLoader(
+            "nox_launcher_filter", str(REPO / "configs/bin/nox-launcher-filter")
+        )
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_smart_classification_user_overrides_and_normal_search_isolation(self) -> None:
+        import tomllib
+
+        mod = self._load_filter()
+        launcher_toml = tomllib.loads((REPO / "configs/noctalia/nox-launcher.toml").read_text(encoding="utf-8"))
+        self.assertEqual(launcher_toml["shell"]["launcher"]["dmenu"]["entry"]["system-tools"]["global"], False)
+        self.assertTrue((REPO / "configs/systemd/nox-launcher-filter.path").is_file())
+        self.assertTrue((REPO / "configs/systemd/nox-launcher-filter.service").is_file())
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            sys_dir = root / "sys"
+            usr_dir = root / "usr"
+            policy = root / "launcher-policy.toml"
+            sys_dir.mkdir()
+            usr_dir.mkdir()
+
+            # Conventional desktop apps -> MUST remain visible
+            (sys_dir / "firefox.desktop").write_text("[Desktop Entry]\nName=Firefox\nExec=firefox %u\nType=Application\n", encoding="utf-8")
+            (sys_dir / "code-oss.desktop").write_text("[Desktop Entry]\nName=Code - OSS\nExec=code-oss\nCategories=Development;IDE;\nType=Application\n", encoding="utf-8")
+            (sys_dir / "org.openrgb.OpenRGB.desktop").write_text("[Desktop Entry]\nName=OpenRGB\nExec=openrgb\nCategories=Utility;\nType=Application\n", encoding="utf-8")
+            (sys_dir / "Waydroid.desktop").write_text("[Desktop Entry]\nName=Waydroid\nExec=waydroid\nCategories=X-WayDroid-App;Utility;\nType=Application\n", encoding="utf-8")
+            (sys_dir / "steam.desktop").write_text("[Desktop Entry]\nName=Steam\nExec=/usr/bin/steam %U\nCategories=Game;\nType=Application\n", encoding="utf-8")
+            (sys_dir / "scrcpy.desktop").write_text("[Desktop Entry]\nName=scrcpy\nExec=scrcpy\nTerminal=false\nType=Application\n", encoding="utf-8")
+
+            # Technical / Java / console duplicate / ZAP -> MUST be hidden via non-destructive overlay
+            (sys_dir / "jconsole-java21-openjdk.desktop").write_text("[Desktop Entry]\nName=OpenJDK Java 21 Console\nExec=jconsole\nType=Application\n", encoding="utf-8")
+            (sys_dir / "jshell-java21-openjdk.desktop").write_text("[Desktop Entry]\nName=OpenJDK Java 21 Shell\nExec=jshell\nTerminal=true\nType=Application\n", encoding="utf-8")
+            (sys_dir / "scrcpy-console.desktop").write_text("[Desktop Entry]\nName=scrcpy (console)\nExec=scrcpy\nTerminal=true\nType=Application\n", encoding="utf-8")
+            (sys_dir / "zaproxy.desktop").write_text("[Desktop Entry]\nName=ZAP\nExec=zaproxy\nType=Application\n", encoding="utf-8")
+            (sys_dir / "btop.desktop").write_text("[Desktop Entry]\nName=btop++\nExec=btop\nTerminal=true\nType=Application\n", encoding="utf-8")
+
+            # Post-install user entries: Steam games + Waydroid Android apps + new conventional app
+            (usr_dir / "Undertale.desktop").write_text("[Desktop Entry]\nName=Undertale\nComment=Play this game on Steam\nExec=steam steam://rungameid/391540\nType=Application\n", encoding="utf-8")
+            (usr_dir / "waydroid.app.mihon.desktop").write_text("[Desktop Entry]\nName=Mihon\nExec=waydroid app launch app.mihon\nCategories=X-WayDroid-App;\nType=Application\n", encoding="utf-8")
+            (usr_dir / "f75-studio.desktop").write_text("[Desktop Entry]\nName=F75 Studio\nExec=/opt/F75.AppImage\nCategories=Settings;Utility;\nType=Application\n", encoding="utf-8")
+
+            rep = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy)
+            self.assertEqual(
+                set(rep["hidden"]),
+                {
+                    "jconsole-java21-openjdk.desktop",
+                    "jshell-java21-openjdk.desktop",
+                    "scrcpy-console.desktop",
+                    "zaproxy.desktop",
+                    "btop.desktop",
+                    "Undertale.desktop",
+                    "waydroid.app.mihon.desktop",
+                },
+            )
+            for visible_sys in ("firefox.desktop", "code-oss.desktop", "org.openrgb.OpenRGB.desktop", "Waydroid.desktop", "steam.desktop", "scrcpy.desktop"):
+                self.assertFalse((usr_dir / visible_sys).exists(), f"{visible_sys} should remain visible")
+            self.assertNotIn("NoDisplay=true", (usr_dir / "f75-studio.desktop").read_text(encoding="utf-8"))
+
+            # Idempotent second run writes nothing
+            rep2 = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy)
+            self.assertEqual(rep2["hidden"], [])
+            self.assertEqual(rep2["restored"], [])
+
+            # User policy exception: allow Undertale.desktop and btop.desktop back
+            mod._update_policy_list(policy, "Undertale.desktop", "allow")
+            mod._update_policy_list(policy, "btop.desktop", "allow")
+            rep3 = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy)
+            self.assertIn("Undertale.desktop", rep3["restored"])
+            self.assertIn("btop.desktop", rep3["restored"])
+            self.assertFalse((usr_dir / "btop.desktop").exists())
+            self.assertIn("NoDisplay=false", (usr_dir / "Undertale.desktop").read_text(encoding="utf-8"))
+
+            # /tools listing must never include Steam games or Waydroid Android apps
+            tools_res = subprocess.run(
+                ["python3", str(REPO / "configs/bin/nox-system-tools-list"), "--user-dir", str(usr_dir), "--sys-dir", str(sys_dir)],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertNotIn("Undertale", tools_res.stdout)
+            self.assertNotIn("Mihon", tools_res.stdout)
+
 
 
 
