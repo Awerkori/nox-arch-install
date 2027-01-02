@@ -19,7 +19,11 @@ fi
 SBCTL_BIN="${NOX_SBCTL_BIN:-sbctl}"
 
 [[ -d /sys/firmware/efi || "${NOX_FORCE_EFI_HOOK:-0}" == "1" ]] || exit 0
-[[ -f "$LIMINE_CONF" && -f "$SRC_EFI" ]] || exit 0
+[[ -f "$LIMINE_CONF" ]] || exit 0
+if [[ ! -f "$SRC_EFI" ]]; then
+  echo "95-nox-sbctl-fallback: ERRO CRITICO — fonte EFI ausente ($SRC_EFI) com $LIMINE_CONF presente." >&2
+  exit 1
+fi
 command -v "$SBCTL_BIN" >/dev/null 2>&1 || exit 0
 command -v limine >/dev/null 2>&1 || exit 0
 
@@ -63,9 +67,9 @@ while IFS= read -r kfile; do
   [[ -n "$kfile" && -f "$kfile" ]] || continue
   [[ "$kfile" == *linux-cachyos-eac* ]] && continue
   if ! grep -q 'is signed' < <("$SBCTL_BIN" verify "$kfile" 2>/dev/null); then
-    "$SBCTL_BIN" sign "$kfile" >/dev/null || true
+    "$SBCTL_BIN" sign "$kfile" >/dev/null
   fi
-done < <(find "$ESP" -maxdepth 3 -type f -name 'vmlinuz*' 2>/dev/null | sort)
+done < <(find "$ESP" -maxdepth 5 -type f -name 'vmlinuz*' 2>/dev/null | sort)
 
 sync -f "$FALLBACK_EFI" 2>/dev/null || sync
 if [[ "${NOX_PRESERVE_DIRTY_MARKER:-0}" != "1" ]]; then

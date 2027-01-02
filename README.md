@@ -93,8 +93,8 @@ curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-
 
 - **Hardware-alvo específico:** exige CPU **`x86-64-v4`** (AMD Zen 4 / Zen 5) e **UEFI 64 bits**; calibrado para **MSI PRO B650M-P (`MS-7E27`)**, **Ryzen 5 7500F**, **Radeon RX 9060 XT**, **Intel AX210** e monitores Samsung Odyssey G5 (`DP-1`) + AOC 24B35 (`HDMI-A-1`).
 - **ISO homologada:** validado sobre a ISO oficial do Arch Linux com **`archinstall 4.5`** (`archlinux-x86_64.iso`).
-- **Validação física pendente:** toda a validação ponta a ponta da `v1.2.0` foi executada em VM QEMU/KVM OVMF (`ISO → Boot 1 → Boot 2`); verificações presenciais no hardware físico (`RX 9060 XT`, captura de tela nativa com EGL de hardware, taxas reais `165 Hz`/`100 Hz`, HDR/VRR, `AX210`, dongle `Fuxi H3`, botões extras/giroscópio do `8BitDo Ultimate 2 Wireless`, `AULA F75`, desempenho real de jogos e política `FQ0001`/EAC com TPM 2.0 na BIOS) seguem documentadas em [`docs/POST_INSTALL_CHECKS.md`](docs/POST_INSTALL_CHECKS.md).
-- **Modelo de confiança:** sem chave PGP pré-instalada na ISO oficial do Arch Linux, a cadeia apoia-se na tag imutável `v1.2.0`, HTTPS estrito e verificação SHA-256 em cada estágio.
+- **Validação física pendente:** toda a validação ponta a ponta da `v1.2.1` foi executada em VMs QEMU/KVM OVMF (`6 GiB` e `12 GiB`, `ISO → Boot 1 → Boot 2 → Rollback/Update`); verificações presenciais no hardware físico (`RX 9060 XT`, captura de tela nativa com EGL de hardware, decodificação VA-API do `mpvpaper`, taxas reais `165 Hz`/`100 Hz`, HDR/VRR, `AX210`, dongle `Fuxi H3`, botões extras/giroscópio do `8BitDo Ultimate 2 Wireless`, `AULA F75`, desempenho real de jogos e política `FQ0001`/EAC com TPM 2.0 na BIOS) seguem documentadas em [`docs/POST_INSTALL_CHECKS.md`](docs/POST_INSTALL_CHECKS.md).
+- **Modelo de confiança:** sem chave PGP pré-instalada na ISO oficial do Arch Linux, a cadeia apoia-se na tag imutável `v1.2.1`, HTTPS estrito e verificação SHA-256 em cada estágio.
 
 ---
 

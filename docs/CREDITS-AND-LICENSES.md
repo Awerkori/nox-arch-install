@@ -1,4 +1,4 @@
-# Créditos, Atribuições e Licenças — Nox Archinstall (`v1.2.0`)
+# Créditos, Atribuições e Licenças — Nox Archinstall (`v1.2.1`)
 
 O **Nox Archinstall (Project Nox)** é um projeto pessoal de automação e configuração que integra diversos softwares livres e projetos de código aberto da comunidade Linux. Este documento distingue claramente o que faz parte da automação própria deste repositório e o que pertence aos respectivos projetos upstream.
 
@@ -9,7 +9,7 @@ O **Nox Archinstall (Project Nox)** é um projeto pessoal de automação e confi
 Os scripts de instalação, assistente de bootstrap, hooks de integridade, wrappers de recuperação, plugins Luau locais, geradores de identidade visual e arquivos de configuração próprios deste repositório são licenciados sob a **[GNU Affero General Public License v3.0 (AGPL-3.0)](../LICENSE)**:
 
 - **Assistente e Bootstrap:** `bootstrap/nox-install.py`, `bootstrap/nox-bootstrap.sh`, `install.sh` e `scripts/build-release.sh`.
-- **Pipeline de Instalação (`00..90`):** `scripts/00-preflight.sh` a `scripts/90-first-boot.sh` e bibliotecas `scripts/lib/common.sh` e `scripts/lib/aur.sh`.
+- **Pipeline de Instalação (`00..90`):** `scripts/00-preflight.sh` a `scripts/90-first-boot.sh` e bibliotecas `scripts/lib/common.sh`, `scripts/lib/aur.sh` e `scripts/lib/hw-detect.sh`.
 - **Helpers, Plugins e Serviços do Sistema:**
   - `configs/bin/nox-pollen-ctl` (status, atualização via `paru` e rollback reproduzível do `pollen-git` para o commit homologado).
   - `configs/bin/nox-pollen-layout` (sincronização de layout, monitores e IPC do `mpvpaper` no Pollen Desktop).
@@ -19,7 +19,8 @@ Os scripts de instalação, assistente de bootstrap, hooks de integridade, wrapp
   - `configs/bin/nox-secureboot-enroll` e `configs/bin/nox-secureboot-verify` (wrappers auditáveis para `sbctl`).
   - `configs/bin/nox-fuxi-h3-fix` e `configs/udev/71-8bitdo-u2w.rules` (estabilidade do receptor USB/microfone Havit Fuxi H3 e acesso `uaccess` em modo DInput ao controle 8BitDo Ultimate 2 Wireless).
   - `configs/bin/nox-snapper-cleanup` (consolidação de snapshots `PRE`/`POST` em execuções `pacman` e multi-transação `paru`).
-  - `configs/bin/nox-fastfetch`, `configs/bin/nox-launcher-filter`, `configs/bin/nox-system-tools-list` e `configs/bin/nox-system-tools-launch`.
+  - `configs/bin/nox-fastfetch`, `configs/bin/nox-launcher-filter`, `configs/bin/nox-system-tools-list`, `configs/bin/nox-system-tools-launch` e `configs/bin/nox-gamemode-hook`.
+  - `configs/pollen/nox-notifications.toml`, `configs/luciole/settings.toml`, `configs/network/99-nox-dns.conf` e regras udev adaptativas (`65-nox-io.rules`, `70-nox-input-power.rules`, `80-nox-r8169-eee.rules`, `85-nox-fuxi-h3.rules`).
 - **Assets Visuais Personalizados (`Obsidian Purple`):**
   - Wallpapers estáticos e animados gerados programaticamente por `tools/generate_nox_visuals.py` e `tools/generate_braille_logo.py` (`configs/wallpapers/nox-g5-runtime.webm`, `nox-aoc-runtime.webm`, `nox-g5.png`, `nox-aoc.png`, `nox-greeter.png`, `nox-lockscreen.png`, `nox-limine.png`, `obsidian-purple.png`, `configs/icons/nox-lockscreen-emblem.gif`, `nox-emblem.png` e `emblema-mestre-1254.png`).
 

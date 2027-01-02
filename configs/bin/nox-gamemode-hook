@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# GameMode lifecycle hook for Project Nox (Pollen Desktop + scx_loader).
+# Pauses animated mpvpaper wallpaper and switches sched_ext to gaming mode while a game runs;
+# restores wallpaper and prior scx_loader mode when the game exits.
+set -Eeuo pipefail
+
+ACTION="${1:-}"
+STATE_FILE="${XDG_RUNTIME_DIR:-/tmp}/nox-gamemode-scx.state"
+
+_dispatch_mpvpaper() {
+  local verb="$1"
+  if command -v pollen-msg >/dev/null 2>&1 && [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
+    pollen-msg plugin-dispatch nox/mpvpaper:service all "$verb" >/dev/null 2>&1 || true
+  fi
+}
+
+case "$ACTION" in
+  start)
+    _dispatch_mpvpaper pause
+    if command -v scxctl >/dev/null 2>&1; then
+      cur_mode="$(scxctl get 2>/dev/null | sed -n 's/.*mode[[:space:]]*[:=][[:space:]]*\([A-Za-z]*\).*/\1/p' | head -n1 || true)"
+      if [[ -n "$cur_mode" && "${cur_mode,,}" != "gaming" ]]; then
+        printf '%s\n' "${cur_mode,,}" >"$STATE_FILE"
+        scxctl switch --mode gaming >/dev/null 2>&1 || true
+      fi
+    fi
+    ;;
+  end)
+    _dispatch_mpvpaper resume
+    if [[ -f "$STATE_FILE" ]] && command -v scxctl >/dev/null 2>&1; then
+      prev_mode="$(tr -d '[:space:]' <"$STATE_FILE" 2>/dev/null || true)"
+      rm -f "$STATE_FILE"
+      if [[ -n "$prev_mode" && "$prev_mode" != "gaming" ]]; then
+        scxctl switch --mode "$prev_mode" >/dev/null 2>&1 || true
+      fi
+    fi
+    ;;
+  *)
+    echo "Uso: nox-gamemode-hook <start|end>" >&2
+    exit 2
+    ;;
+esac

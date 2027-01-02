@@ -2,6 +2,7 @@
 # Stage 52: PipeWire, WirePlumber, Bluetooth, and dynamic Fuxi H3 helper.
 set -Eeuo pipefail
 source "${NOX_ROOT}/scripts/lib/common.sh"
+source "${NOX_ROOT}/scripts/lib/hw-detect.sh"
 
 nox_assert_target_context
 if $NOX_DRY_RUN; then
@@ -31,36 +32,89 @@ if pacman -Qq hushmic-bin >/dev/null 2>&1; then
   pacman -Rns --noconfirm hushmic-bin || true
 fi
 
-# Enable Bluetooth service & tune BlueZ reconnection/fast-connect cleanly
+# Enable Bluetooth service & tune BlueZ reconnection/fast-connect under the proper [General]/[Policy] sections
 systemctl enable bluetooth.service
 if [[ -f /etc/bluetooth/main.conf ]]; then
   python3 - /etc/bluetooth/main.conf <<'PY'
 import os, re, sys
 p = sys.argv[1]
 lines = open(p, "r", encoding="utf-8").read().splitlines()
-desired = {
-    "FastConnectable": "true",
-    "AutoEnable": "true",
-    "ReconnectAttempts": "7",
+desired_by_sec = {
+    "General": {"FastConnectable": "true"},
+    "Policy": {"AutoEnable": "true", "ReconnectAttempts": "7"},
 }
-out, seen = [], set()
+all_keys = {k: (sec, val) for sec, kv in desired_by_sec.items() for k, val in kv.items()}
+seen = set()
+out = []
+cur_sec = None
+
+def flush_missing(sec):
+    if sec in desired_by_sec:
+        for k, v in desired_by_sec[sec].items():
+            if k not in seen:
+                out.append(f"{k} = {v}")
+                seen.add(k)
+
 for line in lines:
-    m = re.match(r'^\s*#?\s*(FastConnectable|AutoEnable|ReconnectAttempts)\s*=', line)
-    if m and m.group(1) in desired and m.group(1) not in seen:
-        k = m.group(1)
-        out.append(f"{k} = {desired[k]}")
-        seen.add(k)
-    else:
+    sm = re.match(r'^\s*\[([^\]]+)\]\s*$', line)
+    if sm:
+        flush_missing(cur_sec)
+        cur_sec = sm.group(1).strip()
         out.append(line)
-for k, v in desired.items():
-    if k not in seen:
-        out.append(f"{k} = {v}")
+        continue
+    m = re.match(r'^\s*#?\s*(FastConnectable|AutoEnable|ReconnectAttempts)\s*=', line)
+    if m and m.group(1) in all_keys:
+        k = m.group(1)
+        sec, val = all_keys[k]
+        if cur_sec == sec and k not in seen:
+            out.append(f"{k} = {val}")
+            seen.add(k)
+            continue
+    out.append(line)
+
+flush_missing(cur_sec)
+for sec, kv in desired_by_sec.items():
+    missing = [(k, v) for k, v in kv.items() if k not in seen]
+    if missing:
+        out.append(f"\n[{sec}]")
+        for k, v in missing:
+            out.append(f"{k} = {v}")
+            seen.add(k)
+
 tmp = p + ".nox.tmp"
 with open(tmp, "w", encoding="utf-8") as f:
     f.write("\n".join(out) + "\n")
 os.replace(tmp, p)
 PY
 fi
+
+# Adaptive PipeWire / PipeWire-Pulse low-latency clock tuning (safe quantum on VM, responsive on physical PC)
+IS_VM="$(nox_hw_get is_vm false)"
+if [[ "$IS_VM" == "true" ]]; then
+  PW_QUANTUM=512
+  PW_MIN_QUANTUM=256
+else
+  PW_QUANTUM=256
+  PW_MIN_QUANTUM=64
+fi
+install -d -m 0755 /etc/pipewire/pipewire.conf.d /etc/pipewire/pipewire-pulse.conf.d
+cat >/etc/pipewire/pipewire.conf.d/10-nox-low-latency.conf <<EOF
+context.properties = {
+    default.clock.rate          = 48000
+    default.clock.allowed-rates = [ 44100 48000 88200 96000 ]
+    default.clock.quantum       = ${PW_QUANTUM}
+    default.clock.min-quantum   = ${PW_MIN_QUANTUM}
+    default.clock.max-quantum   = 2048
+}
+EOF
+cat >/etc/pipewire/pipewire-pulse.conf.d/10-nox-pulse.conf <<EOF
+pulse.properties = {
+    pulse.min.req     = ${PW_QUANTUM}/48000
+    pulse.default.req = ${PW_QUANTUM}/48000
+    pulse.min.quantum = ${PW_QUANTUM}/48000
+}
+EOF
+chmod 0644 /etc/pipewire/pipewire.conf.d/10-nox-low-latency.conf /etc/pipewire/pipewire-pulse.conf.d/10-nox-pulse.conf
 
 # Enable PipeWire/WirePlumber user sockets globally (packaging default, ensured explicitly)
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service || true

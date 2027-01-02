@@ -126,7 +126,13 @@ def _output_dimensions(out: dict[str, Any]) -> tuple[int, int, bool]:
 
     is_g5 = any(tag in ident for tag in ("odyssey g5", "samsung"))
     is_aoc = any(tag in ident for tag in ("24b35", "aoc"))
-    is_portrait = False if is_g5 else (height > width or is_aoc)
+    has_explicit_transform = "transform" in out and str(out.get("transform", "")).strip() != ""
+    if is_g5:
+        is_portrait = False
+    elif has_explicit_transform:
+        is_portrait = height > width
+    else:
+        is_portrait = height > width or is_aoc
     if is_portrait and width > height:
         width, height = height, width
     return width, height, is_portrait
@@ -176,11 +182,15 @@ def main(argv: list[str]) -> int:
     else:
         u_outs = _load_outputs_from_umbriel()
         s_outs = _load_outputs_from_sysfs()
-        merged: dict[str, dict[str, Any]] = {o["name"]: o for o in s_outs if o.get("name")}
-        for o in u_outs:
-            if o.get("name"):
-                merged[o["name"]] = o
-        outputs = list(merged.values())
+        if u_outs:
+            by_name = {str(o.get("name", "")): o for o in s_outs if o.get("name")}
+            for o in u_outs:
+                nm = str(o.get("name", ""))
+                if not o.get("model") and nm in by_name and by_name[nm].get("model"):
+                    o["model"] = by_name[nm]["model"]
+            outputs = u_outs
+        else:
+            outputs = s_outs
 
     mpv_json = json.dumps(build_mpvpaper_assignments(outputs), indent=2) + "\n"
 

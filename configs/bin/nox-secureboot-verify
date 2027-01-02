@@ -122,7 +122,7 @@ while IFS= read -r kfile; do
   else
     fail "Stage 2 (Kernel Signature): ✗ unsigned kernel image: $kfile"
   fi
-done < <(find "$BOOT_MP" -maxdepth 3 -type f -name 'vmlinuz*' 2>/dev/null | sort)
+done < <(find "$BOOT_MP" -maxdepth 5 -type f -name 'vmlinuz*' 2>/dev/null | sort)
 
 # Stage 3: Limine configuration and BLAKE2B checksum verification
 if [[ -f "$LIMINE_DEFAULT" ]] &&

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shared logging, state tracking, context guards, and atomic file helpers.
 
-NOX_VERSION="1.2.0"
+NOX_VERSION="1.2.1"
 NOX_STATE_DIR="${NOX_STATE_DIR:-/var/lib/nox-archinstall}"
 NOX_LOG_DIR="${NOX_LOG_DIR:-/var/log/nox-archinstall}"
 NOX_CFG_DIR="${NOX_CFG_DIR:-/etc/nox-archinstall}"

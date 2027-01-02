@@ -1,4 +1,4 @@
-# Relatório Final de Auditoria de Engenharia, Hardening de Segurança e Homologação — Nox Archinstall (`v1.2.0` + Histórico `v1.0.1` / `v1.0.2` / `v1.1.0`)
+# Relatório Final de Auditoria de Engenharia, Hardening de Segurança e Homologação — Nox Archinstall (`v1.2.1` + Histórico `v1.0.1` / `v1.0.2` / `v1.1.0` / `v1.2.0`)
 
 > **Histórico e versões:**
 > - Pré-release [`v1.0.0-rc10`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0-rc10): preservada integralmente em [`docs/history/FINAL-AUDIT-REPORT-v1.0.0-rc10.md`](history/FINAL-AUDIT-REPORT-v1.0.0-rc10.md).
@@ -6,11 +6,44 @@
 > - Release estável publicada [`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1) ([PR #1](https://github.com/Awerkori/nox-arch-install/pull/1), commit `efc8e9018a2c4bf15ff3493af1f36d0b7eddc84a`, payload SHA-256 `52008f9c454c8b39c91d6e51b3546f6a76546f021c3c6a0850dc7a55d5bf92b2`).
 > - Release estável publicada [`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2) ([PR #3](https://github.com/Awerkori/nox-arch-install/pull/3), commit `badeda3120d107c0a43deab53c25c808cd38f1f5`) — integra `discord-game-presence` (`0.2-1`, AUR).
 > - Release estável publicada [`v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0) ([PR #5](https://github.com/Awerkori/nox-arch-install/pull/5)) — preservada integralmente em [`docs/RELEASE-NOTES-v1.1.0.md`](RELEASE-NOTES-v1.1.0.md).
-> - Release estável **`v1.2.0`** ([`docs/RELEASE-NOTES-v1.2.0.md`](RELEASE-NOTES-v1.2.0.md)): migração integral para **`Pollen Desktop`** (`pollen-git` commit `88110a43c013b7ecfbd0af9b19cd27378c9fb0e4`, `1.3.1.r1139.g88110a43c-1`), reformulação do launcher, correção de 16 defeitos reais, TUI Obsidian Purple de alto contraste, mirror `cdn77.cachyos.org`, build AUR adaptativo à RAM e homologação completa em VM QEMU/KVM OVMF.
+> - Release estável **`v1.2.0`** ([`docs/RELEASE-NOTES-v1.2.0.md`](RELEASE-NOTES-v1.2.0.md)): migração integral para **`Pollen Desktop`** (`pollen-git` commit `88110a43c013b7ecfbd0af9b19cd27378c9fb0e4`, `1.3.1.r1139.g88110a43c-1`), preservada integralmente.
+> - Release estável **`v1.2.1`** ([`docs/RELEASE-NOTES-v1.2.1.md`](RELEASE-NOTES-v1.2.1.md)): otimização global adaptativa (`hw-detect.sh`), notificações seletivas & OSD minimalista (`nox-notifications.toml`), correção definitiva do launcher (corpus sanitizado 90 entradas + teste de rajada 150 arquivos), fix `pollen-greeter`/`tmpfiles.d`, sanitizador monotônico de progresso do `archinstall 4.5`, `_ensure_resume_fstab()`, hardening do `nox-pollen-ctl` (`pollen-git` **`bdf3d3a38ce0e934a2dd4437a054a87a18befe7a`**, `1.3.1.r1142.gbdf3d3a38-1`) e homologação real em VMs QEMU/KVM OVMF (`6 GiB` e `12 GiB`).
 
 ---
 
-## 0. Homologação Vigente (`v1.2.0` — Pollen Desktop)
+## 0. Homologação Vigente (`v1.2.1` — Otimização Global, Notificações Seletivas & Hardening)
+
+### Cadeia Acíclica de Commits Imutáveis e Hashes SHA-256 (`v1.2.1` em `manifests/release.json`)
+
+| Estágio | Artefato | Commit de Origem Imutável | SHA-256 |
+|---|---|---|---|
+| **Estágio 1 (Iniciador)** | [`i`](../i) | `NOX_V121_LAUNCHER_COMMIT` | `NOX_V121_LAUNCHER_SHA256` |
+| **Estágio 2 (Bootstrap)** | [`bootstrap/nox-install.py`](../bootstrap/nox-install.py) | `NOX_V121_BOOTSTRAP_COMMIT` | `NOX_V121_BOOTSTRAP_SHA256` |
+| **Estágio 3 (Configuração)** | [`user_configuration.json`](../user_configuration.json) | `NOX_V121_CONFIG_COMMIT` | `NOX_V121_CONFIG_SHA256` |
+| **Estágio 4 (Payload)** | `nox-archinstall-payload-v1.2.1.tar.gz` | `NOX_V121_CONFIG_COMMIT` | `NOX_V121_PAYLOAD_SHA256` |
+| **Arquivo `.sha256`** | `nox-archinstall-payload-v1.2.1.tar.gz.sha256` | `—` | `NOX_V121_PAYLOAD_SHAFILE_SHA256` |
+
+### Comparativo Real em VM Limpa (`6 GiB` RAM / `4 vCPU`, desktop ativo)
+
+| Critério | `v1.2.0` (Baseline) | `v1.2.1` (Pollen `bdf3d3a38`) | Classificação |
+|---|---:|---:|---|
+| **Boot kernel / userspace / `graphical.target`** | `1.550s` / `5.252s` / `5.248s` | **`1.089s` / `1.868s` / `1.868s`** (**-29.7% / -64.4%**) | `PASS_REAL` |
+| **RAM usada / Processos / Serviços (sys/user)** | `1302.2 MiB` / `194` (`21/11`) | **`1266.9 MiB` / `186` (`20/10`)** | `PASS_REAL` |
+| **Launcher `sync` / `toggle` / `hidden-launch`** | `180.6` / `110.2` / `187.5 ms` | **`130.4` / `41.7` / `131.6 ms`** (**-27.8% / -62.2% / -29.8%**) | `PASS_REAL` |
+| **`kitty` / `luciole` / `pollen-settings`** | `677.3` / `444.7` / `606.2 ms` | **`518.5` / `359.1` / `419.8 ms`** | `PASS_REAL` |
+| **`fio` rand4k read / write IOPS** | `442.8` / `198.1` | **`583.4` / `259.1`** (**+31.8% / +30.8%**) | `PASS_REAL` |
+| **Notificações seletivas & OSD (`DND=false`)** | Pop-ups redundantes | 7 eventos silenciados; Discord/Telegram/WhatsApp/Critical/OSD preservados | `PASS_REAL` |
+| **Launcher real + rajada 150 arquivos** | Gaps Obsidian/ZAP Flatpak | `4` apps base limpos; `jdk21`/`qt6-tools` pesquisáveis; 150 arquivos em 1 execução (`127 ms`, `14.5 MiB`) | `PASS_REAL` |
+| **Corpus sanitizado (90 entradas reais)** | N/A | `20` apps convencionais visíveis, `50` ocultos pelo Nox (`Obsidian`/`ZAP` Flatpak, Wine, Bottles, Steam, Waydroid, JDK, Qt), `16` upstream intactos | `PASS_COMPLEMENTARY` |
+| **Soak test 50 ciclos + Multi-res (`1360x768`, `1920x1080`, `1280x800`)** | N/A | `pollen_rss 268.8→273.4 MiB`, `umbriel_rss 238.5→228.6 MiB`, `0` falhas, `0` coredumps | `PASS_REAL` |
+| **Ciclo `nox-pollen-ctl` (`r1142 → r1139 → r1150 → r1142` + 3 reboots)** | Sem pin padrão | Downgrade/upgrade/rollback padrão verificados (`bdf3d3a38ce0`, plugins carregados, `0` falhas, `ROLLBACK_TMPDIR_CLEANED`) | `PASS_REAL` |
+| **Limine Snapshot Boot + Restauração Durável + Dirty Marker** | `Choice:` legado | `pacman -Syu` + `linux-cachyos` (PRE `#13`/POST `#14`), boot `Ponto de Segurança` (`overlay`, `BEFORE_TX`), restore durável (`subvol=/@`, backup `#15`, `BEFORE_TX`), fix `Choice [r/l/c]:`, `nox-limine-integrity --repair-if-dirty` limpou `.dirty` + `OK` | `PASS_REAL` |
+| **Sanitizador `archinstall 4.5` (6320 frames reais)** | Barras vazando | `0` barras vazadas, 4 fases monotônicas | `PASS_AUTOMATED` |
+| **Decodificação VA-API `mpvpaper` / `screenshot-all` EGL** | Software `virtio-vga` | `pause=true` derruba CPU de software para `0.50%`; HW decode/EGL dependem da RX 9060 XT | `HARDWARE_PHYSICAL_REQUIRED` |
+
+---
+
+## 0.1. Histórico Homologado (`v1.2.0` — Migração Pollen Desktop)
 
 ### Cadeia Acíclica de Commits Imutáveis e Hashes SHA-256 (`v1.2.0` em `manifests/release.json`)
 

@@ -161,7 +161,18 @@ try:
                 break
             os.write(sys.stdout.fileno(), chunk)
             buf = (buf + chunk)[-2048:]
-            if not sent_choice and b"Choice:" in buf:
+            if not sent_choice and b"Choice [r/l/c]:" in buf:
+                if f"Snapshot ID     : {snap_id}".encode() in buf or f"Snapshot ID: {snap_id}".encode() in buf:
+                    os.write(fd, b"r\n")
+                    sent_choice = True
+                    buf = b""
+                else:
+                    # Booted snapshot differs from user's pre-selected ID; hand control directly to user TTY
+                    sent_choice = True
+                    sent_desc = True
+                    os.write(fd, b"l\n")
+                    buf = b""
+            elif not sent_choice and b"Choice:" in buf:
                 os.write(fd, snap_id.encode() + b"\n")
                 sent_choice = True
                 buf = b""

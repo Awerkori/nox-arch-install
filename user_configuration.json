@@ -21,7 +21,7 @@
     "uki": false
   },
   "custom_commands": [
-    "bash -c 'set -Eeuo pipefail; URL=\"https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz\"; SHA=\"c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2\"; TMP=$(mktemp -d); trap \"rm -rf $TMP\" EXIT; curl --proto \"=https\" --proto-redir \"=https\" --tlsv1.2 -fsSL --retry 3 --max-time 60 \"$URL\" -o \"$TMP/p.tar.gz\"; printf \"%s  %s\\n\" \"$SHA\" \"$TMP/p.tar.gz\" | sha256sum -c -; rm -rf /var/lib/nox-archinstall/payload; mkdir -p /var/lib/nox-archinstall/payload; tar --no-same-owner --no-same-permissions -xzf \"$TMP/p.tar.gz\" --strip-components=1 -C /var/lib/nox-archinstall/payload; chmod +x /var/lib/nox-archinstall/payload/install.sh; exec /var/lib/nox-archinstall/payload/install.sh --stage target-offline'"
+    "bash -c 'set -Eeuo pipefail; URL=\"https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz\"; SHA=\"c463a509de2f14cda3fd36c3a13cea6b4d46a07cf78ae91267c644da8b4f3b15\"; TMP=$(mktemp -d); trap \"rm -rf $TMP\" EXIT; curl --proto \"=https\" --proto-redir \"=https\" --tlsv1.2 -fsSL --retry 3 --max-time 60 \"$URL\" -o \"$TMP/p.tar.gz\"; printf \"%s  %s\\n\" \"$SHA\" \"$TMP/p.tar.gz\" | sha256sum -c -; rm -rf /var/lib/nox-archinstall/payload; mkdir -p /var/lib/nox-archinstall/payload; tar --no-same-owner --no-same-permissions -xzf \"$TMP/p.tar.gz\" --strip-components=1 -C /var/lib/nox-archinstall/payload; chmod +x /var/lib/nox-archinstall/payload/install.sh; exec /var/lib/nox-archinstall/payload/install.sh --stage target-offline'"
   ],
   "hostname": "Nox-Device-PC",
   "kernels": [

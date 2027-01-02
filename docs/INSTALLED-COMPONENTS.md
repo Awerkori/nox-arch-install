@@ -1,14 +1,16 @@
-# Inventário Completo — Nox Archinstall (`v1.2.0`)
+# Inventário Completo — Nox Archinstall (`v1.2.1`)
 
-> Documento de referência das instalações e configurações automatizadas pelo **Nox Archinstall** na versão **`v1.2.0`**, com migração integral para o **Pollen Desktop** (`pollen-git`), preservando o histórico comparativo das releases imutáveis **`v1.1.0`**, **`v1.0.2`**, **`v1.0.1`** e **`v1.0.0`**.
+> Documento de referência das instalações e configurações automatizadas pelo **Nox Archinstall** na versão **`v1.2.1`** (ecossistema integrado **Pollen Desktop** / `pollen-git` com otimizações adaptativas, notificações seletivas e launcher definitivo), preservando o histórico comparativo das releases imutáveis **`v1.2.0`**, **`v1.1.0`**, **`v1.0.2`**, **`v1.0.1`** e **`v1.0.0`**.
 > Listagem completa e real de pacotes instalada disponível em [`INSTALLED-PACKAGES.tsv`](INSTALLED-PACKAGES.tsv).
 
 ## Metadados da Revisão Documentada
 
 - **Repositório:** `https://github.com/Awerkori/nox-arch-install`
-- **Versão vigente (`v1.2.0` — Release Estável):** [`releases/tag/v1.2.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.0), payload SHA-256 `c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2`, notas em [`RELEASE-NOTES-v1.2.0.md`](RELEASE-NOTES-v1.2.0.md).
-- **Pollen Desktop homologado:** `pollen-git 1.3.1.r1139.g88110a43c-1` — commit **`88110a43c013b7ecfbd0af9b19cd27378c9fb0e4`** (registrado em `/etc/nox-archinstall/pollen-homologated.env`).
+- **Versão vigente (`v1.2.1` — Release Estável):** [`releases/tag/v1.2.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.1), payload SHA-256 `NOX_V121_PAYLOAD_SHA256`, notas em [`RELEASE-NOTES-v1.2.1.md`](RELEASE-NOTES-v1.2.1.md).
+- **Pollen Desktop homologado:** `pollen-git 1.3.1.r1142.gbdf3d3a38-1` — commit **`bdf3d3a38ce0e934a2dd4437a054a87a18befe7a`** (fixado por padrão em instalações limpas; registrado em `/etc/nox-archinstall/pollen-homologated.env`).
+- **Novos artefatos `v1.2.1`:** `scripts/lib/hw-detect.sh`, `configs/pollen/nox-notifications.toml`, `configs/luciole/settings.toml`, `configs/bin/nox-gamemode-hook`, `configs/network/99-nox-dns.conf`, `configs/udev/65-nox-io.rules`, `configs/udev/70-nox-input-power.rules`, `configs/udev/80-nox-r8169-eee.rules`, `/etc/tmpfiles.d/pollen-greeter.conf` e `/etc/systemd/system/user-.slice.d/90-oom-protection.conf`.
 - **Releases anteriores preservadas:**
+  - [`v1.2.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.0) (payload SHA-256 `c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2`, notas em [`RELEASE-NOTES-v1.2.0.md`](RELEASE-NOTES-v1.2.0.md))
   - [`v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0) (payload SHA-256 `d7169aba595a483848193598dc35d7409e78c62ace35327e77caab3f3065951c`)
   - [`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2) (payload SHA-256 `723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774`)
   - [`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1) (payload SHA-256 `52008f9c454c8b39c91d6e51b3546f6a76546f021c3c6a0850dc7a55d5bf92b2`)
@@ -93,4 +95,4 @@ Na `v1.2.0`, os pacotes fragmentados legados (`umbriel`, `luciole-git`, `noctali
 - **Ativos na sessão Pollen (`static`):** `umbriel@pollen.service`, `pollen-desktop.service`, `pollen-polkit.service`.
 
 ### Helpers Próprios (`/usr/local/bin/` e `/usr/local/libexec/nox/`)
-`nox-pollen-ctl`, `nox-pollen-layout`, `nox-session-init`, `nox-display-profile`, `nox-launcher-filter`, `nox-system-tools-list`, `nox-system-tools-launch`, `nox-limine-normalize`, `nox-limine-integrity`, `nox-limine-snapper-restore`, `nox-secureboot-enroll`, `nox-secureboot-verify`, `nox-kernel-ctl`, `nox-snapper-cleanup`, `nox-fuxi-h3-fix`, `nox-first-boot`, `fastfetch`.
+`nox-pollen-ctl`, `nox-pollen-layout`, `nox-session-init`, `nox-display-profile`, `nox-gamemode-hook`, `nox-launcher-filter`, `nox-system-tools-list`, `nox-system-tools-launch`, `nox-limine-normalize`, `nox-limine-integrity`, `nox-limine-snapper-restore`, `nox-secureboot-enroll`, `nox-secureboot-verify`, `nox-kernel-ctl`, `nox-snapper-cleanup`, `nox-fuxi-h3-fix`, `nox-first-boot`, `fastfetch`.

@@ -1,10 +1,10 @@
-# Guia de Instalação Passo a Passo — Nox Archinstall (`v1.2.0`)
+# Guia de Instalação Passo a Passo — Nox Archinstall (`v1.2.1`)
 
 Este guia explica, do começo ao fim e sem exigir experiência avançada com o `archinstall`, como instalar o **Nox Archinstall (Project Nox)** com **Pollen Desktop** a partir da mídia oficial do Arch Linux mantendo verificação criptográfica de integridade em todos os estágios.
 
 O fluxo completo resume-se a:
 
-> **ISO oficial do Arch Linux → Conexão com a Internet → Comando Oficial `v1.2.0` → Assistente TUI Obsidian Purple (`Disco` → `Conta` → `Hostname` → `Idioma/Teclado/Fuso` → `Opções Adicionais` → `Resumo e Confirmação Destrutiva`) → Progresso em Tempo Real (`1/13`–`13/13`) → Reinicialização.**
+> **ISO oficial do Arch Linux → Conexão com a Internet → Comando Oficial `v1.2.1` → Assistente TUI Obsidian Purple (`Disco` → `Conta` → `Hostname` → `Idioma/Teclado/Fuso` → `Opções Adicionais` → `Resumo e Confirmação Destrutiva`) → Progresso em Tempo Real (`1/13`–`13/13`) → Reinicialização.**
 
 ---
 
@@ -17,7 +17,7 @@ A instalação do Project Nox **formatará integralmente o SSD escolhido**, recr
 - **Processador (CPU):** compatível com **`x86-64-v4`** (AMD Ryzen séries 7000/9000 — Zen 4 / Zen 5). O instalador verifica esse requisito automaticamente na etapa `00-preflight` porque utiliza os repositórios otimizados `cachyos-znver4`.
 - **Modo de inicialização da placa-mãe:** **UEFI 64 bits** (modo CSM / Legacy BIOS desativado).
 - **Espaço livre no SSD de destino:** mínimo técnico de **20 GiB** (recomendado **64 GiB ou mais**; em máquinas físicas com `>= 24 GiB` de RAM e disco amplo, o instalador dimensiona o swapfile Btrfs de 32 GiB automaticamente).
-- **Memória RAM:** recomendado **8 GiB+** (em máquinas/VMs com `< 10 GiB` disponíveis, o instalador reduz automaticamente o paralelismo de compilação AUR e aplica `!lto` para evitar OOM ao compilar `pollen-git`).
+- **Memória RAM:** recomendado **8 GiB+** (em máquinas/VMs com `< 14 GiB` físicos disponíveis — desconsiderando swap ZRAM —, o instalador reduz automaticamente o paralelismo de compilação AUR e aplica `!lto` para evitar thrashing/OOM ao compilar `pollen-git`).
 - **Conexão ativa com a internet:** necessária durante toda a instalação para baixar os pacotes oficiais do Arch Linux, CachyOS, AUR e o payload verificado da versão.
 
 ### 1.3. ISO oficial homologada e versão do `archinstall`
@@ -61,53 +61,54 @@ Se uma lista de variáveis EFI aparecer, a ISO iniciou em modo UEFI.
 ## 3. Cadeia de Confiança e Comando Oficial de Instalação
 
 > **Estado das versões no GitHub:**
-> - **Versão atual (`v1.2.0`):** release oficial em [`releases/tag/v1.2.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.0), notas em [`RELEASE-NOTES-v1.2.0.md`](RELEASE-NOTES-v1.2.0.md) e manifesto [`manifests/release.json`](../manifests/release.json).
-> - **Releases históricas preservadas (`v1.1.0`, `v1.0.2`, `v1.0.1` e `v1.0.0`):** mantidas intactas para referência histórica.
+> - **Versão atual (`v1.2.1`):** release oficial em [`releases/tag/v1.2.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.1), notas em [`RELEASE-NOTES-v1.2.1.md`](RELEASE-NOTES-v1.2.1.md) e manifesto [`manifests/release.json`](../manifests/release.json).
+> - **Releases históricas preservadas (`v1.2.0`, `v1.1.0`, `v1.0.2`, `v1.0.1` e `v1.0.0`):** mantidas intactas para referência histórica.
 
-### Comando Curto Oficial (Recomendado) — Versão `v1.2.0`
+### Comando Curto Oficial (Recomendado) — Versão `v1.2.1`
 
 > **AVISO DESTRUTIVO:** O disco selecionado durante a instalação será **formatado integralmente** e **todos os dados existentes serão apagados permanentemente**.
 
 Na ISO oficial do Arch Linux (`root@archiso`), execute:
 
 ```bash
-curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.2.0/i | sh
+curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.2.1/i | sh
 ```
 
-O iniciador oficial [`i`](../i) (na tag imutável **`v1.2.0`**) baixa `bootstrap/nox-install.py` do commit congelado `73fa025b96ee0f6081a9121d3e177d7bf984c902` via HTTPS estrito, confere o SHA-256 `994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714`, restaura `umask 022` e inicia a TUI em `/dev/tty`, que em seguida verifica `user_configuration.json` e o payload da `v1.2.0`.
+O iniciador oficial [`i`](../i) (na tag imutável **`v1.2.1`**) baixa `bootstrap/nox-install.py` do commit congelado `NOX_V121_BOOTSTRAP_COMMIT` via HTTPS estrito, confere o SHA-256 `NOX_V121_BOOTSTRAP_SHA256`, restaura `umask 022` e inicia a TUI em `/dev/tty`, que em seguida verifica `user_configuration.json` e o payload da `v1.2.1`.
 
 ---
 
-### Método Manual Completo com Hashes Explícitos (Referência Avançada — `v1.2.0`)
+### Método Manual Completo com Hashes Explícitos (Referência Avançada — `v1.2.1`)
 
-| Artefato (`v1.2.0`) | Origem Congelada | SHA-256 Verificado |
+| Artefato (`v1.2.1`) | Origem Congelada | SHA-256 Verificado |
 |---|---|---|
-| `i` (iniciador curto) | [`raw/.../0e22c8ea.../i`](https://raw.githubusercontent.com/Awerkori/nox-arch-install/0e22c8eae17efb163ef2763a85b61a0732aac8c5/i) | `4d880e7965960e83042e5c82877bc4a89cab4f84e6672680f922c8e1686dd340` |
-| `nox-install.py` | [`releases/download/v1.2.0/nox-install.py`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-install.py) | `994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714` |
-| `user_configuration.json` | [`releases/download/v1.2.0/user_configuration.json`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/user_configuration.json) | `f0ba095bc995aedc04286a9bad64c48ca495bd0b7dbc90a48f66ddfc2c735f01` |
-| `nox-archinstall-payload-v1.2.0.tar.gz` | [`releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz) | `c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2` |
-| `nox-archinstall-payload-v1.2.0.tar.gz.sha256` | [`releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz.sha256`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz.sha256) | `58b3ff3199cd5c79f521090e568f23acc822d55677645faed6881a25b57a19e0` |
+| `i` (iniciador curto) | [`raw/.../NOX_V121_LAUNCHER_SHORT/i`](https://raw.githubusercontent.com/Awerkori/nox-arch-install/NOX_V121_LAUNCHER_COMMIT/i) | `NOX_V121_LAUNCHER_SHA256` |
+| `nox-install.py` | [`releases/download/v1.2.1/nox-install.py`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/nox-install.py) | `NOX_V121_BOOTSTRAP_SHA256` |
+| `user_configuration.json` | [`releases/download/v1.2.1/user_configuration.json`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/user_configuration.json) | `NOX_V121_CONFIG_SHA256` |
+| `nox-archinstall-payload-v1.2.1.tar.gz` | [`releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz) | `NOX_V121_PAYLOAD_SHA256` |
+| `nox-archinstall-payload-v1.2.1.tar.gz.sha256` | [`releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz.sha256`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz.sha256) | `NOX_V121_PAYLOAD_SHAFILE_SHA256` |
 
 ```bash
 sh -c 'set -eu; d=$(umask 077; mktemp -d); trap "rm -rf \"$d\"" EXIT INT TERM; \
-curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-install.py -o "$d/nox-install.py"; \
-printf "%s  %s/nox-install.py\n" "994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714" "$d" | sha256sum -c -; \
-curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/user_configuration.json -o "$d/nox-cfg.json"; \
-printf "%s  %s/nox-cfg.json\n" "f0ba095bc995aedc04286a9bad64c48ca495bd0b7dbc90a48f66ddfc2c735f01" "$d" | sha256sum -c -; \
+curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/nox-install.py -o "$d/nox-install.py"; \
+printf "%s  %s/nox-install.py\n" "NOX_V121_BOOTSTRAP_SHA256" "$d" | sha256sum -c -; \
+curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/user_configuration.json -o "$d/nox-cfg.json"; \
+printf "%s  %s/nox-cfg.json\n" "NOX_V121_CONFIG_SHA256" "$d" | sha256sum -c -; \
 umask 022; python3 "$d/nox-install.py" --config "$d/nox-cfg.json"'
 ```
 
 > **Nota sobre `umask` e modelo de confiança:** O download é feito com `umask 077` (`0600`), os arquivos passam por `sha256sum -c -` antes de executar código Python, e `umask 022` é garantido antes do `archinstall`. Sem chave pública offline pré-instalada na ISO do Arch Linux, a autenticidade apoia-se em HTTPS/TLSv1.2+ sem downgrade e pinagem criptográfica SHA-256 explícita.
 
-### Cadeia Acíclica `v1.2.0` e Releases Anteriores Preservadas (`v1.1.0`, `v1.0.2`, `v1.0.1` e `v1.0.0`)
+### Cadeia Acíclica `v1.2.1` e Releases Anteriores Preservadas (`v1.2.0`, `v1.1.0`, `v1.0.2`, `v1.0.1` e `v1.0.0`)
 
-A cadeia congelada completa da **`v1.2.0`** em [`manifests/release.json`](../manifests/release.json) utiliza (`i` `0e22c8eae17efb163ef2763a85b61a0732aac8c5` → `bootstrap/nox-install.py` `73fa025b96ee0f6081a9121d3e177d7bf984c902` → `user_configuration.json` `f24461166cc0580c388b6390fdf9ccf228f7f1ab` → `nox-archinstall-payload-v1.2.0.tar.gz`) com isolamento interno de `umask 022`:
-- `i`: `4d880e7965960e83042e5c82877bc4a89cab4f84e6672680f922c8e1686dd340`
-- `nox-install.py`: `994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714`
-- `user_configuration.json`: `f0ba095bc995aedc04286a9bad64c48ca495bd0b7dbc90a48f66ddfc2c735f01`
-- `nox-archinstall-payload-v1.2.0.tar.gz`: `c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2` (`.sha256`: `58b3ff3199cd5c79f521090e568f23acc822d55677645faed6881a25b57a19e0`)
+A cadeia congelada completa da **`v1.2.1`** em [`manifests/release.json`](../manifests/release.json) utiliza (`i` `NOX_V121_LAUNCHER_COMMIT` → `bootstrap/nox-install.py` `NOX_V121_BOOTSTRAP_COMMIT` → `user_configuration.json` `NOX_V121_CONFIG_COMMIT` → `nox-archinstall-payload-v1.2.1.tar.gz`) com isolamento interno de `umask 022`:
+- `i`: `NOX_V121_LAUNCHER_SHA256`
+- `nox-install.py`: `NOX_V121_BOOTSTRAP_SHA256`
+- `user_configuration.json`: `NOX_V121_CONFIG_SHA256`
+- `nox-archinstall-payload-v1.2.1.tar.gz`: `NOX_V121_PAYLOAD_SHA256` (`.sha256`: `NOX_V121_PAYLOAD_SHAFILE_SHA256`)
 
 Para conferência histórica, os digests originais das releases anteriores permanecem intactos:
+- **`v1.2.0`** ([`releases/tag/v1.2.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.0)): `i` `4d880e7965960e83042e5c82877bc4a89cab4f84e6672680f922c8e1686dd340` (commit `0e22c8eae17efb163ef2763a85b61a0732aac8c5`), `nox-install.py` `994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714` (commit `73fa025b96ee0f6081a9121d3e177d7bf984c902`), `user_configuration.json` `f0ba095bc995aedc04286a9bad64c48ca495bd0b7dbc90a48f66ddfc2c735f01` (commit `f24461166cc0580c388b6390fdf9ccf228f7f1ab`), `nox-archinstall-payload-v1.2.0.tar.gz` `c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2` (`.sha256` `58b3ff3199cd5c79f521090e568f23acc822d55677645faed6881a25b57a19e0`)
 - **`v1.1.0`** ([`releases/tag/v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0)): `i` `bb0103f18d83f9c0b7b94c8a4d479e2cdb40a1600f8e2a316ac8d94ab691560e` (commit `eed4d6b7a7ed15b9d1c277f8ed480f9b5d84546e`), `nox-install.py` `eabf47192b44e68a21fa2d91895999f6b788ddae3cf8b4e80bb74d820d86b5d9` (commit `eb51c51ea8ed1cc1b05faa4fdd9a843c4754ff3d`), `user_configuration.json` `acf42fdf968d17d50d2f35026aee80e3ae897edc850c567dfa9d684391114921` (commit `ee5dd2a4cfe9d3cab717f797fd881f8c340d9e7b`), `nox-archinstall-payload-v1.1.0.tar.gz` `d7169aba595a483848193598dc35d7409e78c62ace35327e77caab3f3065951c` (`.sha256` `41ce9d306293775ba0f73ba7872c54d67808f8c68dbf2c4a6dc3bbe44f91d8d7`)
 - **`v1.0.2`** ([`releases/tag/v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2)): `i` `a517cb46a9a1079a1370234dd1be6c9b37a87782be055364932ed58571e7ba05` (commit `761725f7279fc11b086f76ab806bef204aec5eba`), `nox-install.py` `6d0bf5a220badb5c67d057d7ae81947ff90fca6011c4de4b7a2f442bf8042ddf` (commit `f9f6c46ba7461d5b6166d34706a5bd868ad628c6`), `user_configuration.json` `c7c27cbb719d2dce415c68b2c1926fcafd4656045cfe966ebb3331fb2ffe8775` (commit `e50bab32d642dee85ede329100ba451d2f82f491`), `nox-archinstall-payload-v1.0.2.tar.gz` `723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774` (`.sha256` `249dd2367c6b7bec1f7145b798a8577f8988f0c2c02ef8603c61f27d71969d1f`)
 - **`v1.0.1`** ([`releases/tag/v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1)): `nox-install.py` `fa6c2a3b1ee86cd60976857555326bf6a63c341914e9c061f557a62a74e03b47`, `user_configuration.json` `9cb32121cb9a87b54b7c07749a92d3b8cb6cffcf6e4dadc502f3fa9a3da3a867`, `nox-archinstall-payload-v1.0.1.tar.gz` `52008f9c454c8b39c91d6e51b3546f6a76546f021c3c6a0850dc7a55d5bf92b2`
@@ -119,7 +120,7 @@ Para conferência histórica, os digests originais das releases anteriores perma
 
 > **AVISO CRÍTICO:** O disco selecionado na etapa de armazenamento terá **todas as suas partições e dados apagados permanentemente**.
 
-Na `v1.2.0`, o assistente TUI em `curses` (com fallback texto `--no-tui` / `NO_COLOR`) traz alto contraste em VT de 8/16 cores e 256 cores, barra de etapas em linha única, destaque full-width e aviso destrutivo vermelho no resumo final. O perfil padrão (**`linux-cachyos` único + Limine + Snapper + Pollen Desktop**) vem pré-configurado:
+Na `v1.2.1`, o assistente TUI em `curses` (com fallback texto `--no-tui` / `NO_COLOR`) traz alto contraste em VT de 8/16 cores e 256 cores, limpeza de tela ao entrar no progresso, sanitizador monotônico que remove barras cruas do `pacman`/`archinstall 4.5`, barra de etapas em linha única, destaque full-width e aviso destrutivo vermelho no resumo final. O perfil padrão (**`linux-cachyos` único + Limine + Snapper + Pollen Desktop**) vem pré-configurado:
 1. **Disco de Destino:** lista SSDs elegíveis (`>= 20 GiB`) e exige digitar o nome curto (`nvme0n1`/`vda`).
 2. **Conta de Usuário & Senha:** usuário padrão com `sudo` automático (`wheel`, `root` bloqueado), senha oculta em `tmpfs` (`0700`/`0600`).
 3. **Nome do Computador (Hostname):** editável (sugestão `Nox-Device-PC`).
@@ -158,6 +159,8 @@ Ao concluir e voltar ao prompt da ISO, remova o pendrive e reinicie (`reboot`):
    Para acompanhar o desenvolvimento futuro do Pollen sem reinstalar o sistema:
    ```bash
    nox-pollen-ctl update     # Atualiza pollen-git via paru (com snapshot Snapper PRE/POST)
-   nox-pollen-ctl rollback   # Recompila o commit homologado da v1.2.0 (88110a43c013b7ecfbd0af9b19cd27378c9fb0e4)
+   nox-pollen-ctl rollback   # Recompila o commit homologado da v1.2.1 (bdf3d3a38ce0e934a2dd4437a054a87a18befe7a)
+   # Rollback histórico opcional para v1.2.0:
+   # nox-pollen-ctl rollback 88110a43c013b7ecfbd0af9b19cd27378c9fb0e4
    ```
    Para validações de hardware físico e Secure Boot na BIOS MSI, consulte [`docs/POST_INSTALL_CHECKS.md`](POST_INSTALL_CHECKS.md) e [`docs/SECURE-BOOT-MSI.md`](SECURE-BOOT-MSI.md).

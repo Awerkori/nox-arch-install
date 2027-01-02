@@ -1,6 +1,6 @@
-# Matriz de Migração de Atalhos: Umbriel + Pollen Desktop (`v1.2.0`)
+# Matriz de Migração de Atalhos: Umbriel + Pollen Desktop (`v1.2.1`)
 
-Na **`v1.2.0`**, todos os comandos IPC do shell foram migrados 1:1 de `noctalia msg` para **`pollen-msg`** e ações nativas do compositor **Umbriel** integrado ao `pollen-git` (fonte canônica: [`configs/umbriel/config.toml`](../configs/umbriel/config.toml)).
+Na **`v1.2.1`**, todos os comandos IPC do shell utilizam **`pollen-msg`** e ações nativas do compositor **Umbriel** integrado ao `pollen-git` (fonte canônica: [`configs/umbriel/config.toml`](../configs/umbriel/config.toml)), agora com animações `[animation.springs]` responsivas e regra flutuante Picture-in-Picture (PiP).
 
 > No Umbriel, definir `[keybinds]` substitui integralmente o conjunto built-in do compositor; por isso não existem atalhos inventados (`Mod+Return` ou `Mod+K` para terminal não são definidos).
 
@@ -47,8 +47,10 @@ Na **`v1.2.0`**, todos os comandos IPC do shell foram migrados 1:1 de `noctalia 
 | `XF86AudioPlay/Pause/Stop/Next/Prev` | `spawn pollen-msg media-toggle/stop/next/previous` | Controle de mídia MPRIS |
 | `XF86MonBrightnessUp/Down` | `spawn pollen-msg brightness-up/down 5` | Brilho ±5% |
 
-## 2. Notas de Migração (`v1.1.0` → `v1.2.0`)
+## 2. Notas de Migração (`v1.1.0` → `v1.2.0` → `v1.2.1`)
 
 - `Mod+L` passou de `spawn noctalia msg session lock` para a ação nativa **`session-lock`** do Umbriel (integrada ao bloqueio de tela do Pollen Desktop).
 - `Pollen Settings` (`dev.noctalia.Pollen.Settings`) possui regra flutuante `980x700` centralizada para evitar colisão com a barra superior ou recorte inferior em telas menores (`1280x800`).
-- `Mod+R` / `Mod` abrem o launcher do Pollen carregando o plugin **`nox/launcher-hidden`**, que mantém a lista inicial limpa e permite pesquisar naturalmente jogos Steam, apps Android Waydroid e ferramentas técnicas (Java, Qt, Obsidian, ZAP) sem prefixos.
+- `Mod+R` / `Mod` abrem o launcher do Pollen carregando o plugin **`nox/launcher-hidden`** (retornando `{}` imediatamente para busca vazia e buscando naturalmente jogos Steam/Bottles, apps Android Waydroid, OpenJDK, Qt, Obsidian e ZAP sem prefixos).
+- Na `v1.2.1`, `input.mouse.scroll_wheel_step` (chave removida no Umbriel `1.3.1`) foi eliminado; o ajuste de rolagem do compositor utiliza `scroll_factor` (padrão `1.0`).
+- Capturas (`Mod+Shift+S` / `Mod+Shift+A`) continuam salvando e copiando normalmente, com toasts automáticos de confirmação silenciados seletivamente em [`configs/pollen/nox-notifications.toml`](../configs/pollen/nox-notifications.toml) enquanto erros críticos permanecem visíveis.

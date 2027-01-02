@@ -4,12 +4,21 @@ set -Eeuo pipefail
 
 ENV_FILE="${NOX_POLLEN_ENV_FILE:-/etc/nox-archinstall/pollen-homologated.env}"
 AUR_URL="https://aur.archlinux.org/pollen-git.git"
+AUR_SNAPSHOT_URL="https://aur.archlinux.org/cgit/aur.git/snapshot/pollen-git.tar.gz"
+LOCK_FILE="${NOX_POLLEN_LOCK:-/var/tmp/nox-pollen-ctl.lock}"
+_NOX_TMPDIR=""
+
+_nox_cleanup_tmpdir() {
+  if [[ -n "${_NOX_TMPDIR:-}" ]]; then
+    rm -rf "$_NOX_TMPDIR"
+  fi
+}
 
 usage() {
   cat <<'EOF'
 Uso: nox-pollen-ctl <comando>
   status              Mostra versao/commit instalado, revisao homologada e estado das unidades Pollen
-  update              Atualiza pollen-git via paru (integrado ao Snapper/snap-pac)
+  update              Atualiza pollen-git via paru (integrado ao Snapper/snap-pac) e valida ABI/config
   rollback [commit]   Recompila e instala pollen-git no commit especificado (padrao: commit homologado)
 EOF
 }
@@ -17,10 +26,109 @@ EOF
 load_homologated() {
   POLLEN_HOMOLOGATED_COMMIT=""
   POLLEN_HOMOLOGATED_VERSION=""
-  if [[ -r "$ENV_FILE" ]]; then
-    # shellcheck disable=SC1090
-    source "$ENV_FILE"
+  [[ -r "$ENV_FILE" ]] || return 0
+  # Safe KEY=VALUE parser (never executes arbitrary code via source)
+  local line key val
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
+    key="${line%%=*}"
+    val="${line#*=}"
+    val="${val#\"}"
+    val="${val%\"}"
+    val="${val#\'}"
+    val="${val%\'}"
+    case "$key" in
+      POLLEN_HOMOLOGATED_COMMIT) POLLEN_HOMOLOGATED_COMMIT="$val" ;;
+      POLLEN_HOMOLOGATED_VERSION) POLLEN_HOMOLOGATED_VERSION="$val" ;;
+    esac
+  done <"$ENV_FILE"
+}
+
+verify_installed_pollen() {
+  local expected_commit="${1:-}"
+  local installed_ver
+  installed_ver="$(pacman -Q pollen-git 2>/dev/null | awk '{print $2}' || true)"
+  if [[ -z "$installed_ver" ]]; then
+    echo "ERRO: pollen-git nao encontrado apos instalacao." >&2
+    return 1
   fi
+  if [[ -n "$expected_commit" ]]; then
+    local short_sha="${expected_commit:0:7}"
+    if ! grep -qiF ".g${short_sha}" <<<"$installed_ver"; then
+      echo "ERRO: versao instalada (${installed_ver}) nao corresponde ao commit esperado (${expected_commit})." >&2
+      return 1
+    fi
+  fi
+  for b in /usr/bin/pollen-desktop /usr/bin/pollen-msg /usr/bin/umbriel /usr/bin/luciole; do
+    if [[ ! -x "$b" ]]; then
+      echo "ERRO: binario obrigatorio ausente: $b" >&2
+      return 1
+    fi
+    if grep -q "not found" < <(ldd "$b" 2>/dev/null); then
+      echo "ERRO: biblioteca ausente em $b:" >&2
+      ldd "$b" 2>/dev/null | grep "not found" >&2 || true
+      return 1
+    fi
+  done
+  pollen-desktop --version >/dev/null 2>&1 || {
+    echo "ERRO: falha ao executar pollen-desktop --version." >&2
+    return 1
+  }
+  if [[ -d "${HOME}/.config/pollen" ]]; then
+    pollen-desktop config validate >/dev/null || {
+      echo "ERRO: pollen-desktop config validate falhou apos mudanca de revisao." >&2
+      return 1
+    }
+  fi
+  if [[ -f "${HOME}/.config/umbriel/config.toml" ]]; then
+    umbriel config validate -c "${HOME}/.config/umbriel/config.toml" >/dev/null || {
+      echo "ERRO: umbriel config validate falhou apos mudanca de revisao." >&2
+      return 1
+    }
+  fi
+  return 0
+}
+
+patch_pkgbuild_commit() {
+  local pkgbuild="$1"
+  local sha="$2"
+  python3 - "$pkgbuild" "$sha" <<'PY'
+import re, sys
+
+path, sha = sys.argv[1], sys.argv[2]
+if not re.fullmatch(r"[0-9a-fA-F]{7,40}", sha):
+    raise SystemExit(f"Commit invalido: {sha}")
+
+txt = open(path, "r", encoding="utf-8").read()
+m_src = re.search(r"(?ms)^(source(?:_x86_64)?\s*=\s*\()(.*?)(\n\)|(?<!\\)\))", txt)
+if not m_src:
+    raise SystemExit(f"ERRO fail-closed: bloco source=() nao encontrado em {path}")
+
+body = m_src.group(2)
+patched_count = 0
+
+def patch_token(match: re.Match[str]) -> str:
+    global patched_count
+    tok = match.group(0)
+    if "git+" not in tok or patched_count > 0:
+        return tok
+    if re.search(r"#(?:branch|tag|commit)=[^\"'\s)]+", tok):
+        tok_new = re.sub(r"#(?:branch|tag|commit)=[^\"'\s)]+", f"#commit={sha}", tok, count=1)
+    elif tok.endswith(('"', "'")):
+        tok_new = tok[:-1] + f"#commit={sha}" + tok[-1]
+    else:
+        tok_new = tok + f"#commit={sha}"
+    patched_count += 1
+    return tok_new
+
+new_body = re.sub(r'["\']?[^\s"\')]*git\+[^\s"\')]*["\']?', patch_token, body)
+if patched_count == 0 or f"#commit={sha}" not in new_body:
+    raise SystemExit(f"ERRO fail-closed: nao foi possivel fixar #commit={sha} no source=() de {path}")
+
+new_txt = txt[: m_src.start(2)] + new_body + txt[m_src.end(2) :]
+open(path, "w", encoding="utf-8").write(new_txt)
+PY
 }
 
 cmd_status() {
@@ -41,14 +149,100 @@ cmd_status() {
   fi
 }
 
+_prepare_pollen_build_env() {
+  local tmpdir="$1"
+  local mode="$2"
+  mkdir -p "${tmpdir}/bin"
+  if [[ "$mode" == "rollback" ]]; then
+    mkdir -p "${tmpdir}/pkg" "${tmpdir}/srcdest" "${tmpdir}/build"
+  fi
+
+  local cpus avail_gib mem_avail_gib max_jobs
+  cpus="$(nproc 2>/dev/null || echo 2)"
+  mem_avail_gib="$(awk '/^MemAvailable:/ {printf "%d", $2/1048576}' /proc/meminfo 2>/dev/null || echo 4)"
+  avail_gib="$(awk '/^(MemAvailable|SwapFree):/ {s+=$2} END {printf "%d", s/1048576}' /proc/meminfo 2>/dev/null || echo 4)"
+  if ((avail_gib < 10)); then
+    max_jobs=$((avail_gib / 2))
+  else
+    max_jobs=$(((avail_gib * 2) / 3))
+  fi
+  ((max_jobs < 1)) && max_jobs=1
+  if ((cpus > max_jobs)); then
+    _NOX_BUILD_JOBS="$max_jobs"
+  else
+    _NOX_BUILD_JOBS="$cpus"
+  fi
+  _NOX_BUILD_CPUS="$cpus"
+  _NOX_BUILD_MEM_AVAIL_GIB="$mem_avail_gib"
+  _NOX_BUILD_AVAIL_GIB="$avail_gib"
+  _NOX_MAKEPKG_CONF="${tmpdir}/makepkg.conf"
+
+  cp -f /etc/makepkg.conf "$_NOX_MAKEPKG_CONF"
+  if [[ "$mode" == "rollback" ]]; then
+    cat >>"$_NOX_MAKEPKG_CONF" <<EOF
+PKGDEST="${tmpdir}/pkg"
+SRCDEST="${tmpdir}/srcdest"
+BUILDDIR="${tmpdir}/build"
+EOF
+  fi
+  printf 'MAKEFLAGS="-j%s"\n' "$_NOX_BUILD_JOBS" >>"$_NOX_MAKEPKG_CONF"
+  # Gate LTO on physical MemAvailable (exclude ZRAM swap to avoid GCC LTO thrashing on 6-12 GiB hosts).
+  if ((mem_avail_gib < 14)); then
+    printf 'OPTIONS+=(!lto)\n' >>"$_NOX_MAKEPKG_CONF"
+  fi
+
+  cat >"${tmpdir}/bin/ninja" <<'EOF'
+#!/usr/bin/env bash
+args=()
+skip_next=0
+for a in "$@"; do
+  if ((skip_next == 1)); then
+    skip_next=0
+    continue
+  fi
+  case "$a" in
+    -j) skip_next=1 ;;
+    -j*) ;;
+    *) args+=("$a") ;;
+  esac
+done
+exec /usr/bin/ninja "${args[@]}" -j"${NOX_AUR_JOBS:-2}"
+EOF
+  chmod 0755 "${tmpdir}/bin/ninja"
+}
+
 cmd_update() {
   command -v paru >/dev/null 2>&1 || {
     echo "ERRO: paru nao encontrado. Instale ou use makepkg em um clone do AUR." >&2
     exit 1
   }
-  echo "[nox-pollen-ctl] Atualizando pollen-git via paru (snap-pac criara snapshot PRE/POST automatico)..."
-  echo "[nox-pollen-ctl] Dica: apos concluir, encerre a sessao e entre novamente no Pollen."
-  exec paru -S --rebuild pollen-git
+  if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+    echo "ERRO: execute update como usuario comum (nao-root)." >&2
+    exit 2
+  fi
+  exec 205>"$LOCK_FILE"
+  flock -n 205 || {
+    echo "ERRO: outra operacao nox-pollen-ctl ja esta em execucao." >&2
+    exit 1
+  }
+  _NOX_TMPDIR="$(mktemp -d /var/tmp/nox-pollen-update.XXXXXX)"
+  local tmpdir="$_NOX_TMPDIR"
+  trap _nox_cleanup_tmpdir EXIT INT TERM HUP
+  _prepare_pollen_build_env "$tmpdir" update
+  cd "$tmpdir"
+
+  local old_ver new_ver
+  old_ver="$(pacman -Q pollen-git 2>/dev/null | awk '{print $2}' || echo 'nao-instalado')"
+  echo "[nox-pollen-ctl] Atualizando pollen-git via paru (atual: ${old_ver}, jobs=${_NOX_BUILD_JOBS}/${_NOX_BUILD_CPUS}, ram_avail=${_NOX_BUILD_MEM_AVAIL_GIB}GiB, total_avail=${_NOX_BUILD_AVAIL_GIB}GiB; snap-pac criara snapshot PRE/POST automatico)..."
+  PATH="${tmpdir}/bin:${PATH}" \
+    NOX_AUR_JOBS="${_NOX_BUILD_JOBS}" \
+    MAKEFLAGS="-j${_NOX_BUILD_JOBS}" \
+    CMAKE_BUILD_PARALLEL_LEVEL="${_NOX_BUILD_JOBS}" \
+    paru -S --rebuild --skipreview --sudoloop --noconfirm --mflags "--config ${_NOX_MAKEPKG_CONF}" pollen-git
+  new_ver="$(pacman -Q pollen-git 2>/dev/null | awk '{print $2}' || echo 'desconhecido')"
+  echo "[nox-pollen-ctl] Validando binarios, ABI/ldd e configuracoes apos atualizacao..."
+  verify_installed_pollen ""
+  echo "[nox-pollen-ctl] Atualizacao concluida: ${old_ver} -> ${new_ver}. Encerre a sessao e entre novamente no Pollen."
 }
 
 cmd_rollback() {
@@ -67,31 +261,77 @@ cmd_rollback() {
     exit 2
   fi
 
-  local tmpdir
-  tmpdir="$(mktemp -d /tmp/nox-pollen-rollback.XXXXXX)"
-  cleanup() { rm -rf "$tmpdir"; }
-  trap cleanup EXIT INT TERM HUP
+  exec 205>"$LOCK_FILE"
+  flock -n 205 || {
+    echo "ERRO: outra operacao nox-pollen-ctl ja esta em execucao." >&2
+    exit 1
+  }
+
+  _NOX_TMPDIR="$(mktemp -d /var/tmp/nox-pollen-rollback.XXXXXX)"
+  local tmpdir="$_NOX_TMPDIR"
+  trap _nox_cleanup_tmpdir EXIT INT TERM HUP
+  mkdir -p "${tmpdir}/pkg" "${tmpdir}/srcdest" "${tmpdir}/build" "${tmpdir}/bin"
+  cd "$tmpdir"
 
   echo "[nox-pollen-ctl] Clonando PKGBUILD de pollen-git e fixando commit ${target_commit}..."
-  git clone --depth 1 "$AUR_URL" "${tmpdir}/pollen-git"
-  python3 - "${tmpdir}/pollen-git/PKGBUILD" "$target_commit" <<'PY'
-import re, sys
-path, sha = sys.argv[1], sys.argv[2]
-txt = open(path, "r", encoding="utf-8").read()
-if "#branch=" in txt:
-    txt = re.sub(r"#branch=[^\"'\s)]+", f"#commit={sha}", txt, count=1)
-elif "#commit=" in txt:
-    txt = re.sub(r"#commit=[^\"'\s)]+", f"#commit={sha}", txt, count=1)
-else:
-    txt = re.sub(r"(\.git)([\"'])", rf"\1#commit={sha}\2", txt, count=1)
-open(path, "w", encoding="utf-8").write(txt)
-PY
+  local clone_ok=false attempt
+  for attempt in 1 2 3; do
+    rm -rf "${tmpdir}/pollen-git"
+    if timeout 45 git clone --depth 1 -4 "$AUR_URL" "${tmpdir}/pollen-git"; then
+      clone_ok=true
+      break
+    fi
+    rm -rf "${tmpdir}/pollen-git" "${tmpdir}/pollen-git.tar.gz"
+    if curl -fsSL -4 --connect-timeout 15 --max-time 45 "$AUR_SNAPSHOT_URL" -o "${tmpdir}/pollen-git.tar.gz" &&
+      tar -xzf "${tmpdir}/pollen-git.tar.gz" -C "$tmpdir" &&
+      rm -f "${tmpdir}/pollen-git.tar.gz"; then
+      clone_ok=true
+      break
+    fi
+    echo "[nox-pollen-ctl] Tentativa ${attempt}/3 falhou; aguardando 3s..." >&2
+    sleep 3
+  done
+  $clone_ok || {
+    echo "ERRO: falha ao obter PKGBUILD do AUR apos 3 tentativas." >&2
+    exit 1
+  }
 
+  local pkgbuild="${tmpdir}/pollen-git/PKGBUILD"
+  if grep -Eq 'curl\s+.*\|\s*(ba)?sh|wget\s+.*\|\s*(ba)?sh|--skipchecksums|--skippgpcheck' "$pkgbuild"; then
+    echo "ERRO: PKGBUILD reprovado na inspecao de seguranca." >&2
+    exit 1
+  fi
+  bash -n "$pkgbuild"
+  patch_pkgbuild_commit "$pkgbuild" "$target_commit"
+  bash -n "$pkgbuild"
+
+  _prepare_pollen_build_env "$tmpdir" rollback
+
+  echo "[nox-pollen-ctl] Compilando pollen-git @ ${target_commit} em /var/tmp (jobs=${_NOX_BUILD_JOBS}/${_NOX_BUILD_CPUS}, ram_avail=${_NOX_BUILD_MEM_AVAIL_GIB}GiB, total_avail=${_NOX_BUILD_AVAIL_GIB}GiB)..."
   (
     cd "${tmpdir}/pollen-git"
-    MAKEFLAGS="-j$(nproc 2>/dev/null || echo 4)" makepkg -si --needed
+    PATH="${tmpdir}/bin:${PATH}" \
+      NOX_AUR_JOBS="${_NOX_BUILD_JOBS}" \
+      MAKEFLAGS="-j${_NOX_BUILD_JOBS}" \
+      CMAKE_BUILD_PARALLEL_LEVEL="${_NOX_BUILD_JOBS}" \
+      makepkg --config "$_NOX_MAKEPKG_CONF" -sf --noconfirm
   )
-  echo "[nox-pollen-ctl] Rollback para ${target_commit} concluido. Reinicie a sessao Pollen."
+
+  local built_pkgs=()
+  while IFS= read -r f; do
+    built_pkgs+=("$f")
+  done < <(find "${tmpdir}/pkg" -maxdepth 1 -type f -name '*.pkg.tar.*' ! -name '*.sig' ! -name '*-debug-*' | sort)
+  if ((${#built_pkgs[@]} == 0)); then
+    echo "ERRO: nenhum pacote pollen-git compilado encontrado em ${tmpdir}/pkg." >&2
+    exit 1
+  fi
+
+  echo "[nox-pollen-ctl] Instalando pacote compilado (sem --needed)..."
+  sudo pacman -U --noconfirm "${built_pkgs[@]}"
+
+  echo "[nox-pollen-ctl] Verificando commit efetivamente instalado, ABI/ldd e configuracoes..."
+  verify_installed_pollen "$target_commit"
+  echo "[nox-pollen-ctl] Rollback para ${target_commit} concluido e verificado ($(pacman -Q pollen-git | awk '{print $2}')). Reinicie a sessao Pollen."
 }
 
 case "${1:-status}" in

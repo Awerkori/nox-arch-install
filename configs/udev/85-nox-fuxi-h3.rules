@@ -1,6 +1,5 @@
-# HAVIT Fuxi H3 automatic hotplug trigger & USB autosuspend exemption (scoped strictly to Fuxi H3/XiiSound)
-ACTION=="add|change", SUBSYSTEM=="usb", ATTRS{manufacturer}=="*XiiSound*", TEST=="power/control", ATTR{power/control}="on"
-ACTION=="add|change", SUBSYSTEM=="usb", ATTRS{product}=="*Fuxi*H3*", TEST=="power/control", ATTR{power/control}="on"
-ACTION=="add|change", SUBSYSTEM=="sound", KERNEL=="controlC*", ATTRS{product}=="*Fuxi*H3*", RUN+="/usr/bin/touch /run/nox-fuxi-h3-trigger"
-ACTION=="add|change", SUBSYSTEM=="sound", KERNEL=="controlC*", ATTRS{manufacturer}=="*XiiSound*", RUN+="/usr/bin/touch /run/nox-fuxi-h3-trigger"
-ACTION=="remove", SUBSYSTEM=="sound", KERNEL=="controlC*", ENV{ID_MODEL}=="*Fuxi*H3*", RUN+="/usr/bin/touch /run/nox-fuxi-h3-trigger"
+# HAVIT Fuxi H3 automatic hotplug trigger & USB autosuspend exemption (scoped strictly to 040b:0897 / Fuxi H3)
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="040b", ATTR{idProduct}=="0897", TEST=="power/control", ATTR{power/control}="on"
+ACTION=="add|change", SUBSYSTEM=="sound", KERNEL=="controlC*", ATTRS{idVendor}=="040b", ATTRS{idProduct}=="0897", RUN+="/usr/bin/touch /run/nox-fuxi-h3-trigger", GOTO="nox_fuxi_h3_end"
+ACTION=="remove", SUBSYSTEM=="sound", KERNEL=="controlC*", ENV{ID_VENDOR_ID}=="040b", ENV{ID_MODEL_ID}=="0897", RUN+="/usr/bin/touch /run/nox-fuxi-h3-trigger", GOTO="nox_fuxi_h3_end"
+LABEL="nox_fuxi_h3_end"

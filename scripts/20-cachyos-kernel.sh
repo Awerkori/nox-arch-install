@@ -2,6 +2,7 @@
 # Stage 20: Install linux-cachyos (+ headers), remove bootstrap kernel, configure Limine + limine-mkinitcpio-hook.
 set -Eeuo pipefail
 source "${NOX_ROOT}/scripts/lib/common.sh"
+source "${NOX_ROOT}/scripts/lib/hw-detect.sh"
 
 nox_assert_target_context
 if $NOX_DRY_RUN; then
@@ -39,12 +40,12 @@ KEEP_KERNELS=" linux-cachyos "
 install -d -m 0755 /etc/nox-archinstall
 printf '%s\n' "$DEFAULT_KERNEL" >/etc/nox-archinstall/default-kernel
 chmod 0644 /etc/nox-archinstall/default-kernel
+nox_write_detected_hardware /etc/nox-archinstall/detected-hardware.json
 
-# 1. Install single default linux-cachyos kernel, headers, firmware, microcode, Limine and limine-mkinitcpio-hook
-nox_step "Instalando kernel linux-cachyos e Limine" "linux-cachyos, limine, sbctl"
-nox_info "Instalando kernel unico linux-cachyos, headers, limine e limine-mkinitcpio-hook..."
+# 1. Install Limine/mkinitcpio tooling & microcode FIRST (does not build kernel initramfs yet)
+nox_step "Instalando Limine, mkinitcpio-hook, sbctl e microcode" "limine, sbctl, amd-ucode"
 pacman -S --needed --noconfirm \
-  "${KERNEL_PKGS[@]}" amd-ucode linux-firmware \
+  amd-ucode linux-firmware \
   limine efibootmgr limine-mkinitcpio-hook sbctl xxhash
 
 # Remove GRUB packages explicitly if somehow present
@@ -54,8 +55,10 @@ for gpkg in grub grub-btrfs os-prober; do
   fi
 done
 
-# 2. Ensure reproducible zstd initramfs and btrfs-overlayfs hook in /etc/mkinitcpio.conf
-python3 - /etc/mkinitcpio.conf <<'PY'
+# 2. Pre-configure /etc/mkinitcpio.conf (zstd + btrfs-overlayfs), /etc/kernel/cmdline & /etc/default/limine
+#    BEFORE installing linux-cachyos so initramfs is built cleanly ONCE with all hooks ready.
+if [[ -f /etc/mkinitcpio.conf ]]; then
+  python3 - /etc/mkinitcpio.conf <<'PY'
 import os, re, sys
 p = sys.argv[1]
 txt = open(p, "r", encoding="utf-8").read()
@@ -65,7 +68,6 @@ overlay_hook = "sd-btrfs-overlayfs"
 hooks_seen = False
 comp_seen = False
 
-# Inspect HOOKS first to pick udev vs systemd variant
 for line in lines:
     m = re.match(r'^\s*HOOKS=\((.*)\)\s*$', line)
     if m:
@@ -101,6 +103,43 @@ with open(tmp, "w", encoding="utf-8") as f:
     f.write("\n".join(out) + "\n")
 os.replace(tmp, p)
 PY
+fi
+
+ROOT_DEV="$(findmnt -no SOURCE / | sed 's/\[.*//')"
+ROOT_UUID="$(blkid -s UUID -o value "$ROOT_DEV" || true)"
+[[ -n "$ROOT_UUID" ]] || nox_die "Nao foi possivel obter UUID de '${ROOT_DEV}' para kernel cmdline do Limine."
+
+IS_VM="$(nox_hw_get is_vm false)"
+IS_LAPTOP="$(nox_hw_get is_laptop false)"
+HAS_NVME="$(nox_hw_get storage.has_nvme false)"
+EXTRA_CMDLINE=""
+if [[ "$IS_VM" == "false" && "$IS_LAPTOP" == "false" && "$HAS_NVME" == "true" ]]; then
+  EXTRA_CMDLINE=" nvme_core.default_ps_max_latency_us=5500"
+fi
+CMDLINE_STR="root=UUID=${ROOT_UUID} rw rootflags=subvol=/@ rootfstype=btrfs quiet loglevel=3 systemd.show_status=auto rd.udev.log_level=3 amd_pstate=active amd_iommu=on iommu=pt zswap.enabled=0 nowatchdog${EXTRA_CMDLINE}"
+install -d -m 0755 /etc/kernel /etc/default
+printf '%s\n' "$CMDLINE_STR" >/etc/kernel/cmdline
+
+cat >/etc/default/limine <<EOF
+TARGET_OS_NAME="Arch Linux"
+ESP_PATH="${BOOT_MP}"
+FIND_BOOTLOADERS=no
+BOOT_ORDER="*, *fallback, Snapshots"
+ENABLE_SORT=no
+ENABLE_VERIFICATION=yes
+ENABLE_ENROLL_LIMINE_CONFIG=yes
+SPACE_NUMBER=2
+KERNEL_CMDLINE[default]=${CMDLINE_STR}
+
+# limine-snapper-sync defaults
+LIMIT_USAGE_PERCENT=85
+MAX_SNAPSHOT_ENTRIES=auto
+RESTORE_METHOD=replace
+SET_SNAPSHOT_AS_DEFAULT=yes
+SNAPSHOT_FORMAT_CHOICE=2
+HASH_FUNCTION=xxhash
+EOF
+chmod 0644 /etc/default/limine
 
 # 3. Clean up unselected bootstrap kernels and Archinstall's legacy Limine artifacts
 nox_step "Configurando kernel padrao (${DEFAULT_KERNEL}) e Limine" "default=${DEFAULT_KERNEL}"
@@ -141,37 +180,7 @@ if [[ -d /sys/firmware/efi/efivars ]] && command -v efibootmgr >/dev/null 2>&1; 
   done < <(efibootmgr 2>/dev/null | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\)\**\s*Arch Linux Limine Bootloader.*/\1/p')
 fi
 
-# 4. Write /etc/kernel/cmdline and /etc/default/limine (single source of truth for Limine + Snapper sync)
-ROOT_DEV="$(findmnt -no SOURCE / | sed 's/\[.*//')"
-ROOT_UUID="$(blkid -s UUID -o value "$ROOT_DEV" || true)"
-[[ -n "$ROOT_UUID" ]] || nox_die "Nao foi possivel obter UUID de '${ROOT_DEV}' para kernel cmdline do Limine."
-
-CMDLINE_STR="root=UUID=${ROOT_UUID} rw rootflags=subvol=/@ rootfstype=btrfs quiet loglevel=3 systemd.show_status=auto rd.udev.log_level=3 amd_pstate=active amd_iommu=on iommu=pt zswap.enabled=0 nowatchdog"
-install -d -m 0755 /etc/kernel /etc/default
-printf '%s\n' "$CMDLINE_STR" >/etc/kernel/cmdline
-
-cat >/etc/default/limine <<EOF
-TARGET_OS_NAME="Arch Linux"
-ESP_PATH="${BOOT_MP}"
-FIND_BOOTLOADERS=no
-BOOT_ORDER="*, *fallback, Snapshots"
-ENABLE_SORT=no
-ENABLE_VERIFICATION=yes
-ENABLE_ENROLL_LIMINE_CONFIG=yes
-SPACE_NUMBER=2
-KERNEL_CMDLINE[default]=${CMDLINE_STR}
-
-# limine-snapper-sync defaults
-LIMIT_USAGE_PERCENT=85
-MAX_SNAPSHOT_ENTRIES=auto
-RESTORE_METHOD=replace
-SET_SNAPSHOT_AS_DEFAULT=yes
-SNAPSHOT_FORMAT_CHOICE=2
-HASH_FUNCTION=xxhash
-EOF
-chmod 0644 /etc/default/limine
-
-# 4b. Generate unique per-installation Secure Boot keys (never shipped in repo) & install boot/enroll hooks
+# 4. Generate unique per-installation Secure Boot keys (never shipped in repo) & install boot/enroll hooks
 if ! grep -q '"installed": true' < <(sbctl setup --print-state --json 2>/dev/null); then
   nox_info "Gerando chaves privadas individuais de Secure Boot (sbctl create-keys)..."
   sbctl create-keys
@@ -194,7 +203,7 @@ nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-secureboot-verify" /usr/loc
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-kernel-ctl" "${NOX_LIBEXEC_DIR}/nox-kernel-ctl"
 ln -sf "${NOX_LIBEXEC_DIR}/nox-kernel-ctl" /usr/local/bin/nox-kernel-ctl
 
-# Ensure Limine Obsidian Purple wallpaper is present on ESP before limine-update / enroll
+# Ensure Limine Obsidian Purple wallpaper is present on ESP before kernel/initramfs registration
 if [[ -f "${NOX_ROOT}/configs/wallpapers/nox-limine.png" ]]; then
   nox_atomic_install 0644 "${NOX_ROOT}/configs/wallpapers/nox-limine.png" "${BOOT_MP}/nox-limine-wallpaper.png"
 fi
@@ -214,9 +223,13 @@ else
   limine-install --skip-uefi
 fi
 
-# 6. Build initramfs with btrfs-overlayfs and register linux-cachyos in /boot/limine.conf (hooks normalize Project Nox + enroll + sign)
-nox_info "Executando limine-update para gerar initramfs e entradas linux-cachyos..."
-limine-update
+# 6. Install linux-cachyos + headers now so initramfs & Limine entry are built cleanly ONCE
+nox_step "Instalando kernel linux-cachyos e headers" "${KERNEL_PKGS[*]}"
+pacman -S --needed --noconfirm "${KERNEL_PKGS[@]}"
+if ! grep -q "kernel-id=${DEFAULT_KERNEL}" "${BOOT_MP}/limine.conf"; then
+  nox_info "Registrando entradas via limine-update..."
+  limine-update
+fi
 
 # Enforce normalized header & Project Nox visual title idempotently, then enroll + sign fail-closed
 ESP_PATH="${BOOT_MP}" "${NOX_LIBEXEC_DIR}/nox-limine-normalize" --post

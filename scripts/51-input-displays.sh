@@ -2,6 +2,7 @@
 # Stage 51: Keyboard (us/intl + vconsole), Umbriel config, displays, Kitty, and Pollen Greeter/Login.
 set -Eeuo pipefail
 source "${NOX_ROOT}/scripts/lib/common.sh"
+source "${NOX_ROOT}/scripts/lib/hw-detect.sh"
 
 nox_assert_target_context
 if $NOX_DRY_RUN; then
@@ -19,8 +20,9 @@ nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-session-init" "${NOX_LIBEXE
 ln -sf "${NOX_LIBEXEC_DIR}/nox-display-profile" /usr/local/bin/nox-display-profile
 if [[ "$HW_PERIPHERALS" == "auto" ]]; then
   nox_atomic_install 0644 "${NOX_ROOT}/configs/udev/71-8bitdo-u2w.rules" /etc/udev/rules.d/71-8bitdo-u2w.rules
+  nox_atomic_install 0644 "${NOX_ROOT}/configs/udev/70-nox-input-power.rules" /etc/udev/rules.d/70-nox-input-power.rules
 else
-  nox_info "Perfil hardware_peripherals='${HW_PERIPHERALS}': omitindo regra udev especifica 8BitDo."
+  nox_info "Perfil hardware_peripherals='${HW_PERIPHERALS}': omitindo regras udev especificas 8BitDo/HID."
 fi
 
 # 2. System locale, Timezone, Keyboard + Cedilla (.XCompose) — honors install-choices.json or Nox defaults
@@ -140,13 +142,17 @@ printf 'kitty.desktop\n' >/etc/skel/.config/xdg-terminals.list
 
 # 4. Umbriel main configuration + safe outputs.toml baseline + optional local override template
 nox_atomic_install 0644 "${NOX_ROOT}/configs/umbriel/config.toml" /etc/skel/.config/umbriel/config.toml
-python3 - /etc/skel/.config/umbriel/config.toml "$NOX_LOCALE" "$NOX_LANGUAGE" "$NOX_XKB_LAYOUT" "$NOX_XKB_VARIANT" "$NOX_XKB_OPTIONS" <<'PY'
+IS_VM="$(nox_hw_get is_vm false)"
+HW_CURSOR_VAL="true"
+[[ "$IS_VM" == "true" ]] && HW_CURSOR_VAL="false"
+python3 - /etc/skel/.config/umbriel/config.toml "$NOX_LOCALE" "$NOX_LANGUAGE" "$NOX_XKB_LAYOUT" "$NOX_XKB_VARIANT" "$NOX_XKB_OPTIONS" "$HW_CURSOR_VAL" <<'PY'
 import os, re, sys
-p, loc, lang_chain, k_layout, k_variant, k_opts = sys.argv[1:]
+p, loc, lang_chain, k_layout, k_variant, k_opts, hw_cursor = sys.argv[1:]
 txt = open(p, "r", encoding="utf-8").read()
 txt = re.sub(r'(?m)^LANG = ".*"$', f'LANG = "{loc}"', txt, count=1)
 txt = re.sub(r'(?m)^LC_MESSAGES = ".*"$', f'LC_MESSAGES = "{loc}"', txt, count=1)
 txt = re.sub(r'(?m)^LANGUAGE = ".*"$', f'LANGUAGE = "{lang_chain}"', txt, count=1)
+txt = re.sub(r'(?m)^hardware_cursor = (true|false)$', f'hardware_cursor = {hw_cursor}', txt, count=1)
 txt = re.sub(
     r'(?ms)(\[input\.keyboard\]\n)(.*?)(?=\n\[)',
     lambda m: m.group(1)
@@ -219,11 +225,13 @@ done
 systemd-sysusers /usr/lib/sysusers.d/pollen-greeter.conf || systemd-sysusers || true
 id -u pollen-greeter >/dev/null 2>&1 || nox_die "Usuario de sistema 'pollen-greeter' nao encontrado apos systemd-sysusers."
 
-if [[ -f /usr/lib/tmpfiles.d/pollen-greeter.conf ]]; then
-  systemd-tmpfiles --create /usr/lib/tmpfiles.d/pollen-greeter.conf || true
-else
-  systemd-tmpfiles --create || true
-fi
+# Override upstream pollen-git pkgrel=3 tmpfiles mismatch (-Dgreeter_user=greeter vs sysusers pollen-greeter)
+install -d -m 0755 -o root -g root /etc/tmpfiles.d
+cat >/etc/tmpfiles.d/pollen-greeter.conf <<'EOF'
+d /var/lib/pollen-greeter 0700 pollen-greeter pollen-greeter - -
+EOF
+chmod 0644 /etc/tmpfiles.d/pollen-greeter.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/pollen-greeter.conf || true
 install -d -m 0700 -o pollen-greeter -g pollen-greeter /var/lib/pollen-greeter
 
 # Validate PAM policies & Pollen Wayland session entry before enabling pollen-login

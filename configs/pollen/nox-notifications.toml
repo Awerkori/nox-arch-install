@@ -1,0 +1,308 @@
+# Project Nox — Selective Notification, OSD & Audio Hygiene (Pollen Desktop)
+# Keeps legitimate messaging (Discord, Telegram, WhatsApp), app alerts, critical system alerts,
+# and discrete volume/brightness/mic OSDs; silences trivial desktop/screenshot/clipboard/MPRIS/wallpaper noise.
+#
+# CRITICAL Pollen C++ rules:
+# - Section is [notification] (singular).
+# - NEVER use (?i) inline flags in match_content (C++ std::regex ECMAScript throws and skips filter).
+# - To mute Low/Normal while keeping Critical toast+history+sound, set:
+#     allowed_urgencies = ["critical"], show_toast = true, save_history = true, play_sound = true.
+
+[notification]
+enable_daemon = true
+position = "top_right"
+width = 360
+background_opacity = 0.96
+border = true
+border_color = "outline_variant"
+border_width = 1.0
+group_by_app = true
+collapse_on_dismiss = true
+keep_dismissed_in_history = true
+show_actions = true
+show_app_name = true
+show_progress_bar = true
+filter_order = [
+  "pollen_desktop",
+  "flameshot",
+  "grim",
+  "satty",
+  "spectacle",
+  "swappy",
+  "slurp",
+  "wl_copy",
+  "cliphist",
+  "copyq",
+  "cat_music",
+  "cat_media",
+  "spotify",
+  "vlc",
+  "mpv",
+  "rhythmbox",
+  "strawberry",
+  "amberol",
+  "cider",
+  "lollypop",
+  "audacious",
+  "elisa",
+  "playerctl",
+  "mpvpaper",
+  "video_wallpaper",
+  "waypaper",
+  "swww",
+]
+
+# Pollen internal Low/Normal notices (Screenshot saved, Color copied, Recording saved, MPRIS disabled)
+# Critical internal errors still display toast + history + sound.
+[notification.filter.pollen_desktop]
+enabled = true
+match = "Pollen Desktop"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+# Screenshot & clipboard utilities
+[notification.filter.flameshot]
+enabled = true
+match = "flameshot"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.grim]
+enabled = true
+match = "grim"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.satty]
+enabled = true
+match = "satty"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.spectacle]
+enabled = true
+match = "spectacle"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.swappy]
+enabled = true
+match = "swappy"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.slurp]
+enabled = true
+match = "slurp"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.wl_copy]
+enabled = true
+match = "wl-copy"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.cliphist]
+enabled = true
+match = "cliphist"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.copyq]
+enabled = true
+match = "copyq"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+# MPRIS / media categories & players
+[notification.filter.cat_music]
+enabled = true
+match = "x-gnome.music"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.cat_media]
+enabled = true
+match = "media"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.spotify]
+enabled = true
+match = "Spotify"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.vlc]
+enabled = true
+match = "VLC"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.mpv]
+enabled = true
+match = "mpv"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.rhythmbox]
+enabled = true
+match = "Rhythmbox"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.strawberry]
+enabled = true
+match = "Strawberry"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.amberol]
+enabled = true
+match = "Amberol"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.cider]
+enabled = true
+match = "Cider"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.lollypop]
+enabled = true
+match = "Lollypop"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.audacious]
+enabled = true
+match = "Audacious"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.elisa]
+enabled = true
+match = "Elisa"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.playerctl]
+enabled = true
+match = "playerctl"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+# Wallpaper & component startup tools
+[notification.filter.mpvpaper]
+enabled = true
+match = "mpvpaper"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.video_wallpaper]
+enabled = true
+match = "Video Wallpaper"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.waypaper]
+enabled = true
+match = "waypaper"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[notification.filter.swww]
+enabled = true
+match = "swww"
+allowed_urgencies = ["critical"]
+show_toast = true
+save_history = true
+play_sound = true
+
+[osd]
+enabled = true
+background_opacity = 0.94
+border = true
+border_color = "outline_variant"
+border_width = 1.0
+position = "top_center"
+offset_y = 10
+hide_delay_ms = 1200
+
+[osd.kinds]
+volume = true
+volume_output = true
+volume_input = true
+brightness = true
+media = false
+media_volume = false
+privacy = false
+wifi = false
+bluetooth = false
+power_profile = false
+caffeine = false
+nightlight = false
+dnd = false
+lock_keys = false
+keyboard_layout = false
+submap = false
+keyboard_backlight = false
+custom = false
+
+[audio]
+enable_screenshot_sounds = false
+spectrum_frame_rate = 30

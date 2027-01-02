@@ -9,7 +9,7 @@
 -- currently showing via JSON IPC, updating both state and static wallpaper
 -- frames to match.
 
-platform.setUpdateInterval(1000)
+platform.setUpdateInterval(10000)
 
 -- ==============================================================================
 -- ── PATHS AND STATE ────────────────────────────────────────────────────────
@@ -25,16 +25,17 @@ local lastAssignments = {}  -- Map of connector -> video path last applied (feed
 local launchedAsSystemd = {} -- Map of connector -> boolean (true if launched as systemd)
 local lastPresent = {}      -- Map of connector -> true (monitors seen last tick)
 local isPaused = {}         -- Map of connector -> true (paused monitors)
+local pausedBySuspend = {}  -- Map of connector -> true (frozen solely by onSuspend)
 local currentPath = {}      -- Map of connector -> file mpv is actually showing right now (slideshow only)
 local available = false     -- Is mpvpaper binary installed?
 local mpvpaperSupportsAutoMode = false -- resolved at boot, before any launch
 local socatAvailable = nil
 local spawnSeq = {}         -- Generation counter per connector to serialize overlapping startMpvpaper calls
+local lastPollInterval = 10000
 
 -- Dual-monitor light-sweep synchronization constants (matches 14.0s shared trajectory)
 local DUAL_CYCLE_SECONDS = 14.0
 local DUAL_DRIFT_THRESHOLD = 0.15
-local syncTickCounter = 0
 
 -- Slideshow interval in seconds, set exclusively from the picker's slider (no
 -- manifest setting backs this anymore). 0 means disabled. Persisted to disk so
@@ -104,12 +105,14 @@ end
 -- ==============================================================================
 
 local function persist()
-  platform.runAsync("mkdir -p " .. shellQuote(STATE_DIR))
-  platform.writeFile(STATE_FILE, platform.json.encode({
-    assignments = assignments,
-    lastAssignments = lastAssignments,
-    launchedAsSystemd = launchedAsSystemd
-  }) or "")
+  local dir = STATE_DIR
+  platform.runAsync("mkdir -p " .. shellQuote(dir), function()
+    platform.writeFile(STATE_FILE, platform.json.encode({
+      assignments = assignments,
+      lastAssignments = lastAssignments,
+      launchedAsSystemd = launchedAsSystemd
+    }) or "")
+  end)
 end
 
 local function loadAssignments()
@@ -130,7 +133,11 @@ end
 
 -- Persists the slider-driven slideshow interval so it survives restarts.
 local function persistSlideshowOverride()
-  platform.writeFile(STATE_DIR .. "/slideshow_override.json", platform.json.encode({ interval = slideshowOverride }) or "")
+  local dir = STATE_DIR
+  local payload = platform.json.encode({ interval = slideshowOverride }) or ""
+  platform.runAsync("mkdir -p " .. shellQuote(dir), function()
+    platform.writeFile(STATE_DIR .. "/slideshow_override.json", payload)
+  end)
 end
 
 local function loadSlideshowOverride()
@@ -156,9 +163,17 @@ end
 
 -- Builds the -o options string forwarded to the internal mpv process.
 local function mpvOptions(connector)
-  local parts = { "loop-file=inf", "panscan=1.0" }
+  local parts = {
+    "no-config",
+    "load-scripts=no",
+    "osc=no",
+    "osd-level=0",
+    "no-input-default-bindings",
+    "loop-file=inf",
+    "panscan=1.0",
+  }
   if cfg("mute") then table.insert(parts, "no-audio") end
-  table.insert(parts, "hwdec=" .. (cfg("hardware_decode") and "auto" or "no"))
+  table.insert(parts, "hwdec=" .. (cfg("hardware_decode") and "auto-safe" or "no"))
   table.insert(parts, "input-ipc-server=" .. ipcSocketPath(connector))
 
   local extra = cfg("mpv_options")
@@ -406,15 +421,16 @@ local function killMpvpaper(connector, callback, signal)
 
   isPaused[connector] = false
   currentPath[connector] = nil
+  local sockCleanup = " ; rm -f " .. shellQuote(ipcSocketPath(connector))
 
   if callback then
     if not launchedAsSystemd[connector] then
       -- Wait briefly for mpvpaper to exit and release its Wayland surface/IPC socket
       killCmd = killCmd .. " ; i=0; while [ $i -lt 12 ] && pgrep -f -- " .. pattern .. " >/dev/null 2>&1; do sleep 0.05; i=$((i+1)); done"
     end
-    platform.runAsync(killCmd, callback)
+    platform.runAsync(killCmd .. sockCleanup, callback)
   else
-    platform.runAsync(killCmd)
+    platform.runAsync(killCmd .. sockCleanup)
   end
 end
 
@@ -462,6 +478,7 @@ local function startMpvpaper(connector, path)
     -- Run mpvpaper in background
     platform.runAsync("exec " .. cmd .. " >/dev/null 2>&1 &", function() end)
     platform.runAsync("sleep 0.8", function()
+      if spawnSeq[connector] ~= seq or assignments[connector] == nil then return end
       forEachOutput(connector, function(name) platform.setWallpaperEnabled(name, false) end)
     end)
   end)
@@ -473,7 +490,7 @@ end
 
 local function freezeMpvpaper(connector)
   isPaused[connector] = true
-  if cfg("run_as_systemd") then
+  if launchedAsSystemd[connector] then
     local unitName = unitNameFor(connector)
     platform.runAsync("systemctl --user freeze " .. shellQuote(unitName))
   else
@@ -484,7 +501,7 @@ end
 
 local function thawMpvpaper(connector)
   isPaused[connector] = false
-  if cfg("run_as_systemd") then
+  if launchedAsSystemd[connector] then
     local unitName = unitNameFor(connector)
     platform.runAsync("systemctl --user thaw " .. shellQuote(unitName))
   else
@@ -637,10 +654,45 @@ local function queryMpvBoolProp(connector, prop, callback)
       callback(nil)
       return
     end
-    local val = stdout:match('"data"%s*:%s*(true|false)')
-    if val == "true" then callback(true)
-    elseif val == "false" then callback(false)
-    else callback(nil) end
+    local decoded = platform.json.decode(stdout)
+    if type(decoded) == "table" and type(decoded.data) == "boolean" then
+      callback(decoded.data)
+    elseif stdout:match('"data"%s*:%s*true') ~= nil then
+      callback(true)
+    elseif stdout:match('"data"%s*:%s*false') ~= nil then
+      callback(false)
+    else
+      callback(nil)
+    end
+  end)
+end
+
+-- Batched pause + time-pos query in one socat IPC round-trip to prevent fullscreen --auto-pause tug-of-war.
+local function queryMpvPlaybackState(connector, callback)
+  local sock = ipcSocketPath(connector)
+  if not platform.fileExists(sock) then
+    callback(nil, nil)
+    return
+  end
+  local batch = '{"command":["get_property","pause"]}\n{"command":["get_property","time-pos"]}'
+  local cmd = "printf '%s\\n' " .. shellQuote(batch) .. " | socat -t 0.5 - " .. shellQuote("UNIX-CONNECT:" .. sock)
+  platform.runAsync(cmd, function(result)
+    if type(result) ~= "table" or result.exitCode ~= 0 or type(result.stdout) ~= "string" then
+      callback(nil, nil)
+      return
+    end
+    local pausedVal, posVal = nil, nil
+    for line in result.stdout:gmatch("[^\r\n]+") do
+      local decoded = platform.json.decode(line)
+      if type(decoded) == "table" then
+        if type(decoded.data) == "boolean" and pausedVal == nil then
+          pausedVal = decoded.data
+        elseif type(decoded.data) == "number" and posVal == nil then
+          posVal = decoded.data
+        end
+      end
+    end
+    callback(pausedVal, posVal)
   end)
 end
 
@@ -653,13 +705,13 @@ end
 local function syncPairPhase(master, followers)
   if not dualSyncEnabled() or not ensureSocatChecked() then return end
   if isPaused[master] then return end
-  queryMpvNumberProp(master, "time-pos", function(masterPos)
-    if type(masterPos) ~= "number" then return end
+  queryMpvPlaybackState(master, function(masterPaused, masterPos)
+    if masterPaused == true or type(masterPos) ~= "number" then return end
     local phase = masterPos % DUAL_CYCLE_SECONDS
     for _, follower in ipairs(followers) do
       if not isPaused[follower] then
-        queryMpvNumberProp(follower, "time-pos", function(folPos)
-          if type(folPos) ~= "number" then return end
+        queryMpvPlaybackState(follower, function(folPaused, folPos)
+          if folPaused == true or type(folPos) ~= "number" then return end
           local fPhase = folPos % DUAL_CYCLE_SECONDS
           local rawDiff = math.abs(phase - fPhase)
           local wrapDiff = math.min(rawDiff, DUAL_CYCLE_SECONDS - rawDiff)
@@ -698,6 +750,26 @@ local function applyAll()
   end
 end
 
+local function updatePollingInterval()
+  local target = 30000
+  if pendingSlideshowInterval ~= nil or slideshowInterval() then
+    target = 2000
+  elseif dualSyncEnabled() and #orderedDualConnectors() >= 2 then
+    local anyPlaying = false
+    for _, conn in ipairs(orderedDualConnectors()) do
+      if not isPaused[conn] then
+        anyPlaying = true
+        break
+      end
+    end
+    target = anyPlaying and 10000 or 30000
+  end
+  if target ~= lastPollInterval then
+    lastPollInterval = target
+    platform.setUpdateInterval(target)
+  end
+end
+
 -- Polls mpv over IPC for slideshow updates and dual-monitor phase drift.
 function update()
   if not available then return end
@@ -716,8 +788,7 @@ function update()
     end
   end
 
-  syncTickCounter = syncTickCounter + 1
-  if dualSyncEnabled() and (syncTickCounter % 3 == 0) and ensureSocatChecked() then
+  if dualSyncEnabled() and ensureSocatChecked() then
     local conns = orderedDualConnectors()
     if #conns >= 2 then
       local master = conns[1]
@@ -726,12 +797,21 @@ function update()
       syncPairPhase(master, followers)
     end
   end
+
+  updatePollingInterval()
 end
 
 -- Triggers when a monitor connects or disconnects.
 function onOutputsChanged()
   if not available then return end
   local present = presentOutputs()
+
+  -- Clean up orphaned mpvpaper processes for disconnected concrete monitors
+  for conn in pairs(lastPresent) do
+    if not present[conn] and assignments[conn] then
+      killMpvpaper(conn, nil, "SIGTERM")
+    end
+  end
 
   local newMonitor = false
   for conn in pairs(present) do
@@ -743,13 +823,15 @@ function onOutputsChanged()
     startMpvpaper("*", assignments["*"])
   end
 
-  -- Relaunch specific assignments for monitors that just connected, aligning phase to running master.
+  -- Relaunch specific assignments for monitors that just connected, aligning phase to a running peer.
   local reconnected = {}
+  local reconnectedSet = {}
   for connector, path in pairs(assignments) do
     if connector ~= "*" then
       if present[connector] and not lastPresent[connector] then
         startMpvpaper(connector, path)
         table.insert(reconnected, connector)
+        reconnectedSet[connector] = true
       end
     end
   end
@@ -757,13 +839,20 @@ function onOutputsChanged()
   if #reconnected > 0 and dualSyncEnabled() and ensureSocatChecked() then
     local conns = orderedDualConnectors(present)
     if #conns >= 2 then
-      local master = conns[1]
+      local ref = nil
+      for _, c in ipairs(conns) do
+        if not reconnectedSet[c] and not isPaused[c] then
+          ref = c
+          break
+        end
+      end
+      ref = ref or conns[1]
       platform.runAsync("sleep 1.2", function()
-        queryMpvNumberProp(master, "time-pos", function(masterPos)
-          if type(masterPos) ~= "number" then return end
-          local phase = masterPos % DUAL_CYCLE_SECONDS
+        queryMpvPlaybackState(ref, function(refPaused, refPos)
+          if refPaused == true or type(refPos) ~= "number" then return end
+          local phase = refPos % DUAL_CYCLE_SECONDS
           for _, conn in ipairs(reconnected) do
-            if conn ~= master then
+            if conn ~= ref then
               seekMpvExact(conn, phase)
             end
           end
@@ -773,6 +862,45 @@ function onOutputsChanged()
   end
 
   lastPresent = present
+  updatePollingInterval()
+end
+
+function onSuspend()
+  if not available then return end
+  pausedBySuspend = {}
+  for conn in pairs(assignments) do
+    if not isPaused[conn] then
+      pausedBySuspend[conn] = true
+      freezeMpvpaper(conn)
+    end
+  end
+  publish()
+  updatePollingInterval()
+end
+
+function onResume()
+  if not available then return end
+  local resumedAny = false
+  for conn in pairs(pausedBySuspend) do
+    if assignments[conn] then
+      thawMpvpaper(conn)
+      resumedAny = true
+    end
+  end
+  pausedBySuspend = {}
+  if resumedAny and dualSyncEnabled() and ensureSocatChecked() then
+    local conns = orderedDualConnectors()
+    if #conns >= 2 then
+      local master = conns[1]
+      local followers = {}
+      for i = 2, #conns do table.insert(followers, conns[i]) end
+      platform.runAsync("sleep 0.3", function()
+        syncPairPhase(master, followers)
+      end)
+    end
+  end
+  publish()
+  updatePollingInterval()
 end
 
 -- Called when the plugin is disabled, removed, or Noctalia is shutting down.
@@ -813,18 +941,22 @@ function onIpc(event, payload)
       platform.log("mpvpaper: reapply requested but mpvpaper is not installed")
       return
     end
-    -- Reload assignments.json from disk when in-memory state is empty so external
-    -- seeders like nox-pollen-layout are picked up instead of overwritten with {}.
-    if next(assignments) == nil then
-      loadAssignments()
-    end
-    if next(assignments) == nil then
+    local prevAssignments = {}
+    for k, v in pairs(assignments) do prevAssignments[k] = v end
+    loadAssignments()
+    if next(assignments) == nil and next(lastAssignments) ~= nil then
       assignments = {}
       for k, v in pairs(lastAssignments) do assignments[k] = v end
       persist()
     end
+    for oldConn in pairs(prevAssignments) do
+      if assignments[oldConn] == nil then
+        killMpvpaper(oldConn, nil, "SIGTERM")
+      end
+    end
     applyAll()
     publish()
+    updatePollingInterval()
 
   elseif event == "pause" or event == "freeze" then
     if type(payload) == "string" and payload ~= "" then

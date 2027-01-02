@@ -3,19 +3,23 @@
 # Firefox Pure CSS, XDG mime defaults, Fuxi H3 fix, smart launcher filter.
 set -Eeuo pipefail
 
-# 1. Generate dynamic display outputs.toml for Umbriel (wait briefly for live compositor outputs)
+# 1. Generate dynamic display outputs.toml for Umbriel (reload only if file content changed)
 if command -v umbriel >/dev/null 2>&1 && [[ -n "${UMBRIEL_SOCKET:-}" ]]; then
   for _ in $(seq 1 15); do
     if umbriel outputs --json >/dev/null 2>&1; then
       break
     fi
-    sleep 0.25
+    sleep 0.15
   done
 fi
+OUT_TOML="$HOME/.config/umbriel/outputs.toml"
+OLD_OUT_SHA=""
+[[ -f "$OUT_TOML" ]] && OLD_OUT_SHA="$(sha256sum "$OUT_TOML" | awk '{print $1}' || true)"
 /usr/local/libexec/nox/nox-display-profile || true
-if command -v umbriel >/dev/null 2>&1 && [[ -n "${UMBRIEL_SOCKET:-}" ]]; then
+NEW_OUT_SHA=""
+[[ -f "$OUT_TOML" ]] && NEW_OUT_SHA="$(sha256sum "$OUT_TOML" | awk '{print $1}' || true)"
+if [[ "$NEW_OUT_SHA" != "$OLD_OUT_SHA" ]] && command -v umbriel >/dev/null 2>&1 && [[ -n "${UMBRIEL_SOCKET:-}" ]]; then
   umbriel msg config-reload >/dev/null 2>&1 || true
-  sleep 0.3
 fi
 
 # 2. Apply GSettings dark mode & font/theme alignment (requires D-Bus user session)
@@ -24,8 +28,10 @@ if command -v gsettings >/dev/null 2>&1; then
   gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' >/dev/null 2>&1 || true
 fi
 
-# 3. Sync smart Pollen launcher visibility rules & hidden-app search index early (non-destructive)
-if [[ -x /usr/local/libexec/nox/nox-launcher-filter ]]; then
+# 3. Sync smart Pollen launcher visibility rules & hidden-app search index only if cache is missing
+#    (subsequent updates are event-driven via nox-launcher-filter.path)
+LAUNCHER_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nox/launcher-hidden.json"
+if [[ ! -s "$LAUNCHER_CACHE" && -x /usr/local/libexec/nox/nox-launcher-filter ]]; then
   /usr/local/libexec/nox/nox-launcher-filter sync >/dev/null 2>&1 || true
 fi
 
@@ -41,12 +47,15 @@ nox_mpv_layout_stale() {
 import json, subprocess, sys
 from pathlib import Path
 cur = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")).get("assignments", {})
+if not cur or "*" in cur:
+    # User intentionally cleared wallpapers or chose wildcard all-outputs.
+    sys.exit(0)
 res = subprocess.run(["umbriel", "outputs", "--json"], capture_output=True, text=True, timeout=3)
 outs = json.loads(res.stdout) if res.returncode == 0 and res.stdout.strip() else []
 names = {str(o.get("name", "")) for o in outs if o.get("name")}
 if not names:
     sys.exit(0)
-if any(k != "*" and k not in names for k in cur) or not names.issubset(set(cur)):
+if any(k not in names for k in cur) or not names.issubset(set(cur)):
     sys.exit(1)
 sys.exit(0)
 PY
@@ -57,72 +66,71 @@ if [[ ! -f "$NOX_INIT_MARKER" ]]; then
   /usr/local/libexec/nox/nox-pollen-layout >/dev/null 2>&1 || true
 
   if command -v pollen-msg >/dev/null 2>&1; then
-    for _ in $(seq 1 40); do
+    for _ in $(seq 1 60); do
       if pollen-msg status >/dev/null 2>&1; then
         break
       fi
-      sleep 0.5
+      sleep 0.15
     done
     if [[ -f /usr/share/nox-archinstall/wallpapers/obsidian-purple.png ]]; then
       pollen-msg wallpaper-set /usr/share/nox-archinstall/wallpapers/obsidian-purple.png >/dev/null 2>&1 || true
     fi
-    pollen-msg templates-apply >/dev/null 2>&1 || true
-    pollen-msg config-reload >/dev/null 2>&1 || true
     pollen-msg plugin-dispatch nox/mpvpaper:service all reapply >/dev/null 2>&1 || true
   fi
+
+  # First-login XDG defaults & Firefox Pure profile provisioning (never overwrite later user choices)
+  if command -v xdg-mime >/dev/null 2>&1; then
+    if [[ -f /usr/share/applications/dev.noctalia.luciole.desktop ]]; then
+      xdg-mime default dev.noctalia.luciole.desktop inode/directory >/dev/null 2>&1 || true
+    fi
+    if [[ -f /usr/share/applications/firefox.desktop ]]; then
+      xdg-mime default firefox.desktop \
+        x-scheme-handler/http \
+        x-scheme-handler/https \
+        x-scheme-handler/about \
+        x-scheme-handler/unknown \
+        text/html \
+        application/xhtml+xml >/dev/null 2>&1 || true
+    fi
+  fi
+  if command -v xdg-settings >/dev/null 2>&1 && [[ -f /usr/share/applications/firefox.desktop ]]; then
+    xdg-settings set default-web-browser firefox.desktop >/dev/null 2>&1 || true
+  fi
+
+  if [[ -f /usr/share/nox-archinstall/firefox/userChrome.css ]]; then
+    FF_DIR="$HOME/.mozilla/firefox"
+    if [[ ! -f "${FF_DIR}/profiles.ini" ]] && command -v firefox >/dev/null 2>&1; then
+      timeout 10 firefox --headless --no-remote -CreateProfile "nox ${FF_DIR}/nox.default" >/dev/null 2>&1 || true
+    fi
+  fi
+
   touch "$NOX_INIT_MARKER"
 elif nox_mpv_layout_stale; then
   /usr/local/libexec/nox/nox-pollen-layout >/dev/null 2>&1 || true
   if command -v pollen-msg >/dev/null 2>&1; then
-    pollen-msg config-reload >/dev/null 2>&1 || true
     pollen-msg plugin-dispatch nox/mpvpaper:service all reapply >/dev/null 2>&1 || true
   fi
 fi
 
-# 5. Harmonize Firefox Pure toolbar/tabs (userChrome/userContent) for all profiles
-if [[ -f /usr/share/nox-archinstall/firefox/userChrome.css ]]; then
-  FF_DIR="$HOME/.mozilla/firefox"
-  if [[ ! -f "${FF_DIR}/profiles.ini" ]] && command -v firefox >/dev/null 2>&1; then
-    timeout 10 firefox --headless --no-remote -CreateProfile "nox ${FF_DIR}/nox.default" >/dev/null 2>&1 || true
-  fi
-  if [[ -d "$FF_DIR" ]]; then
-    for prof in "${FF_DIR}"/*/; do
-      [[ -d "$prof" ]] || continue
-      base="$(basename "$prof")"
-      case "$base" in
-        Crash* | Pending*) continue ;;
-      esac
-      mkdir -p "${prof}chrome"
-      if [[ ! -f "${prof}chrome/userChrome.css" ]]; then
-        install -m 0644 /usr/share/nox-archinstall/firefox/userChrome.css "${prof}chrome/userChrome.css"
-      fi
-      if [[ ! -f "${prof}chrome/userContent.css" && -f /usr/share/nox-archinstall/firefox/userContent.css ]]; then
-        install -m 0644 /usr/share/nox-archinstall/firefox/userContent.css "${prof}chrome/userContent.css"
-      fi
-    done
-  fi
+# 5. Harmonize Firefox Pure toolbar/tabs (userChrome/userContent) synchronously (instant file copy)
+if [[ -f /usr/share/nox-archinstall/firefox/userChrome.css && -d "$HOME/.mozilla/firefox" ]]; then
+  for prof in "$HOME/.mozilla/firefox"/*/; do
+    [[ -d "$prof" ]] || continue
+    base="$(basename "$prof")"
+    case "$base" in
+      Crash* | Pending*) continue ;;
+    esac
+    mkdir -p "${prof}chrome"
+    if [[ ! -f "${prof}chrome/userChrome.css" ]]; then
+      install -m 0644 /usr/share/nox-archinstall/firefox/userChrome.css "${prof}chrome/userChrome.css"
+    fi
+    if [[ ! -f "${prof}chrome/userContent.css" && -f /usr/share/nox-archinstall/firefox/userContent.css ]]; then
+      install -m 0644 /usr/share/nox-archinstall/firefox/userContent.css "${prof}chrome/userContent.css"
+    fi
+  done
 fi
 
-# 6. Ensure Luciole (directories) and Firefox Pure (HTTP/HTTPS/HTML) are XDG defaults
-if command -v xdg-mime >/dev/null 2>&1; then
-  if [[ -f /usr/share/applications/dev.noctalia.luciole.desktop ]]; then
-    xdg-mime default dev.noctalia.luciole.desktop inode/directory >/dev/null 2>&1 || true
-  fi
-  if [[ -f /usr/share/applications/firefox.desktop ]]; then
-    xdg-mime default firefox.desktop \
-      x-scheme-handler/http \
-      x-scheme-handler/https \
-      x-scheme-handler/about \
-      x-scheme-handler/unknown \
-      text/html \
-      application/xhtml+xml >/dev/null 2>&1 || true
-  fi
-fi
-if command -v xdg-settings >/dev/null 2>&1 && [[ -f /usr/share/applications/firefox.desktop ]]; then
-  xdg-settings set default-web-browser firefox.desktop >/dev/null 2>&1 || true
-fi
-
-# 7. Dynamic Fuxi H3 fix (skips cleanly if headset absent)
-if [[ -x /usr/local/libexec/nox/nox-fuxi-h3-fix ]]; then
+# 6. Dynamic Fuxi H3 fix (0ms skip when headset absent; synchronous when present so oneshot won't kill it)
+if [[ -x /usr/local/libexec/nox/nox-fuxi-h3-fix ]] && grep -qiE 'fuxi|xiisound' /proc/asound/cards 2>/dev/null; then
   /usr/local/libexec/nox/nox-fuxi-h3-fix >/dev/null 2>&1 || true
 fi

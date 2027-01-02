@@ -4,9 +4,9 @@ set -Eeuo pipefail
 
 MODE="${1:---repair-if-dirty}"
 case "$MODE" in
-  --repair-if-dirty | --repair | --force | --verify | --check) ;;
+  --repair-if-dirty | --fast-check | --repair | --force | --verify | --check) ;;
   *)
-    echo "Uso: $0 [--repair-if-dirty|--repair|--force|--verify|--check]" >&2
+    echo "Uso: $0 [--repair-if-dirty|--fast-check|--repair|--force|--verify|--check]" >&2
     exit 2
     ;;
 esac
@@ -19,6 +19,7 @@ export ESP_PATH="$ESP"
 
 CONF="${ESP}/limine.conf"
 DIRTY_MARKER="${NOX_DIRTY_MARKER:-/run/nox-limine-tx.dirty}"
+STAMP_FILE="${NOX_LIMINE_STAMP:-/var/lib/nox-archinstall/limine-verified.stamp}"
 LIMINE_DEFAULT="${NOX_LIMINE_DEFAULT:-/etc/default/limine}"
 LIMINE_EFI="${ESP}/EFI/limine/limine_x64.efi"
 FALLBACK_EFI="${ESP}/EFI/BOOT/BOOTX64.EFI"
@@ -27,6 +28,35 @@ LIMINE_ENROLL_BIN="${NOX_LIMINE_ENROLL_BIN:-limine-enroll-config}"
 FALLBACK_HOOK="${NOX_FALLBACK_HOOK:-/etc/boot/hooks/post.d/95-nox-sbctl-fallback}"
 VERIFY_BIN="${NOX_VERIFY_BIN:-/usr/local/bin/nox-secureboot-verify}"
 SBCTL_BIN="${NOX_SBCTL_BIN:-sbctl}"
+
+_current_stat_stamp() {
+  local f s=""
+  for f in "$CONF" "$LIMINE_EFI" "$FALLBACK_EFI"; do
+    [[ -f "$f" ]] || return 1
+    s+="$(stat -c '%n:%Y:%s' "$f")"$'\n'
+  done
+  printf '%s' "$s"
+}
+
+_write_verified_stamp() {
+  local st
+  st="$(_current_stat_stamp 2>/dev/null || true)"
+  [[ -n "$st" ]] || return 0
+  mkdir -p "$(dirname "$STAMP_FILE")" 2>/dev/null || return 0
+  local tmp="${STAMP_FILE}.tmp.$$"
+  if printf '%s' "$st" >"$tmp" 2>/dev/null; then
+    chmod 0644 "$tmp" 2>/dev/null || true
+    mv -f "$tmp" "$STAMP_FILE" 2>/dev/null || rm -f "$tmp" 2>/dev/null || true
+  fi
+}
+
+_stamp_matches() {
+  [[ -f "$STAMP_FILE" && ! -f "$DIRTY_MARKER" ]] || return 1
+  local cur saved
+  cur="$(_current_stat_stamp 2>/dev/null)" || return 1
+  saved="$(cat "$STAMP_FILE" 2>/dev/null)" || return 1
+  [[ -n "$cur" && "$cur" == "$saved" ]]
+}
 
 if [[ ! -f "$CONF" ]]; then
   if [[ -f "$DIRTY_MARKER" ]]; then
@@ -109,11 +139,21 @@ if [[ "$MODE" == "--verify" || "$MODE" == "--check" ]]; then
     echo "nox-limine-integrity: ERRO CRITICO — assinatura EFI sbctl invalida ou ausente." >&2
     exit 1
   fi
-  exec "$VERIFY_BIN" \
+  if "$VERIFY_BIN" \
     --esp-path "$ESP" \
     --limine-default "$LIMINE_DEFAULT" \
     --dirty-marker "$DIRTY_MARKER" \
-    --sbctl-bin "$SBCTL_BIN"
+    --sbctl-bin "$SBCTL_BIN"; then
+    _write_verified_stamp
+    exit 0
+  fi
+  exit 1
+fi
+
+if [[ "$MODE" == "--fast-check" ]]; then
+  if _stamp_matches; then
+    exit 0
+  fi
 fi
 
 needs_repair=false
@@ -129,7 +169,10 @@ elif ! _are_efi_binaries_signed; then
   needs_repair=true
 fi
 
-$needs_repair || exit 0
+if ! $needs_repair; then
+  _write_verified_stamp
+  exit 0
+fi
 
 if ((EUID != 0)) && [[ "${NOX_ALLOW_NONROOT_TEST:-0}" != "1" ]]; then
   echo "nox-limine-integrity: privilegios root obrigatorios para reparar $CONF" >&2
@@ -212,4 +255,5 @@ sync -f "$CONF" 2>/dev/null || sync
 sync -f "$LIMINE_EFI" 2>/dev/null || sync
 sync -f "$FALLBACK_EFI" 2>/dev/null || sync
 rm -f "$DIRTY_MARKER"
+_write_verified_stamp
 sync
