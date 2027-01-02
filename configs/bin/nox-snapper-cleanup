@@ -307,7 +307,11 @@ def _main_locked(args: argparse.Namespace) -> int:
                 return 0
         raw = res.stdout
 
-    entries = parse_snapper_json(raw)
+    try:
+        entries = parse_snapper_json(raw)
+    except json.JSONDecodeError as exc:
+        print(f"AVISO (nox-snapper-cleanup): JSON invalido do snapper ignorado: {exc}", file=sys.stderr)
+        return 0
     session_id = args.session_id if args.session_id is not None else detect_update_session()
 
     saved_state: dict[str, Any] | None = None

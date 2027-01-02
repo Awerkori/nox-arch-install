@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import importlib.machinery
 import importlib.util
+import json
 import os
 import shlex
 import subprocess
@@ -22,14 +23,39 @@ def _load_list_module():
     return mod
 
 
+def _lookup_in_cache(target: str, cache_file: Path | None = None) -> dict[str, object] | None:
+    if cache_file is None:
+        cache_file = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "nox/launcher-hidden.json"
+    if not cache_file.is_file():
+        return None
+    try:
+        parsed = json.loads(cache_file.read_text(encoding="utf-8"))
+        items = parsed.get("items", []) if isinstance(parsed, dict) else []
+    except (OSError, json.JSONDecodeError):
+        return None
+    t_low = target.lower()
+    for item in items:
+        if isinstance(item, dict) and str(item.get("desktop_id", "")).strip().lower() == t_low:
+            return item
+    for item in items:
+        if isinstance(item, dict) and str(item.get("title", "")).strip().lower() == t_low:
+            return item
+    return None
+
+
 def resolve_selection(
     selection: str,
     user_dir: Path,
     sys_dirs: Path | tuple[Path, ...] | None = None,
+    use_cache: bool = True,
 ) -> dict[str, object] | None:
     target = selection.split("\t", 1)[0].strip()
     if not target:
         return None
+    if use_cache:
+        cached = _lookup_in_cache(target)
+        if cached is not None:
+            return cached
     mod = _load_list_module()
     items = mod.collect_hidden_tools(user_dir, sys_dirs)
     for item in items:
@@ -43,9 +69,10 @@ def resolve_selection(
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Launch a hidden app/tool safely by desktop ID or title.")
+    default_user_dir = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "applications"
     parser.add_argument(
         "--user-dir",
-        default=str(Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "applications"),
+        default=str(default_user_dir),
     )
     parser.add_argument("--sys-dir", action="append", default=None)
     parser.add_argument("--dry-run", action="store_true", help="Print resolved argv without executing.")
@@ -54,7 +81,9 @@ def main(argv: list[str]) -> int:
 
     selection = " ".join(args.selection).strip()
     sys_dirs = tuple(Path(p) for p in args.sys_dir) if args.sys_dir else None
-    item = resolve_selection(selection, Path(args.user_dir), sys_dirs)
+    user_dir = Path(args.user_dir)
+    use_cache = sys_dirs is None and user_dir == default_user_dir
+    item = resolve_selection(selection, user_dir, sys_dirs, use_cache=use_cache)
     if not item:
         print(f"ERROR: hidden searchable app/tool not found: {selection}", file=sys.stderr)
         return 1

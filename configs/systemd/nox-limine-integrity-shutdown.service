@@ -8,8 +8,8 @@ Before=umount.target shutdown.target reboot.target halt.target kexec.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/local/libexec/nox/nox-limine-integrity --repair-if-dirty
-ExecStop=/usr/local/libexec/nox/nox-limine-integrity --repair-if-dirty
+ExecStart=/usr/local/libexec/nox/nox-limine-integrity --fast-check
+ExecStop=/usr/local/libexec/nox/nox-limine-integrity --fast-check
 
 [Install]
 WantedBy=multi-user.target

@@ -2,6 +2,7 @@
 # Stage 40: NetworkManager + iwd backend, iwd roaming config, BBR+fq, and iwlwifi-only link rule.
 set -Eeuo pipefail
 source "${NOX_ROOT}/scripts/lib/common.sh"
+source "${NOX_ROOT}/scripts/lib/hw-detect.sh"
 
 nox_assert_target_context
 if $NOX_DRY_RUN; then
@@ -24,7 +25,14 @@ nox_atomic_install 0644 "${NOX_ROOT}/configs/network/wifi-powersave-off.conf" /e
 nox_atomic_install 0644 "${NOX_ROOT}/configs/network/iwd-main.conf" /etc/iwd/main.conf
 nox_atomic_install 0644 "${NOX_ROOT}/configs/network/10-iwlwifi.link" /etc/systemd/network/10-iwlwifi.link
 nox_atomic_install 0644 "${NOX_ROOT}/configs/network/iwlwifi-ax210.conf" /etc/modprobe.d/iwlwifi-ax210.conf
+nox_atomic_install 0644 "${NOX_ROOT}/configs/network/99-nox-dns.conf" /etc/systemd/resolved.conf.d/99-nox-dns.conf
+nox_atomic_install 0644 "${NOX_ROOT}/configs/udev/80-nox-r8169-eee.rules" /etc/udev/rules.d/80-nox-r8169-eee.rules
 nox_atomic_install 0644 "${NOX_ROOT}/configs/sysctl/99-bbr.conf" /etc/sysctl.d/99-bbr.conf
 nox_atomic_install 0644 "${NOX_ROOT}/configs/sysctl/modules-bbr.conf" /etc/modules-load.d/bbr.conf
 
-nox_info "Rede NM+iwd, BBR/fq e match restrito iwlwifi configurados."
+REGDOM="$(nox_hw_get regdom "")"
+if [[ -n "$REGDOM" && -f /etc/conf.d/wireless-regdom ]]; then
+  sed -i "s/^#\?\s*WIRELESS_REGDOM=.*/WIRELESS_REGDOM=\"${REGDOM}\"/" /etc/conf.d/wireless-regdom
+fi
+
+nox_info "Rede NM+iwd, DNS cache, BBR/fq, EEE-off RTL8125 e match restrito iwlwifi configurados."

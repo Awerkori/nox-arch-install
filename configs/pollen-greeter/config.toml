@@ -1,6 +1,10 @@
 # Nox Archinstall — Pollen Greeter & Login Screen (Project Nox Obsidian Purple)
 # Must be owned by root:root (0644) in /etc/pollen-greeter/ (0755), no symlinks.
 
+[greeter]
+user = "pollen-greeter"
+state_dir = "/var/lib/pollen-greeter"
+
 [session]
 default = "pollen"
 

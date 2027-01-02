@@ -1,12 +1,12 @@
 #!/usr/bin/env sh
-# Iniciador curto oficial do Nox Archinstall (v1.2.0)
+# Iniciador curto oficial do Nox Archinstall (v1.2.1)
 # Baixa o bootstrap oficial de referencia imutavel via HTTPS, valida o SHA-256 e executa com TTY interativo.
 set -eu
 umask 077
 
-BOOTSTRAP_COMMIT="73fa025b96ee0f6081a9121d3e177d7bf984c902"
+BOOTSTRAP_COMMIT="a1acd475f3290c0e8a271f0635ddeffb8d971bd6"
 DEFAULT_BOOTSTRAP_URL="https://raw.githubusercontent.com/Awerkori/nox-arch-install/${BOOTSTRAP_COMMIT}/bootstrap/nox-install.py"
-DEFAULT_BOOTSTRAP_SHA256="994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714"
+DEFAULT_BOOTSTRAP_SHA256="27b6727b0ae658b1d38c07d6ace52a7605d3e028752462296c943b8c030aa70f"
 
 BOOTSTRAP_URL="$DEFAULT_BOOTSTRAP_URL"
 BOOTSTRAP_SHA256="$DEFAULT_BOOTSTRAP_SHA256"

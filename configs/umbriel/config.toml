@@ -10,6 +10,7 @@ mod_key = "Super"
 xwayland = true
 xwayland_native_resolution = false
 xwayland_xsettings = true
+nvidia_sync_workaround = false
 show_cheatsheet = false
 focus_on_activate = false
 honor_restored_maximize = false
@@ -50,6 +51,38 @@ enabled = true
 softness = 10
 offset_x = 2
 offset_y = 2
+
+[animation]
+enabled = true
+
+[animation.springs]
+snappy_window = { damping = 1.0, stiffness = 1250.0 }
+snappy_out = { damping = 1.0, stiffness = 1800.0 }
+snappy_move = { damping = 1.0, stiffness = 1150.0 }
+snappy_ws = { damping = 1.0, stiffness = 1000.0 }
+snappy_border = { damping = 1.0, stiffness = 1400.0 }
+
+[animation.windows_in]
+curve = "snappy_window"
+
+[animation.windows_out]
+curve = "snappy_out"
+
+[animation.windows_move]
+curve = "snappy_move"
+
+[animation.windows_resize]
+curve = "snappy_window"
+
+[animation.workspaces]
+curve = "snappy_ws"
+
+[animation.overview]
+curve = "snappy_move"
+workspace_curve = "snappy_window"
+
+[animation.border]
+curve = "snappy_border"
 
 [input]
 middle_click_paste = true
@@ -233,3 +266,7 @@ default_position = { anchor = "center", x = 0, y = 0 }
 match.app_id = "^dev[.]noctalia[.]UmbrielSharePicker$"
 default_floating = true
 default_floating_size_px = { width = 800, height = 600 }
+
+[[window_rule]]
+match.title = "^(Picture-in-Picture|Picture in picture)$"
+default_floating = true

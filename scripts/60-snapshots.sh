@@ -23,6 +23,15 @@ ROOT_FSTYPE="$(findmnt -no FSTYPE / || true)"
 [[ "$ROOT_FSTYPE" == "btrfs" ]] || nox_die "Sistema de arquivos raiz '/' nao e Btrfs (obtido: ${ROOT_FSTYPE})."
 
 # 1. Ensure 'root' Snapper config exists and /.snapshots is mounted on top-level @.snapshots subvolume
+BTRFS_COMP="$(nox_read_install_choice "btrfs_compression" "zstd:3")"
+case "$BTRFS_COMP" in
+  zstd | "") BTRFS_COMP="zstd:3" ;;
+  zstd:[1-9] | zstd:1[0-5] | lzo | zlib | none) ;;
+  *) BTRFS_COMP="zstd:3" ;;
+esac
+BTRFS_COMP_OPT="compress=${BTRFS_COMP},"
+[[ "$BTRFS_COMP" == "none" ]] && BTRFS_COMP_OPT=""
+
 if ! snapper --no-dbus -c root get-config >/dev/null 2>&1; then
   nox_info "Criando configuracao Snapper 'root'..."
   if [[ -d /.snapshots ]] && mountpoint -q /.snapshots; then
@@ -36,7 +45,7 @@ if ! snapper --no-dbus -c root get-config >/dev/null 2>&1; then
     mkdir -p /.snapshots
     SNAP_UUID="$(blkid -s UUID -o value "$SNAP_DEV" 2>/dev/null || true)"
     if [[ "$SNAP_SUBVOL" =~ ^/?@\.snapshots$ ]] && [[ -n "$SNAP_UUID" ]] && ! awk '$2 == "/.snapshots" {found=1} END{exit !found}' /etc/fstab 2>/dev/null; then
-      printf 'UUID=%s\t/.snapshots\tbtrfs\trw,noatime,compress=zstd:3,discard=async,space_cache=v2,subvol=/@.snapshots\t0 0\n' "$SNAP_UUID" >>/etc/fstab
+      printf 'UUID=%s\t/.snapshots\tbtrfs\trw,noatime,%sdiscard=async,space_cache=v2,subvol=/@.snapshots\t0 0\n' "$SNAP_UUID" "$BTRFS_COMP_OPT" >>/etc/fstab
     fi
     mount /.snapshots 2>/dev/null || mount -o "subvol=${SNAP_SUBVOL}" "$SNAP_DEV" /.snapshots
   else
@@ -58,7 +67,7 @@ if ! snapper --no-dbus -c root get-config >/dev/null 2>&1; then
     rmdir "$TOP_MNT" 2>/dev/null || true
     trap - EXIT INT TERM HUP
     if ! awk '$2 == "/.snapshots" {found=1} END{exit !found}' /etc/fstab 2>/dev/null && [[ -n "$ROOT_UUID" ]]; then
-      printf 'UUID=%s\t/.snapshots\tbtrfs\trw,noatime,compress=zstd:3,ssd,discard=async,space_cache=v2,subvol=/@.snapshots\t0 0\n' "$ROOT_UUID" >>/etc/fstab
+      printf 'UUID=%s\t/.snapshots\tbtrfs\trw,noatime,%sssd,discard=async,space_cache=v2,subvol=/@.snapshots\t0 0\n' "$ROOT_UUID" "$BTRFS_COMP_OPT" >>/etc/fstab
     fi
     mount /.snapshots 2>/dev/null || { [[ -n "$ROOT_DEV" ]] && mount -o "subvol=/@.snapshots" "$ROOT_DEV" /.snapshots; }
   fi

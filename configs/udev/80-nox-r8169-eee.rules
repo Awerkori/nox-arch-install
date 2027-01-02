@@ -1,0 +1,3 @@
+# Project Nox — Disable Energy-Efficient Ethernet (EEE) strictly on Realtek RTL8125 2.5GbE (10ec:8125)
+# Avoids link wake latency spikes & micro-drops without affecting other NICs.
+ACTION=="add", SUBSYSTEM=="net", KERNELS=="*", ATTRS{vendor}=="0x10ec", ATTRS{device}=="0x8125", RUN+="/usr/bin/ethtool --set-eee $name eee off"

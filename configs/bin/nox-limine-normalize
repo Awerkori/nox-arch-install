@@ -253,7 +253,7 @@ def _load_snapper_map(esp_dir: Path | None, snapper_json: Path | None) -> dict[i
     if snapper_json is not None and snapper_json.is_file():
         data = json.loads(snapper_json.read_text(encoding="utf-8"))
         entries = data.get("root", data) if isinstance(data, dict) else data
-    elif os.geteuid() == 0 and esp_dir == Path("/boot"):
+    elif os.geteuid() == 0 and esp_dir.resolve() in {Path("/boot"), Path("/efi")}:
         try:
             proc = subprocess.run(
                 ["snapper", "--no-dbus", "--jsonout", "-c", "root", "list"],

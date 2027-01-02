@@ -1,4 +1,4 @@
-# Manual Completo de Recuperação — Nox Archinstall (`v1.2.0`)
+# Manual Completo de Recuperação — Nox Archinstall (`v1.2.1`)
 
 Este manual descreve, passo a passo, como recuperar o sistema **Project Nox** nos **10 cenários reais de falha ou manutenção** sem precisar formatar o SSD e sem perder seus arquivos pessoais em `/home`.
 
@@ -26,7 +26,7 @@ Este manual descreve, passo a passo, como recuperar o sistema **Project Nox** no
 
 ## Procedimento Base: Como iniciar pela ISO oficial do Arch Linux e entrar no `arch-chroot`
 
-Vários cenários abaixo utilizam o ambiente de recuperação da ISO oficial do Arch Linux (`archlinux-2026.11.01-x86_64.iso`). Sempre que um cenário pedir para **"montar o sistema e entrar no `arch-chroot`"**, execute exatamente estes passos:
+Vários cenários abaixo utilizam o ambiente de recuperação da ISO oficial do Arch Linux (`archlinux-x86_64.iso`, `archinstall 4.5`). Sempre que um cenário pedir para **"montar o sistema e entrar no `arch-chroot`"**, execute exatamente estes passos:
 
 ### Passo 1 — Iniciar pelo pendrive da ISO oficial
 1. Conecte o pendrive com a ISO oficial do Arch Linux.

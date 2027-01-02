@@ -1,7 +1,6 @@
 [Unit]
 Description=Nox Archinstall First Boot Finalization
-After=network-online.target local-fs.target systemd-udevd.service
-Wants=network-online.target
+After=local-fs.target systemd-udevd.service
 ConditionPathExists=!/var/lib/nox-archinstall/first-boot.done
 
 [Service]

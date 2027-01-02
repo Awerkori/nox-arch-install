@@ -9,6 +9,7 @@ default_view = "all"
 show_icons = true
 show_app_origin_indicator = true
 sort_by_usage = true
+fetch_exchange_rates = false
 
 [shell.launcher.providers.calculator]
 prefix = "calc"

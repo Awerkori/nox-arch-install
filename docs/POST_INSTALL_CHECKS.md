@@ -108,3 +108,19 @@ Os itens abaixo dependem de periféricos, firmware ou GPU físicos e **não** po
 13. **Múltiplos Kernels Futuros e Kernel CachyOS EAC (TPM 2.0 físico):**
     - No perfil padrão, confirme apenas `linux-cachyos` via `nox-kernel-ctl status`.
     - Se instalar `linux-cachyos-eac` futuramente, configure Secure Boot + TPM 2.0 + IOMMU conforme [`KERNELS-AND-EAC.md`](KERNELS-AND-EAC.md).
+
+14. **Quantum de baixa latência PipeWire em hardware físico:**
+    - Em VMs, o arquivo upstream `/usr/share/pipewire/pipewire.conf` impõe `default.clock.min-quantum = 1024` para evitar estalos de áudio virtualizado.
+    - No hardware físico, confirme que `/etc/pipewire/pipewire.conf.d/10-nox-low-latency.conf` (`quantum = 256`, `min-quantum = 64`) e `10-nox-pulse.conf` entram em vigor normalmente:
+      ```bash
+      pw-metadata -n settings
+      pw-top -b -n 2 | head -n 20
+      ```
+
+15. **Decodificação por hardware do wallpaper animado (`mpvpaper` / VA-API) e notificações de apps reais:**
+    - Em VM (`virtio-vga`), `mpvpaper` roda em decodificação por software; na Radeon RX 9060 XT, valide decodificação VA-API (`vainfo`), baixo uso de CPU/GPU e pausa automática em jogos em tela cheia e ao bloquear a tela.
+    - Valide notificações reais do Discord, Telegram e WhatsApp em conjunto com o silenciamento seletivo de capturas/MPRIS/wallpaper em `~/.config/pollen/nox-notifications.toml`.
+
+16. **Otimizações adaptativas de rede, NVMe, HID e GameMode:**
+    - Confirme `sysctl net.ipv4.tcp_congestion_control net.ipv4.tcp_slow_start_after_idle vm.dirty_bytes vm.watermark_scale_factor`.
+    - Valide ausência de EEE (`Energy Efficient Ethernet`) na Realtek RTL8125 (`ethtool --show-eee enp*`), `nvme_core.default_ps_max_latency_us=5500` em `/proc/cmdline` e ausência de autosuspend indevido em receptores USB HID (`AULA F75`, mouse, `8BitDo`, `Fuxi H3`).

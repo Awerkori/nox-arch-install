@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.machinery
 import importlib.util
 import json
+import tomllib
 import os
 import subprocess
 import tempfile
@@ -610,7 +611,7 @@ class TestObsidianPurplePolish(unittest.TestCase):
 
         app_toml = tomllib.loads((REPO / "configs/pollen/nox-appearance.toml").read_text(encoding="utf-8"))
         self.assertEqual(app_toml["shell"]["material"]["background_opacity"], 0.0)
-        self.assertEqual(app_toml["shell"]["panel"]["background_opacity"], 0.92)
+        self.assertEqual(app_toml["shell"]["panel"]["background_opacity"], 0.94)
         self.assertEqual(app_toml["shell"]["panel"]["launcher_placement"], "floating")
         self.assertEqual(app_toml["bar"]["default"]["center"], ["group:g1"])
         self.assertEqual(app_toml["bar"]["default"]["group"][0]["members"], ["clock", "media"])
@@ -2482,6 +2483,7 @@ class TestDocumentationAndManifestIntegrity(unittest.TestCase):
                 with (
                     mock.patch.object(mod, "ensure_interactive_tty"),
                     mock.patch.object(mod, "ensure_arch_iso_environment"),
+                    mock.patch.object(mod, "verify_cpu_isa_v4"),
                     mock.patch.object(mod, "detect_archinstall_version", return_value="4.5"),
                     mock.patch.object(mod, "list_candidate_disks", return_value=[fake_disk]),
                     mock.patch.object(mod, "verify_disk_safe_to_wipe"),
@@ -2915,6 +2917,11 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         "user_configuration.json": "acf42fdf968d17d50d2f35026aee80e3ae897edc850c567dfa9d684391114921",
         "payload": "d7169aba595a483848193598dc35d7409e78c62ace35327e77caab3f3065951c",
     }
+    V120_FROZEN = {
+        "nox-install.py": "994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714",
+        "user_configuration.json": "f0ba095bc995aedc04286a9bad64c48ca495bd0b7dbc90a48f66ddfc2c735f01",
+        "payload": "c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2",
+    }
 
     def test_relative_markdown_links_and_images_resolve(self) -> None:
         import re
@@ -2988,17 +2995,18 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         comp_doc = (REPO / "docs/INSTALLED-COMPONENTS.md").read_text(encoding="utf-8")
         rel_manifest = json.loads((REPO / "manifests/release.json").read_text(encoding="utf-8"))
 
-        # README must expose only ONE bash install block using the immutable v1.2.0 short launcher i,
+        # README must expose only ONE bash install block using the immutable v1.2.1 short launcher i,
         # while docs/INSTALLATION.md retains the advanced manual sha256sum -c - reference & all hashes
         bash_blocks = re.findall(r"```bash\n(.*?)```", readme, flags=re.S)
         self.assertEqual(len(bash_blocks), 1, "README.md must contain exactly ONE primary live bash install block")
         cmd = bash_blocks[0]
-        self.assertIn("https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.2.0/i", cmd)
+        self.assertIn("https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.2.1/i", cmd)
         self.assertIn("--proto '=https'", cmd)
         self.assertNotIn("releases/download/v1.0.0", cmd)
         self.assertNotIn("releases/download/v1.0.1", cmd)
         self.assertNotIn("releases/download/v1.0.2", cmd)
         self.assertNotIn("releases/download/v1.1.0", cmd)
+        self.assertNotIn("releases/download/v1.2.0", cmd)
         self.assertNotIn("Awerkori/arch-install", cmd)
         self.assertNotIn("/refs/heads/main", cmd)
         self.assertNotIn("/main/", cmd)
@@ -3019,6 +3027,7 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         self.assertLess(readme.index("AVISO DESTRUTIVO"), readme.index("```bash"))
         self.assertIn("actions/workflows/ci.yml/badge.svg", readme)
         self.assertIn("Awerkori/nox-arch-install/actions/workflows/ci.yml", readme)
+        self.assertIn("RELEASE-NOTES-v1.2.1.md", readme)
         self.assertIn("RELEASE-NOTES-v1.2.0.md", readme)
         self.assertIn("BOOTLOADER-ROADMAP.md", readme)
         self.assertNotIn("5 etapas", readme.lower())
@@ -3027,7 +3036,8 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         self.assertNotIn("rollback automático", readme.lower())
         self.assertIn("mktemp -d", install_doc)
 
-        # Must advertise v1.2.0 while preserving v1.1.0/v1.0.2/v1.0.1/v1.0.0 history
+        # Must advertise v1.2.1 while preserving v1.2.0/v1.1.0/v1.0.2/v1.0.1/v1.0.0 history
+        self.assertIn("v1.2.1", readme)
         self.assertIn("v1.2.0", readme)
         self.assertIn("v1.1.0", readme)
         self.assertIn("v1.0.2", readme)
@@ -3038,12 +3048,15 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         self.assertNotIn("Awerkori/arch-install", install_doc)
         self.assertNotIn("Awerkori/arch-install", comp_doc)
 
-        # INSTALLATION.md must carry v1.2.0 primary hashes & URLs plus v1.1.0, v1.0.2, v1.0.1 and v1.0.0 historical references
+        # INSTALLATION.md must carry v1.2.1 primary hashes & URLs plus v1.2.0..v1.0.0 historical references
         self.assertIn(rel_manifest["bootstrap_sha256"], install_doc)
         self.assertIn(rel_manifest["config_sha256"], install_doc)
         self.assertIn(rel_manifest["payload_sha256"], install_doc)
-        self.assertIn("releases/download/v1.2.0/nox-install.py", install_doc)
-        self.assertIn("releases/download/v1.2.0/user_configuration.json", install_doc)
+        self.assertIn("releases/download/v1.2.1/nox-install.py", install_doc)
+        self.assertIn("releases/download/v1.2.1/user_configuration.json", install_doc)
+        self.assertIn(self.V120_FROZEN["nox-install.py"], install_doc)
+        self.assertIn(self.V120_FROZEN["user_configuration.json"], install_doc)
+        self.assertIn(self.V120_FROZEN["payload"], install_doc)
         self.assertIn(self.V110_FROZEN["nox-install.py"], install_doc)
         self.assertIn(self.V110_FROZEN["user_configuration.json"], install_doc)
         self.assertIn(self.V110_FROZEN["payload"], install_doc)
@@ -3073,12 +3086,13 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         self.assertIn(self.V101_FROZEN["payload"], comp_doc)
         self.assertIn(self.V102_FROZEN["payload"], comp_doc)
         self.assertIn(self.V110_FROZEN["payload"], comp_doc)
+        self.assertIn(self.V120_FROZEN["payload"], comp_doc)
         self.assertIn(rel_manifest["payload_sha256"], comp_doc)
         self.assertIn("discord-game-presence", comp_doc)
 
         # Verify homologated Pollen commit contract in scripts/50-desktop.sh
         desktop_sh = (REPO / "scripts/50-desktop.sh").read_text(encoding="utf-8")
-        self.assertIn('NOX_POLLEN_DEFAULT_COMMIT="88110a43c013b7ecfbd0af9b19cd27378c9fb0e4"', desktop_sh)
+        self.assertIn('NOX_POLLEN_DEFAULT_COMMIT="bdf3d3a38ce0e934a2dd4437a054a87a18befe7a"', desktop_sh)
         self.assertIn("POLLEN_HOMOLOGATED_COMMIT=", desktop_sh)
         self.assertIn("POLLEN_INSTALLED_COMMIT=", desktop_sh)
 
@@ -3704,6 +3718,398 @@ class TestInstallerV110CustomizationsAndKernels(unittest.TestCase):
         self.assertIn("important", snapper_cleanup)
         stage60 = (REPO / "scripts/60-snapshots.sh").read_text(encoding="utf-8")
         self.assertIn("NUMBER_LIMIT", stage60)
+
+
+class TestV121EngineeringEnhancements(unittest.TestCase):
+    """Tests covering v1.2.1 fixes: stream sanitizer, launcher gaps, pollen-ctl, mpvpaper, notifications, OS tuning."""
+
+    @staticmethod
+    def _load_nox_install():
+        spec = importlib.util.spec_from_file_location("nox_install_v121", REPO / "bootstrap/nox-install.py")
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    @staticmethod
+    def _load_filter():
+        loader = importlib.machinery.SourceFileLoader("nox_launcher_filter_v121", str(REPO / "configs/bin/nox-launcher-filter"))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_bootstrap_stream_sanitizer_phase_and_truncation(self) -> None:
+        mod = self._load_nox_install()
+        self.assertEqual(mod._sanitize_stream_line("\x1b[32mDownloading\x1b[0m  pkg.tar.zst\x1b[K"), "Downloading pkg.tar.zst")
+        self.assertEqual(mod._sanitize_stream_line("\x1b[2K\x1b[0m   "), "")
+        self.assertEqual(mod._sanitize_stream_line("[######-----] 42%"), "")
+        self.assertEqual(mod._sanitize_stream_line("8%"), "")
+        self.assertEqual(mod._sanitize_stream_line(" linux-firmware-n...  83.4 MiB  5.27 MiB/s 00:03 [################------]  83%"), "")
+        self.assertEqual(mod._sanitize_stream_line(" Total (  9/148) 480.7 MiB  25.0 MiB/s 00:06 [################------]  73%"), "")
+        self.assertEqual(mod._sanitize_stream_line(" Total (148/148) 650.0 MiB  25.0 MiB/s 00:00 [######################] 100%"), "Pacotes baixados (148/148)")
+        self.assertEqual(mod._sanitize_stream_line("Starting device modifications in"), "")
+        self.assertEqual(mod._sanitize_stream_line("5...4...3...2...1"), "")
+        self.assertIsNone(mod._infer_archinstall_phase("checking package integrity"))
+        self.assertIsNone(mod._infer_archinstall_phase("Creating user 'git' (git daemon user) with UID 967 and GID 967."))
+        self.assertIsNone(mod._infer_archinstall_phase("Creating user 'uuidd' with UID 68."))
+        self.assertIsNone(mod._infer_archinstall_phase("e2fsprogs: btrfs-convert [installed]"))
+        self.assertIsNone(mod._infer_archinstall_phase("(146/148) installing linux-zen"))
+        self.assertEqual(
+            mod._infer_archinstall_phase("Installing packages: ['base', 'sudo', 'linux-firmware', 'mkinitcpio', 'linux-zen', 'btrfs-progs']"),
+            "Baixando e instalando base Arch Linux (pacstrap)",
+        )
+        # Replay real archinstall 4.5 milestone sequence and assert strictly monotonic phases
+        frames = [
+            "Starting device modifications in",
+            "5...4...3...2...1",
+            "Wiping partitions and metadata: /dev/vda",
+            "Creating partitions: /dev/vda",
+            "Creating subvolumes: /dev/vda2",
+            "Installing packages: ['base', 'sudo', 'linux-firmware', 'mkinitcpio', 'linux-zen', 'btrfs-progs']",
+            "gpg: Generating pacman keyring master key...",
+            " Total (  9/148) 480.7 MiB  25.0 MiB/s 00:06 [################------]  73%",
+            " linux-firmware-n...  83.4 MiB  5.27 MiB/s 00:03 [################------]  83%",
+            " Total (148/148) 650.0 MiB  25.0 MiB/s 00:00 [######################] 100%",
+            "(146/148) installing linux-zen [##############--------]  67%",
+            "e2fsprogs: btrfs-convert [installed]",
+            "Creating user 'git' (git daemon user) with UID 967 and GID 967.",
+            "Creating user 'uuidd' with UID 68.",
+            "Installing bootloader Limine...",
+            "Setting hostname Nox-Device-PC",
+            "Executing custom command: bash /var/lib/nox-archinstall/payload/install.sh",
+        ]
+        cur_rank = 0
+        seen_phases: list[str] = []
+        emitted: list[str] = []
+        for fr in frames:
+            clean = mod._sanitize_stream_line(fr)
+            if not clean:
+                continue
+            emitted.append(clean)
+            p = mod._infer_archinstall_phase(clean)
+            if p is not None:
+                rk = mod.ARCHINSTALL_PHASE_RANKS[p]
+                self.assertGreaterEqual(rk, cur_rank, f"Phase regressed: {p} ({rk} < {cur_rank})")
+                cur_rank = rk
+                if not seen_phases or seen_phases[-1] != p:
+                    seen_phases.append(p)
+        for ln in emitted:
+            self.assertIsNone(mod.PACMAN_PROGRESS_LINE_RE.search(ln), ln)
+        self.assertEqual(
+            seen_phases,
+            [
+                "Preparando particoes e subvolumes Btrfs",
+                "Baixando e instalando base Arch Linux (pacstrap)",
+                "Configurando bootloader base e initramfs",
+                "Aplicando conta, hostname e localizacao base",
+                "Iniciando orquestrador Project Nox (target-offline)",
+            ],
+        )
+        clamped = mod._truncate_display_line(">>> [Archinstall Base] " + "word " * 30, 79)
+        self.assertLessEqual(len(clamped), 79)
+        self.assertTrue(clamped.endswith("..."))
+        self.assertEqual(mod.NOX_RELEASE_VERSION, "v1.2.1")
+
+    def test_launcher_filter_flatpak_wine_bottles_fluxer_and_toml_escape(self) -> None:
+        filt = self._load_filter()
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            sys_dir = root / "sys"
+            user_dir = root / "user"
+            cache_dir = root / "cache"
+            pol = root / "policy.toml"
+            (sys_dir).mkdir(parents=True)
+            (user_dir / "wine/Programs/GameSuite").mkdir(parents=True)
+
+            # Conventional visible apps (including Flatpak IDs + Fluxer primary)
+            for did, name, ex in [
+                ("fluxer.desktop", "Fluxer", "fluxer"),
+                ("com.valvesoftware.Steam.desktop", "Steam", "steam"),
+                ("org.telegram.desktop.desktop", "Telegram", "telegram-desktop"),
+                ("md.obsidian.Obsidian.desktop", "Obsidian", "flatpak run md.obsidian.Obsidian"),
+                ("org.zaproxy.ZAP.desktop", "ZAP", "flatpak run org.zaproxy.ZAP"),
+                ("io.mpv.Mpv.desktop", "mpv", "flatpak run io.mpv.Mpv"),
+            ]:
+                (sys_dir / did).write_text(
+                    f"[Desktop Entry]\nType=Application\nName={name}\nExec={ex}\n",
+                    encoding="utf-8",
+                )
+            # Upstream flipped to NoDisplay=true with stale managed overlay
+            (sys_dir / "stale-sys.desktop").write_text(
+                "[Desktop Entry]\nType=Application\nName=StaleSys\nExec=true\nNoDisplay=true\n",
+                encoding="utf-8",
+            )
+            (user_dir / "stale-sys.desktop").write_text(
+                "# Managed-by: nox-launcher-filter\n[Desktop Entry]\nType=Application\nName=StaleSys\nNoDisplay=true\nX-Nox-Managed-Hidden=true\n",
+                encoding="utf-8",
+            )
+            # Fluxer duplicate Electron desktop + Flatpak Bottles + Steam -applaunch + nested Wine entry
+            (user_dir / "app.fluxer.FluxerDesktop.desktop").write_text(
+                "[Desktop Entry]\nType=Application\nName=Fluxer\nExec=fluxer\n",
+                encoding="utf-8",
+            )
+            (user_dir / "bottles-game.desktop").write_text(
+                "[Desktop Entry]\nType=Application\nName=BottleGame\nExec=flatpak run --command=bottles-cli com.usebottles.bottles run -p Demo -b Box\n",
+                encoding="utf-8",
+            )
+            (user_dir / "steam-applaunch.desktop").write_text(
+                "[Desktop Entry]\nType=Application\nName=LaunchGame\nExec=steam -applaunch 420\n",
+                encoding="utf-8",
+            )
+            (user_dir / "wine/Programs/GameSuite/Setup.desktop").write_text(
+                "[Desktop Entry]\nType=Application\nName=WineSetup\nExec=wine setup.exe\n",
+                encoding="utf-8",
+            )
+
+            filt.sync_launcher_entries(user_dir, sys_dirs=(sys_dir,), policy_path=pol, cache_dir=cache_dir)
+
+            # Stale managed overlay removed when upstream flipped NoDisplay=true
+            self.assertFalse((user_dir / "stale-sys.desktop").exists())
+            # Escaped Flatpak IDs & duplicates & Wine nested entry hidden
+            for hidden_id in (
+                "md.obsidian.Obsidian.desktop",
+                "org.zaproxy.ZAP.desktop",
+                "io.mpv.Mpv.desktop",
+                "app.fluxer.FluxerDesktop.desktop",
+                "bottles-game.desktop",
+                "steam-applaunch.desktop",
+            ):
+                self.assertIn("NoDisplay=true", (user_dir / hidden_id).read_text(encoding="utf-8"), hidden_id)
+            self.assertIn(
+                "NoDisplay=true",
+                (user_dir / "wine/Programs/GameSuite/Setup.desktop").read_text(encoding="utf-8"),
+            )
+            # Search index contains hidden entries (and NOT stale-sys)
+            idx_items = json.loads((cache_dir / "launcher-hidden.json").read_text(encoding="utf-8"))["items"]
+            idx_ids = {it["desktop_id"] for it in idx_items}
+            self.assertIn("md.obsidian.Obsidian.desktop", idx_ids)
+            self.assertIn("org.zaproxy.ZAP.desktop", idx_ids)
+            self.assertIn("wine-Programs-GameSuite-Setup.desktop", idx_ids)
+            self.assertNotIn("stale-sys.desktop", idx_ids)
+            # Stamp fast-path exits immediately with empty report
+            rep2 = filt.sync_launcher_entries(user_dir, sys_dirs=(sys_dir,), policy_path=pol, cache_dir=cache_dir)
+            self.assertEqual(rep2["hidden"], [])
+            # TOML escaping for quotes in desktop IDs
+            filt._update_policy_list(pol, 'Weird "Game"\\1.desktop', "allow")
+            parsed_pol = tomllib.loads(pol.read_text(encoding="utf-8"))
+            self.assertIn('Weird "Game"\\1.desktop', parsed_pol["launcher"]["allow"])
+
+    def test_launcher_luau_empty_query_returns_empty_and_mpvpaper_hardened(self) -> None:
+        ll = (REPO / "configs/pollen/plugins/launcher-hidden/launcher.luau").read_text(encoding="utf-8")
+        self.assertIn("launcher.setResults(query, {})", ll)
+        self.assertIn("cachedSize", ll)
+        self.assertNotIn("#cachedItems >= 0", ll)
+
+        mpv = (REPO / "configs/pollen/plugins/mpvpaper/mpvpaper_service.luau").read_text(encoding="utf-8")
+        self.assertIn("hwdec=", mpv)
+        self.assertIn("auto-safe", mpv)
+        self.assertIn('"no-config"', mpv)
+        self.assertIn("function onSuspend()", mpv)
+        self.assertIn("function onResume()", mpv)
+        self.assertIn("queryMpvPlaybackState", mpv)
+        self.assertNotIn("(true|false)", mpv)
+        self.assertNotIn("platform.setUpdateInterval(1000)", mpv)
+
+    def test_notifications_pollen_ctl_and_os_tuning_contracts(self) -> None:
+        notif = tomllib.loads((REPO / "configs/pollen/nox-notifications.toml").read_text(encoding="utf-8"))
+        self.assertIn("notification", notif)
+        self.assertNotIn("notifications", notif)
+        self.assertTrue(notif["notification"]["enable_daemon"])
+        for fname, fcfg in notif["notification"]["filter"].items():
+            self.assertNotIn("(?i)", str(fcfg.get("match_content", "")), fname)
+            self.assertEqual(fcfg["allowed_urgencies"], ["critical"], fname)
+            self.assertTrue(fcfg["show_toast"], fname)
+        self.assertTrue(notif["osd"]["kinds"]["volume"])
+        self.assertTrue(notif["osd"]["kinds"]["brightness"])
+        self.assertFalse(notif["osd"]["kinds"]["media"])
+        self.assertFalse(notif["audio"]["enable_screenshot_sounds"])
+
+        stage50 = (REPO / "scripts/50-desktop.sh").read_text(encoding="utf-8")
+        self.assertIn('POLLEN_TARGET_COMMIT="${NOX_POLLEN_COMMIT:-$NOX_POLLEN_DEFAULT_COMMIT}"', stage50)
+        ctl = (REPO / "configs/bin/nox-pollen-ctl").read_text(encoding="utf-8")
+        self.assertNotIn('source "$ENV_FILE"', ctl)
+        self.assertNotIn("makepkg -si --needed", ctl)
+        self.assertNotIn("local tmpdir\n", ctl)
+        self.assertIn("_NOX_TMPDIR", ctl)
+        self.assertIn("--skipreview", ctl)
+        self.assertIn("--sudoloop", ctl)
+        self.assertIn("MemAvailable:", ctl)
+        self.assertIn("/var/tmp/nox-pollen-rollback", ctl)
+        self.assertIn("verify_installed_pollen", ctl)
+
+        # Verify fail-closed 95-nox-sbctl-fallback (no || true masking kernel sign failure)
+        fb = (REPO / "configs/boot-hooks/95-nox-sbctl-fallback").read_text(encoding="utf-8")
+        self.assertNotIn('sign "$kfile" >/dev/null || true', fb)
+        self.assertIn("-maxdepth 5", fb)
+
+        # Verify PKGBUILD patcher fails closed when no git+ source exists
+        with tempfile.TemporaryDirectory() as td:
+            bad_pb = Path(td) / "PKGBUILD"
+            bad_pb.write_text('pkgname=demo\nsource=("https://example.invalid/demo.tar.gz")\n', encoding="utf-8")
+            res = subprocess.run(
+                [
+                    "bash",
+                    "-c",
+                    f'source "{REPO}/scripts/lib/aur.sh"; nox_aur_patch_pkgbuild_commit "{bad_pb}" "bdf3d3a38ce0e934a2dd4437a054a87a18befe7a" demo',
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(res.returncode, 0)
+            good_pb = Path(td) / "PKGBUILD.ok"
+            good_pb.write_text(
+                'pkgname=pollen-git\nsource=("$_repo::git+$url.git#branch=main")\n',
+                encoding="utf-8",
+            )
+            res2 = subprocess.run(
+                [
+                    "bash",
+                    "-c",
+                    f'source "{REPO}/scripts/lib/aur.sh"; nox_aur_patch_pkgbuild_commit "{good_pb}" "bdf3d3a38ce0e934a2dd4437a054a87a18befe7a" pollen-git',
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res2.returncode, 0, res2.stderr)
+            self.assertIn("#commit=bdf3d3a38ce0e934a2dd4437a054a87a18befe7a", good_pb.read_text(encoding="utf-8"))
+
+        # Verify non-overlapping sysctl, DNS, udev & Luciole settings exist
+        sysctl = (REPO / "configs/sysctl/99-nox-performance.conf").read_text(encoding="utf-8")
+        self.assertIn("vm.watermark_scale_factor = 125", sysctl)
+        self.assertIn("net.ipv4.tcp_slow_start_after_idle = 0", sysctl)
+        self.assertNotIn("vm.swappiness", sysctl)  # owned by cachyos-settings / 30-zram.rules
+        self.assertTrue((REPO / "configs/luciole/settings.toml").is_file())
+        self.assertTrue((REPO / "configs/udev/65-nox-io.rules").is_file())
+        self.assertTrue((REPO / "configs/udev/70-nox-input-power.rules").is_file())
+        self.assertTrue((REPO / "configs/udev/80-nox-r8169-eee.rules").is_file())
+        self.assertTrue((REPO / "configs/network/99-nox-dns.conf").is_file())
+
+    def test_pollen_greeter_user_override_and_resume_fstab_merge(self) -> None:
+        greeter = tomllib.loads((REPO / "configs/pollen-greeter/config.toml").read_text(encoding="utf-8"))
+        self.assertEqual(greeter["greeter"]["user"], "pollen-greeter")
+        self.assertEqual(greeter["greeter"]["state_dir"], "/var/lib/pollen-greeter")
+        s51 = (REPO / "scripts/51-input-displays.sh").read_text(encoding="utf-8")
+        self.assertIn("/etc/tmpfiles.d/pollen-greeter.conf", s51)
+        self.assertIn("d /var/lib/pollen-greeter 0700 pollen-greeter pollen-greeter - -", s51)
+
+        mod = self._load_nox_install()
+        with tempfile.TemporaryDirectory() as td:
+            mnt = Path(td)
+            (mnt / "etc").mkdir(parents=True)
+            fstab = mnt / "etc/fstab"
+            fstab.write_text(
+                "UUID=aaa /.snapshots btrfs rw,noatime,subvol=/@.snapshots 0 0\n"
+                "UUID=aaa /nox-swap btrfs rw,noatime,subvol=/@swap 0 0\n"
+                "/nox-swap/swapfile none swap defaults,pri=10 0 0\n",
+                encoding="utf-8",
+            )
+            fake_gen = (
+                "UUID=aaa / btrfs rw,noatime,compress=zstd,subvol=/@ 0 0\n"
+                "UUID=aaa /home btrfs rw,noatime,compress=zstd,subvol=/@home 0 0\n"
+                "UUID=aaa /var/log btrfs rw,noatime,compress=zstd,subvol=/@log 0 0\n"
+                "UUID=aaa /var/cache/pacman/pkg btrfs rw,noatime,compress=zstd,subvol=/@pkg 0 0\n"
+                "UUID=aaa /.snapshots btrfs rw,noatime,subvol=/@.snapshots 0 0\n"
+                "UUID=bbb /boot vfat rw,relatime,fmask=0077,dmask=0077 0 2\n"
+                "/nox-swap/swapfile none swap defaults,pri=10 0 0\n"
+            )
+            from unittest import mock as _mock
+            with (
+                _mock.patch.object(mod.shutil, "which", return_value="/usr/bin/genfstab"),
+                _mock.patch.object(
+                    mod.subprocess,
+                    "run",
+                    return_value=subprocess.CompletedProcess(["genfstab"], 0, stdout=fake_gen, stderr=""),
+                ),
+            ):
+                changed = mod._ensure_resume_fstab(mnt)
+            self.assertTrue(changed)
+            out = fstab.read_text(encoding="utf-8")
+            self.assertEqual(out.count(" /.snapshots "), 1)
+            self.assertEqual(out.count("/nox-swap/swapfile "), 1)
+            for mp in (" / ", " /home ", " /var/log ", " /var/cache/pacman/pkg ", " /boot "):
+                self.assertIn(mp, out, mp)
+            # Second call is a no-op once / is present
+            self.assertFalse(mod._ensure_resume_fstab(mnt))
+
+    def test_limine_snapper_restore_handles_rlc_prompt(self) -> None:
+        import pty as pty_mod
+        import select as select_mod
+        import time as time_mod
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            snap_list = root / "limine-snapper-list"
+            snap_list.write_text("#!/usr/bin/env bash\necho ' 13 │ 2027-01-02 08:22:40 │ pre'\n", encoding="utf-8")
+            snap_list.chmod(0o755)
+            received_log = root / "received.txt"
+            fake_restore = root / "real-restore"
+            fake_restore.write_text(
+                "#!/usr/bin/env python3\n"
+                "import sys\n"
+                "sys.stdout.write('Snapshot ID     : 13\\nChoice [r/l/c]: '); sys.stdout.flush()\n"
+                "c = sys.stdin.readline().strip()\n"
+                "sys.stdout.write('Description for backup subvolume @: '); sys.stdout.flush()\n"
+                "d = sys.stdin.readline().strip()\n"
+                "sys.stdout.write('Restore complete. Reboot now? [Y/n]: '); sys.stdout.flush()\n"
+                "a = sys.stdin.readline().strip()\n"
+                f"open('{received_log}', 'w').write(f'{{c}}|{{d}}|{{a}}')\n"
+                "raise SystemExit(0 if (c == 'r' and d == 'bkp' and a == 'n') else 9)\n",
+                encoding="utf-8",
+            )
+            fake_restore.chmod(0o755)
+            fake_integ = root / "integ"
+            fake_integ.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            fake_integ.chmod(0o755)
+            wrapper = root / "limine-snapper-restore"
+            wrapper.write_text((REPO / "configs/bin/nox-limine-snapper-restore").read_text(encoding="utf-8"), encoding="utf-8")
+            wrapper.chmod(0o755)
+            env = os.environ.copy()
+            env.update(
+                {
+                    "NOX_LIST_BIN": str(snap_list),
+                    "NOX_RESTORE_BIN": str(fake_restore),
+                    "NOX_INTEGRITY_HELPER": str(fake_integ),
+                    "NOX_DIRTY_MARKER": str(root / "dirty"),
+                    "NOX_ALLOW_NONROOT_TEST": "1",
+                }
+            )
+            master_fd, slave_fd = pty_mod.openpty()
+            proc = subprocess.Popen(["bash", str(wrapper)], stdin=slave_fd, stdout=slave_fd, stderr=slave_fd, env=env, start_new_session=True, close_fds=True)
+            os.close(slave_fd)
+            buf = b""
+            step = 0
+            deadline = time_mod.monotonic() + 15
+            try:
+                while time_mod.monotonic() < deadline:
+                    r, _, _ = select_mod.select([master_fd], [], [], 0.2)
+                    if r:
+                        try:
+                            chunk = os.read(master_fd, 4096)
+                        except OSError:
+                            break
+                        if not chunk:
+                            break
+                        buf += chunk
+                        if step == 0 and b"Informe o ID" in buf:
+                            os.write(master_fd, b"13\n"); step = 1; buf = b""
+                        elif step == 1 and b"Descricao opcional" in buf:
+                            os.write(master_fd, b"bkp\n"); step = 2; buf = b""
+                        elif step == 2 and b"Confirmar restauracao" in buf:
+                            os.write(master_fd, b"s\n"); step = 3; buf = b""
+                        elif step == 3 and b"Reboot now?" in buf:
+                            os.write(master_fd, b"n\n"); step = 4; buf = b""
+                    elif proc.poll() is not None:
+                        break
+            finally:
+                os.close(master_fd)
+                proc.wait(timeout=10)
+            self.assertEqual(proc.returncode, 0)
+            self.assertEqual(received_log.read_text(encoding="utf-8"), "r|bkp|n")
+
 
 
 

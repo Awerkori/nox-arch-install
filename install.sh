@@ -12,6 +12,7 @@ STAGE="target-offline"
 RESUME=false
 FROM_STAGE=""
 CHECK_ONLY=false
+PROFILE_EXPLICIT=false
 
 usage() {
   cat <<EOF
@@ -33,6 +34,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --profile)
       export NOX_PROFILE="$2"
+      PROFILE_EXPLICIT=true
       shift 2
       ;;
     --resume)
@@ -122,6 +124,12 @@ EOF
 trap on_err ERR
 
 nox_assert_target_context
+if ! $PROFILE_EXPLICIT; then
+  SAVED_PROFILE="$(nox_read_install_choice "cpu_profile" "")"
+  if [[ "$SAVED_PROFILE" == "zen4" || "$SAVED_PROFILE" == "generic-v4" ]]; then
+    export NOX_PROFILE="$SAVED_PROFILE"
+  fi
+fi
 if ! $NOX_DRY_RUN; then
   nox_init_dirs
   nox_write_status "RUNNING" "$STAGE" "started"

@@ -208,6 +208,11 @@ local function queueThumb(video)
   if thumbPaths[video.path] ~= nil or thumbPending[video.path] then
     return
   end
+  local dest = cachePath(video.path)
+  if platform.fileExists(dest) then
+    thumbPaths[video.path] = dest
+    return
+  end
   table.insert(thumbQueue, video.path)
   pumpThumbQueue()
 end

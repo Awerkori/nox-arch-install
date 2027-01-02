@@ -4,5 +4,8 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+MemoryHigh=64M
 ExecStartPre=/usr/bin/sleep 0.6
 ExecStart=/usr/local/libexec/nox/nox-launcher-filter sync

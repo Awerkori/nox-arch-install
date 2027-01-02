@@ -177,10 +177,16 @@ def pick_best_mode(
     )
     if same_res_hz:
         if fallback:
+            fb_hz = None
+            if "@" in fallback:
+                try:
+                    fb_hz = float(fallback.split("@", 1)[1])
+                except ValueError:
+                    fb_hz = None
             for _base, _hz, mode_str in hz_modes:
                 if mode_str == fallback:
                     # Prefer higher refresh rate than 60 Hz if advertised (e.g. 75 Hz) unless fallback matches highest
-                    return same_res_hz[0][1] if same_res_hz[0][0] > float(fallback.split("@", 1)[1]) else mode_str
+                    return same_res_hz[0][1] if (fb_hz is not None and same_res_hz[0][0] > fb_hz) else mode_str
         return same_res_hz[0][1]
 
     if fallback:
@@ -260,16 +266,30 @@ def matches_output(out: dict[str, Any], spec: dict[str, Any]) -> bool:
     return name in spec.get("preferred_connectors", [])
 
 
+def _is_generic_peripherals() -> bool:
+    choices_path = Path("/etc/nox-archinstall/install-choices.json")
+    if not choices_path.is_file():
+        return False
+    try:
+        data = json.loads(choices_path.read_text(encoding="utf-8"))
+        return str(data.get("hardware_peripherals", "auto")).strip().lower() == "generic"
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
 def _select_output(
     outputs: list[dict[str, Any]],
     spec: dict[str, Any],
     exclude: dict[str, Any] | None = None,
+    allow_bare_connector: bool = True,
 ) -> dict[str, Any] | None:
     pool = [o for o in outputs if o is not exclude]
     # Priority 1: hardware EDID/model match independent of enumeration order
     by_model = next((o for o in pool if _match_by_keywords(o, spec)), None)
     if by_model is not None:
         return by_model
+    if not allow_bare_connector:
+        return None
     # Priority 2: preferred_connectors only when output has no conflicting non-matching model identity
     for conn in spec.get("preferred_connectors", []):
         by_conn = next(
@@ -295,8 +315,9 @@ def render_outputs_toml(outputs: list[dict[str, Any]], profile: dict[str, Any]) 
         lines.append("# No active outputs reported; relying on Umbriel automatic output defaults.")
         return "\n".join(lines) + "\n"
 
-    prim_out = _select_output(outputs, prim_spec)
-    sec_out = _select_output(outputs, sec_spec, exclude=prim_out)
+    allow_bare = not _is_generic_peripherals()
+    prim_out = _select_output(outputs, prim_spec, allow_bare_connector=allow_bare)
+    sec_out = _select_output(outputs, sec_spec, exclude=prim_out, allow_bare_connector=allow_bare)
 
     # Physical dual or primary match vs unrelated monitors / VM fallback
     if prim_out and not str(prim_out.get("name", "")).startswith(("Virtual-", "VGA-")):
@@ -319,10 +340,16 @@ def render_outputs_toml(outputs: list[dict[str, Any]], profile: dict[str, Any]) 
         lines.append(f"scale = {float(prim_spec.get('scale', 1.0))}")
         lines.append(f'transform = "{prim_spec.get("transform", "normal")}"')
         lines.append("focus_at_startup = true")
+        lines.append("direct_scanout = true")
+        if prim_matched:
+            lines.append('vrr = "fullscreen"')
+            lines.append("tearing = true")
         lines.append("")
 
+        used_names = {str(pname)}
         if sec_out:
             sname = sec_out["name"]
+            used_names.add(str(sname))
             sec_matched = _match_by_keywords(sec_out, sec_spec)
             smode = pick_best_mode(
                 sec_out.get("modes", []),
@@ -338,7 +365,25 @@ def render_outputs_toml(outputs: list[dict[str, Any]], profile: dict[str, Any]) 
             lines.append(f"position = [{int(spos[0])}, {int(spos[1])}]")
             lines.append(f"scale = {float(sec_spec.get('scale', 1.0))}")
             lines.append(f'transform = "{sec_spec.get("transform", "90")}"')
+            lines.append("direct_scanout = true")
             lines.append("")
+
+        # Emit any additional connected 3rd+ monitors safely to the right
+        extra_x = (int(pos[0]) + 2560) if not sec_out else (int(sec_spec.get("position", [2560, -350])[0]) + 1080)
+        for out in outputs:
+            oname = str(out.get("name", ""))
+            if not oname or oname in used_names:
+                continue
+            gmode, width = _pick_highest_generic_mode(out.get("modes", []))
+            lines.append(f'[output."{oname}"]')
+            lines.append("enabled = true")
+            if gmode and not oname.startswith(("Virtual-", "VGA-")):
+                lines.append(f'mode = "{gmode}"')
+            lines.append(f"position = [{extra_x}, 0]")
+            lines.append("scale = 1.0")
+            lines.append('transform = "normal"')
+            lines.append("")
+            extra_x += width
     elif sec_out and not str(sec_out.get("name", "")).startswith(("Virtual-", "VGA-")):
         # Only AOC secondary connected without Samsung primary
         sname = sec_out["name"]
@@ -421,12 +466,12 @@ def main() -> int:
         sys.stdout.write(content)
         return 0
 
-    if (
-        not args.dry_run
-        and args.output.is_file()
-        and not args.output.read_text(encoding="utf-8", errors="ignore").lstrip().startswith("# Auto-generated by nox-display-profile")
-    ):
-        return 0
+    if args.output.is_file():
+        existing = args.output.read_text(encoding="utf-8", errors="ignore")
+        if not existing.lstrip().startswith("# Auto-generated by nox-display-profile"):
+            return 0
+        if existing == content:
+            return 0
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     tmp = args.output.with_suffix(".toml.tmp")

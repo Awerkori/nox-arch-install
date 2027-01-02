@@ -117,10 +117,10 @@ PY
 
 grep -q 'cachyos-znver4\|cachyos-v4' < <(pacman-conf --repo-list) || nox_die "Repositorios CachyOS ausentes apos edicao de pacman.conf."
 
-# 4. Full coherent upgrade (-Syyu) including cachyos/pacman sync registration before installing rate-mirrors
+# 4. Single coherent upgrade (-Syyu) installing cachyos/pacman + cachyos-rate-mirrors, then rate & refresh DBs
 nox_info "Executando atualizacao coerente completa (pacman -Syyu)..."
-pacman -Syyu --noconfirm cachyos/pacman
-if pacman -Syu --needed --noconfirm cachyos-rate-mirrors >/dev/null 2>&1; then
+pacman -Syyu --noconfirm cachyos/pacman cachyos-rate-mirrors
+if command -v cachyos-rate-mirrors >/dev/null 2>&1; then
   nox_info "Classificando mirrors com cachyos-rate-mirrors..."
   timeout 120 cachyos-rate-mirrors >/dev/null 2>&1 || nox_warn "cachyos-rate-mirrors falhou/timeout; mantendo mirrorlists existentes."
   # Prefer fast anycast CDN77 ahead of geo-redirectors like download.cachyos.org that can stall
@@ -141,9 +141,8 @@ if pacman -Syu --needed --noconfirm cachyos-rate-mirrors >/dev/null 2>&1; then
       } >"${ml_file}.nox.tmp" && mv -f "${ml_file}.nox.tmp" "$ml_file"
     done
   fi
-  pacman -Syyu --noconfirm
+  pacman -Syy --noconfirm
 fi
-pacman -S --needed --noconfirm cachyos/pacman >/dev/null 2>&1 || true
 
 # Verify pacman fork provenance
 pacman -Qi pacman | grep -E 'Version|Installed From|Architecture'

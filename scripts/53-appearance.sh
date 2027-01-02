@@ -108,9 +108,13 @@ nox_atomic_install 0644 "${NOX_ROOT}/configs/pollen/nox-launcher.toml" /etc/skel
 nox_atomic_install 0644 "${NOX_ROOT}/configs/pollen/nox-power.toml" /etc/skel/.config/pollen/nox-power.toml
 nox_atomic_install 0644 "${NOX_ROOT}/configs/pollen/nox-theme.toml" /etc/skel/.config/pollen/nox-theme.toml
 nox_atomic_install 0644 "${NOX_ROOT}/configs/pollen/nox-appearance.toml" /etc/skel/.config/pollen/nox-appearance.toml
+nox_atomic_install 0644 "${NOX_ROOT}/configs/pollen/nox-notifications.toml" /etc/skel/.config/pollen/nox-notifications.toml
 nox_atomic_install 0644 "${NOX_ROOT}/configs/pollen/palettes/ObsidianPurple.json" /etc/skel/.config/pollen/palettes/ObsidianPurple.json
 nox_atomic_install 0644 "${NOX_ROOT}/configs/pollen/templates/kitty.in" /etc/skel/.config/pollen/templates/kitty.in
 nox_atomic_install 0644 "${NOX_ROOT}/configs/pollen/templates/btop.in" /etc/skel/.config/pollen/templates/btop.in
+if [[ -f "${NOX_ROOT}/configs/luciole/settings.toml" ]]; then
+  nox_atomic_install 0644 "${NOX_ROOT}/configs/luciole/settings.toml" /etc/skel/.config/luciole/settings.toml
+fi
 
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-system-tools-list" "${NOX_LIBEXEC_DIR}/nox-system-tools-list"
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-system-tools-launch" "${NOX_LIBEXEC_DIR}/nox-system-tools-launch"
@@ -206,11 +210,13 @@ while IFS=: read -r uname uid gid uhome _shell; do
     fastfetch/nox-logo.txt \
     umbriel/pollen-theme.toml \
     luciole/colors.toml \
+    luciole/settings.toml \
     pollen-calc/colors.toml \
     pollen/nox-launcher.toml \
     pollen/nox-power.toml \
     pollen/nox-theme.toml \
     pollen/nox-appearance.toml \
+    pollen/nox-notifications.toml \
     pollen/palettes/ObsidianPurple.json \
     pollen/templates/kitty.in \
     pollen/templates/btop.in \
@@ -225,8 +231,6 @@ while IFS=: read -r uname uid gid uhome _shell; do
       "${uhome}/.local/share/color-schemes/pollen-theme.colors"
     chown "${uid}:${gid}" "${uhome}/.local/share/color-schemes/pollen-theme.colors"
   fi
-
-  su -s /usr/bin/bash "$uname" -c "HOME='${uhome}' XDG_CONFIG_HOME='${uhome}/.config' xdg-mime default '${LUCIOLE_DESKTOP}' inode/directory && HOME='${uhome}' XDG_CONFIG_HOME='${uhome}/.config' xdg-mime default '${FIREFOX_DESKTOP}' x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml" >/dev/null 2>&1 || true
 done < <(nox_list_human_users)
 
 # 5b. Sync minimalist Pollen launcher XDG user overlays & search cache (called again in 60-snapshots after limine-snapper-sync install)

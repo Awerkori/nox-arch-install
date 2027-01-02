@@ -34,16 +34,16 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-NOX_RELEASE_VERSION = "v1.2.0"
-OFFICIAL_CONFIG_COMMIT = "f24461166cc0580c388b6390fdf9ccf228f7f1ab"
+NOX_RELEASE_VERSION = "v1.2.1"
+OFFICIAL_CONFIG_COMMIT = "6af344c95ee1b5a31fda07dacc9deb5d730b1555"
 DEFAULT_CONFIG_URL = (
     f"https://raw.githubusercontent.com/Awerkori/nox-arch-install/{OFFICIAL_CONFIG_COMMIT}/user_configuration.json"
 )
-OFFICIAL_CONFIG_SHA256 = "f0ba095bc995aedc04286a9bad64c48ca495bd0b7dbc90a48f66ddfc2c735f01"
+OFFICIAL_CONFIG_SHA256 = "df0ee6e845e05de8e5f97413d07f1c36311c3a0005efe6dc4754f8d1c010a758"
 OFFICIAL_PAYLOAD_URL = (
-    "https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz"
+    "https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz"
 )
-OFFICIAL_PAYLOAD_SHA256 = "c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2"
+OFFICIAL_PAYLOAD_SHA256 = "cf5c38ba22e87cabb66e19c2ff1b4af4615b10935c29370be1c6f122f6fcacd3"
 
 LEGACY_RC_TAG = "v1.0.0-rc10"
 LEGACY_RC_PREFIX = "v1.0.0-rc"
@@ -992,7 +992,7 @@ def detect_cpu_profile_default() -> str:
         txt = Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="ignore")
     except OSError:
         return "zen4"
-    vendor, fam, model = "", 0, 0
+    vendor, fam, model = "", None, None
     for line in txt.splitlines():
         if line.startswith("vendor_id"):
             vendor = line.split(":", 1)[1].strip()
@@ -1006,11 +1006,25 @@ def detect_cpu_profile_default() -> str:
                 model = int(line.split(":", 1)[1].strip())
             except ValueError:
                 pass
-        if vendor and fam and model:
+        if vendor and fam is not None and model is not None:
             break
-    if vendor == "AuthenticAMD" and (fam == 26 or (fam == 25 and model >= 96)):
+    if vendor == "AuthenticAMD" and fam is not None and model is not None and (fam == 26 or (fam == 25 and model >= 96)):
         return "zen4"
     return "generic-v4"
+
+
+def verify_cpu_isa_v4() -> None:
+    """Fail-closed pre-wipe check that CPU/dynamic loader supports x86-64-v4."""
+    loader = "/lib/ld-linux-x86-64.so.2"
+    if not os.path.exists(loader):
+        loader = "/usr/lib/ld-linux-x86-64.so.2"
+    res = subprocess.run([loader, "--help"], capture_output=True, text=True, check=False)
+    out = (res.stdout or "") + "\n" + (res.stderr or "")
+    if not re.search(r"x86-64-v4\s+\(supported,\s+searched\)", out):
+        raise RuntimeError(
+            "CPU ou dynamic loader nao suporta x86-64-v4 (obrigatorio para repositorios CachyOS znver4/v4). "
+            "Instalacao abortada ANTES de tocar nos discos."
+        )
 
 
 def select_tmpfs_dir(mounts_file: Path = Path("/proc/mounts")) -> str:
@@ -1055,11 +1069,11 @@ def _first_active_mirror(mirrorlist_path: Path = Path("/etc/pacman.d/mirrorlist"
     try:
         for line in mirrorlist_path.read_text(encoding="utf-8", errors="ignore").splitlines():
             stripped = line.strip()
-            if stripped.startswith("Server ="):
+            if re.match(r"^Server\s*=", stripped):
                 raw = stripped.split("=", 1)[1].strip()
-                url = raw.replace("$repo", "core").replace("$arch", "x86_64")
+                url = raw.replace("$repo", "core").replace("$arch", "x86_64").rstrip("/")
                 if url.startswith(("https://", "http://")):
-                    return url
+                    return f"{url}/core.db"
     except OSError:
         pass
     return None
@@ -1516,19 +1530,89 @@ def _read_progress_snapshot(progress_file: Path) -> tuple[dict[str, dict[str, st
     return stages, latest
 
 
-def _infer_archinstall_phase(line: str) -> str:
-    low = line.lower()
-    if any(k in low for k in ("wipe", "partition", "mkfs", "btrfs", "subvolume", "mount")):
-        return "Preparando particoes e subvolumes Btrfs"
-    if any(k in low for k in ("pacstrap", "installing packages", "downloading", "syncing")):
-        return "Baixando e instalando base Arch Linux (pacstrap)"
-    if any(k in low for k in ("limine", "bootloader", "mkinitcpio")):
-        return "Configurando bootloader base e initramfs"
+ANSI_ESC_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])")
+CTRL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+PROGRESS_BAR_NOISE_RE = re.compile(r"^(?:[\[#\-=#>\]\s0-9%]+|\d{1,3}%\s*|[|/\\\-]+)$")
+PACMAN_PROGRESS_LINE_RE = re.compile(r"\[[#\-=coCo>\s]{6,}\]\s*\d{1,3}%")
+PACMAN_TOTAL_DONE_RE = re.compile(r"^Total\s*\(\s*(\d+/\d+)\s*\).*\[[#\-=coCo>\s]{6,}\]\s*100%")
+COUNTDOWN_NOISE_RE = re.compile(r"^(?:Starting device modifications in|(?:\d\.\.\.)+\d?)$")
+ARCHINSTALL_PHASE_RANKS = {
+    "Preparando particoes e subvolumes Btrfs": 1,
+    "Baixando e instalando base Arch Linux (pacstrap)": 2,
+    "Configurando bootloader base e initramfs": 3,
+    "Aplicando conta, hostname e localizacao base": 4,
+    "Iniciando orquestrador Project Nox (target-offline)": 5,
+}
+_PACMAN_LINE_PREFIX_RE = re.compile(r"^(?:\(\s*\d+/\d+\)|::|->|gpg:|==>|Total\s*\(|Optional dependencies|Creating (?:user|group) '|Created symlink)")
+
+
+def _sanitize_stream_line(raw_line: str) -> str:
+    """Strip ANSI CSI/OSC escapes and control chars, collapse whitespace, drop pacman progress bars."""
+    cleaned = ANSI_ESC_RE.sub("", raw_line)
+    cleaned = CTRL_CHARS_RE.sub("", cleaned)
+    cleaned = " ".join(cleaned.split())
+    if len(cleaned) < 3 or PROGRESS_BAR_NOISE_RE.fullmatch(cleaned) or COUNTDOWN_NOISE_RE.fullmatch(cleaned):
+        return ""
+    total_done = PACMAN_TOTAL_DONE_RE.match(cleaned)
+    if total_done:
+        return f"Pacotes baixados ({total_done.group(1)})"
+    if PACMAN_PROGRESS_LINE_RE.search(cleaned):
+        return ""
+    return cleaned
+
+
+def _truncate_display_line(text: str, max_cols: int) -> str:
+    """Clamp line to max_cols visible columns at a clean word boundary without cutting escapes."""
+    limit = max(20, max_cols)
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 3]
+    sp = cut.rfind(" ")
+    if sp >= limit // 2:
+        cut = cut[:sp]
+    return cut.rstrip(" |:-") + "..."
+
+
+def _infer_archinstall_phase(line: str) -> str | None:
+    stripped = line.strip()
+    if not stripped:
+        return None
+    low = stripped.lower()
     if "executing custom command" in low:
         return "Iniciando orquestrador Project Nox (target-offline)"
-    if any(k in low for k in ("user", "hostname", "locale", "timezone")):
+    if any(k in low for k in ("installing packages:", "pacstrap", "synchronizing package databases")):
+        return "Baixando e instalando base Arch Linux (pacstrap)"
+    if any(k in low for k in ("installing bootloader", "configuring bootloader", "generating initramfs")):
+        return "Configurando bootloader base e initramfs"
+    # Ignore pacman transaction, hook, sysusers, package-table, and transfer lines
+    if _PACMAN_LINE_PREFIX_RE.match(stripped) or any(
+        tok in low
+        for tok in (
+            "[installed]",
+            "mib/s",
+            "kib/s",
+            "b/s",
+            "installing ",
+            "upgrading ",
+            "downloading...",
+            "checking ",
+            "loading package files",
+            "resolving dependencies",
+            "looking for conflicting",
+            "creating system user accounts",
+            "updating linux initcpios",
+        )
+    ):
+        return None
+    if any(k in low for k in ("wiping partitions", "creating partitions", "creating subvolumes", "formatting ", "mounting ")):
+        return "Preparando particoes e subvolumes Btrfs"
+    if "limine" in low:
+        return "Configurando bootloader base e initramfs"
+    if any(k in low for k in ("setting hostname", "setting timezone", "setting locale")) or (
+        low.startswith("creating user ") and not low.startswith("creating user '")
+    ):
         return "Aplicando conta, hostname e localizacao base"
-    return "Executando archinstall..."
+    return None
 
 
 def execute_archinstall(
@@ -1538,7 +1622,7 @@ def execute_archinstall(
     nox_log_file: Path = Path("/mnt/var/log/nox-archinstall/install.log"),
     theme: ThemePalette | None = None,
 ) -> tuple[int, str]:
-    """Run archinstall while streaming real stage/package progress and writing session log."""
+    """Run archinstall while streaming clean, ANSI-stripped, VT-clamped progress and writing session log."""
     theme = theme or ThemePalette(supports_ansi_color())
     collected: list[str] = []
 
@@ -1555,33 +1639,90 @@ def execute_archinstall(
         cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
-        bufsize=1,
+        text=False,
+        bufsize=0,
     )
 
+    state_lock = threading.Lock()
     state = {"phase": "Iniciando archinstall...", "last_line": "", "done": False}
 
     def reader_loop() -> None:
-        with open(session_log_path, "w", encoding="utf-8") as lf:
-            os.chmod(session_log_path, 0o600)
-            assert proc.stdout is not None
-            for raw in proc.stdout:
-                lf.write(raw)
-                lf.flush()
-                clean = raw.rstrip("\r\n")
-                if clean:
-                    collected.append(clean)
-                    if len(collected) > 400:
-                        del collected[:-400]
-                    state["last_line"] = clean
-                    state["phase"] = _infer_archinstall_phase(clean)
-        state["done"] = True
+        import select as _select
+
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        log_fd = os.open(str(session_log_path), flags, 0o600)
+        pending = b""
+        assert proc.stdout is not None
+        out_fd = proc.stdout.fileno()
+        try:
+            with os.fdopen(log_fd, "wb") as lf:
+                while True:
+                    timeout = 0.2 if proc.poll() is None else 0.05
+                    rlist, _, _ = _select.select([out_fd], [], [], timeout)
+                    if rlist:
+                        chunk = os.read(out_fd, 4096)
+                        if not chunk:
+                            break
+                        lf.write(chunk)
+                        lf.flush()
+                        pending += chunk
+                        while True:
+                            pos_r = pending.find(b"\r")
+                            pos_n = pending.find(b"\n")
+                            if pos_r == -1 and pos_n == -1:
+                                break
+                            if pos_r != -1 and (pos_n == -1 or pos_r < pos_n):
+                                raw_frame = pending[:pos_r]
+                                pending = pending[pos_r + 1 :]
+                            else:
+                                raw_frame = pending[:pos_n]
+                                pending = pending[pos_n + 1 :]
+                            clean = _sanitize_stream_line(raw_frame.decode("utf-8", errors="replace"))
+                            if clean:
+                                next_phase = _infer_archinstall_phase(clean)
+                                with state_lock:
+                                    collected.append(clean)
+                                    if len(collected) > 400:
+                                        del collected[:-400]
+                                    state["last_line"] = clean
+                                    if next_phase is not None:
+                                        cur_rank = ARCHINSTALL_PHASE_RANKS.get(state["phase"], 0)
+                                        next_rank = ARCHINSTALL_PHASE_RANKS.get(next_phase, 0)
+                                        if next_rank >= cur_rank:
+                                            state["phase"] = next_phase
+                    elif proc.poll() is not None:
+                        break
+                if pending:
+                    clean = _sanitize_stream_line(pending.decode("utf-8", errors="replace"))
+                    if clean:
+                        next_phase = _infer_archinstall_phase(clean)
+                        with state_lock:
+                            collected.append(clean)
+                            state["last_line"] = clean
+                            if next_phase is not None:
+                                cur_rank = ARCHINSTALL_PHASE_RANKS.get(state["phase"], 0)
+                                next_rank = ARCHINSTALL_PHASE_RANKS.get(next_phase, 0)
+                                if next_rank >= cur_rank:
+                                    state["phase"] = next_phase
+        finally:
+            try:
+                proc.stdout.close()
+            except OSError:
+                pass
+            with state_lock:
+                state["done"] = True
 
     t = threading.Thread(target=reader_loop, daemon=True)
     t.start()
 
     last_rendered = ""
-    while not state["done"] or t.is_alive():
+    while True:
+        with state_lock:
+            done = state["done"]
+            cur_phase = state["phase"]
+            cur_last = state["last_line"]
         stages_map, latest = _read_progress_snapshot(progress_file)
         if latest:
             idx = latest.get("stage_index", "?")
@@ -1593,11 +1734,16 @@ def execute_archinstall(
             done_cnt = sum(1 for v in stages_map.values() if v.get("state") == "done")
             snap = f"[Nox {idx}/{tot} | concluidas: {done_cnt}/{tot}] {st_title}: {op}{det_s}"
         else:
-            snap = f"[Archinstall Base] {state['phase']} | {state['last_line'][:90]}"
+            snap = f"[Archinstall Base] {cur_phase}" + (f" | {cur_last}" if cur_last else "")
 
-        if snap != last_rendered:
-            print(f"{theme.purple}>>>{theme.reset} {snap}", flush=True)
-            last_rendered = snap
+        term_cols = max(60, shutil.get_terminal_size((80, 24)).columns)
+        plain_line = _truncate_display_line(f">>> {snap}", term_cols - 1)
+        if plain_line != last_rendered:
+            colored = f"{theme.purple}>>>{theme.reset}{plain_line[3:]}"
+            print(colored, flush=True)
+            last_rendered = plain_line
+        if done and not t.is_alive():
+            break
         time.sleep(0.5)
 
     rc = proc.wait()
@@ -1605,10 +1751,12 @@ def execute_archinstall(
     if nox_log_file.is_file():
         try:
             extra = nox_log_file.read_text(encoding="utf-8", errors="ignore").splitlines()[-120:]
-            collected.extend(extra)
+            with state_lock:
+                collected.extend(extra)
         except OSError:
             pass
-    return rc, "\n".join(collected[-250:])
+    with state_lock:
+        return rc, "\n".join(collected[-250:])
 
 
 # --- Curses Obsidian Purple TUI ---
@@ -1746,7 +1894,9 @@ def _tui_menu(
     allow_back: bool = True,
     done_flags: list[bool] | None = None,
 ) -> tuple[str, int]:
-    cur = max(0, min(initial_idx, max(0, len(items) - 1)))
+    if not items:
+        return "back", 0
+    cur = max(0, min(initial_idx, len(items) - 1))
     top = 0
     while True:
         start_row = _tui_draw_frame(
@@ -1934,27 +2084,30 @@ def _tui_prompt_input(
             "Digite e pressione Enter | Esc: voltar | Backspace: apagar",
         )
         max_y, max_x = stdscr.getmaxyx()
-        stdscr.addnstr(start_row + 1, 3, prompt_label, max_x - 6, colors["gold"])
+        _safe_addnstr(stdscr, start_row + 1, 3, prompt_label, max_x - 6, colors["gold"])
         shown = ("*" * len(buf)) if secret else buf
-        stdscr.addnstr(start_row + 2, 3, f"> {shown}_", max_x - 6, curses.A_BOLD)
+        _safe_addnstr(stdscr, start_row + 2, 3, f"> {shown}_", max_x - 6, curses.A_BOLD)
         if err_msg:
-            stdscr.addnstr(start_row + 4, 3, f"ERRO: {err_msg}", max_x - 6, colors["err"])
+            _safe_addnstr(stdscr, min(max(0, max_y - 2), start_row + 4), 3, f"ERRO: {err_msg}", max_x - 6, colors["err"])
         stdscr.refresh()
-        ch = stdscr.getch()
-        if ch == 27 and allow_back:
+        try:
+            ch = stdscr.get_wch()
+        except curses.error:
+            continue
+        if ch in ("\x1b", 27) and allow_back:
             return "back", ""
-        if ch in (10, 13, curses.KEY_ENTER):
+        if ch in ("\n", "\r", 10, 13, curses.KEY_ENTER):
             if validator is None:
                 return "ok", buf.strip()
             ok, res = validator(buf)
             if ok:
                 return "ok", res
             err_msg = res
-        elif ch in (curses.KEY_BACKSPACE, 127, 8):
+        elif ch in (curses.KEY_BACKSPACE, "\x7f", "\b", 127, 8):
             buf = buf[:-1]
             err_msg = ""
-        elif 32 <= ch <= 126:
-            buf += chr(ch)
+        elif isinstance(ch, str) and ch.isprintable():
+            buf += ch
             err_msg = ""
 
 
@@ -2334,6 +2487,10 @@ def _run_curses_wizard(
                     st[k] = defaults[k]
 
     def _wizard(stdscr: Any) -> dict[str, Any] | None:
+        try:
+            curses.set_escdelay(25)
+        except Exception:
+            pass
         curses.curs_set(0)
         stdscr.keypad(True)
         colors = _init_curses_colors()
@@ -2422,7 +2579,7 @@ def _run_curses_wizard(
                 summary = (
                     f"Disco alvo     : {d_final['path']} ({d_final['model']}, {d_final['size_gib']:.1f} GiB) — APAGAR TUDO\n"
                     f"Usuario / Host : {state['username']} (sudo/wheel, root bloqueado) @ {state['hostname']}\n"
-                    f"Idioma/Teclado : {state['locale']} | {state['keyboard']} | Fuso: {state['timezone']}\n"
+                    f"Idioma / Teclado: {state['locale']} | {state['keyboard']} | Fuso: {state['timezone']}\n"
                     f"Sistema Nox    : linux-cachyos (unico) | Limine (Snapper + sbctl) | Pollen Desktop\n"
                     f"Extras         : Btrfs={state['btrfs_compression']} | @swap={state['swap_mode']} | CPU={eff_cpu} | Apps={', '.join(state['optional_packages']) or 'nenhum'}"
                 )
@@ -2650,16 +2807,86 @@ def _run_linear_wizard(
                 return state
 
 
+def _ensure_resume_fstab(mnt_root: Path) -> bool:
+    """Populate missing root/@home/@log/@pkg//boot entries in /mnt/etc/fstab after aborted archinstall."""
+    fstab_path = mnt_root / "etc/fstab"
+    existing_lines = fstab_path.read_text(encoding="utf-8").splitlines() if fstab_path.is_file() else []
+    existing_targets: set[str] = set()
+    existing_swaps: set[str] = set()
+    has_root = False
+    for raw in existing_lines:
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        cols = stripped.split()
+        if len(cols) >= 3:
+            if cols[2] == "swap":
+                existing_swaps.add(cols[0])
+            else:
+                existing_targets.add(cols[1])
+                if cols[1] == "/":
+                    has_root = True
+    if has_root:
+        return False
+    if not shutil.which("genfstab"):
+        return False
+    res = subprocess.run(["genfstab", "-U", str(mnt_root)], capture_output=True, text=True, check=False)
+    if res.returncode != 0 or not res.stdout.strip():
+        return False
+    to_append: list[str] = []
+    for raw in res.stdout.splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        cols = stripped.split()
+        if len(cols) < 3:
+            continue
+        if cols[2] == "swap":
+            if cols[0] in existing_swaps:
+                continue
+            existing_swaps.add(cols[0])
+        else:
+            if cols[1] in existing_targets:
+                continue
+            existing_targets.add(cols[1])
+        to_append.append(stripped)
+    if not to_append:
+        return False
+    merged = list(existing_lines)
+    if merged and merged[-1].strip():
+        merged.append("")
+    merged.append("# Added by nox-install --resume-chroot (genfstab -U)")
+    merged.extend(to_append)
+    fstab_path.parent.mkdir(parents=True, exist_ok=True)
+    fstab_path.write_text("\n".join(merged) + "\n", encoding="utf-8")
+    return True
+
+
 def resume_chroot_main(mnt_root: Path = Path("/mnt")) -> int:
+    if os.geteuid() != 0:
+        print("ERRO: --resume-chroot deve ser executado como root.", file=sys.stderr)
+        return 1
     info = detect_resumable_target(mnt_root)
     if not info:
         print("ERRO: nenhuma instalacao Nox retomavel encontrada em /mnt.", file=sys.stderr)
         return 1
+    profile_arg: list[str] = []
+    choices_file = mnt_root / "etc/nox-archinstall/install-choices.json"
+    if choices_file.is_file():
+        try:
+            saved = json.loads(choices_file.read_text(encoding="utf-8"))
+            prof = str(saved.get("cpu_profile", "")).strip()
+            if prof in ("zen4", "generic-v4"):
+                profile_arg = ["--profile", prof]
+        except (OSError, json.JSONDecodeError):
+            pass
     print(f"Retomando instalacao Nox em {mnt_root} (etapas concluidas: {len(info['done_stages'])})...")
-    cmd = ["arch-chroot", str(mnt_root), info["install_sh"], "--stage", "target-offline", "--resume"]
+    cmd = ["arch-chroot", str(mnt_root), info["install_sh"], "--stage", "target-offline", "--resume", *profile_arg]
     prev_umask = os.umask(0o022)
     try:
         proc = subprocess.run(cmd, check=False)
+        if proc.returncode == 0:
+            _ensure_resume_fstab(mnt_root)
         return proc.returncode
     finally:
         os.umask(prev_umask)
@@ -2684,6 +2911,7 @@ def interactive_main(args: argparse.Namespace) -> int:
     if not args.dry_run:
         try:
             ensure_arch_iso_environment()
+            verify_cpu_isa_v4()
             archinstall_ver = detect_archinstall_version()
         except RuntimeError as exc:
             print(f"ERRO: {exc}", file=sys.stderr)
@@ -2723,7 +2951,11 @@ def interactive_main(args: argparse.Namespace) -> int:
         )
         if not args.dry_run and not args.skip_net_check:
             net_diag = run_network_diagnostics(payload_url, allow_insecure_http=args.allow_insecure_http)
-            verify_network_preflight(payload_url, allow_insecure_http=args.allow_insecure_http)
+            required_names = {"Payload Nox", "Arch Linux"}
+            failed_req = [item for item in net_diag if item["name"] in required_names and not item["ok"]]
+            if failed_req:
+                first_err = failed_req[0]
+                raise RuntimeError(f"Falha de rede/repositorio em {first_err['name']}: {first_err['detail']}")
     except Exception as exc:
         print(f"ERRO DE PRE-VALIDACAO: {exc}", file=sys.stderr)
         if net_diag:
@@ -2753,6 +2985,7 @@ def interactive_main(args: argparse.Namespace) -> int:
     chosen = selection["disk"]
     username = selection["username"]
     password = selection["password"]
+    selection["password"] = ""
     enc_pw = hash_password_sha512(password)
     del password
 
@@ -2813,8 +3046,12 @@ def interactive_main(args: argparse.Namespace) -> int:
             print(f"ERRO CRITICO (revalidacao final antes de archinstall): {exc}", file=sys.stderr)
             return 1
 
+        if use_tui and sys.stdout.isatty():
+            sys.stdout.write("\x1b[2J\x1b[H")
+            sys.stdout.flush()
         print("\nIniciando instalacao Project Nox com monitoramento por etapa...")
         session_log = Path(tmp_root) / "nox-install-session.log"
+        install_started_at = time.time()
         prev_umask = os.umask(0o022)
         try:
             rc, log_tail = execute_archinstall(cmd, session_log_path=session_log, theme=theme)
@@ -2828,8 +3065,10 @@ def interactive_main(args: argparse.Namespace) -> int:
             status_json = Path("/mnt/var/lib/nox-archinstall/status.json")
             if status_json.is_file():
                 try:
-                    st_obj = json.loads(status_json.read_text(encoding="utf-8"))
-                    failed_stage = str(st_obj.get("failed_stage") or "").strip()
+                    if status_json.stat().st_mtime >= install_started_at - 1.0:
+                        st_obj = json.loads(status_json.read_text(encoding="utf-8"))
+                        if st_obj.get("status") == "FAILED":
+                            failed_stage = str(st_obj.get("failed_stage") or "").strip()
                 except (OSError, json.JSONDecodeError):
                     failed_stage = ""
             if failed_stage:

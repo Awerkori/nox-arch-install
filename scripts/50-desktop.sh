@@ -4,8 +4,8 @@ set -Eeuo pipefail
 source "${NOX_ROOT}/scripts/lib/common.sh"
 source "${NOX_ROOT}/scripts/lib/aur.sh"
 
-NOX_POLLEN_DEFAULT_COMMIT="88110a43c013b7ecfbd0af9b19cd27378c9fb0e4"
-NOX_POLLEN_HOMOLOGATED_VERSION="1.3.1.r1139.g88110a43c-1"
+NOX_POLLEN_DEFAULT_COMMIT="bdf3d3a38ce0e934a2dd4437a054a87a18befe7a"
+NOX_POLLEN_HOMOLOGATED_VERSION="1.3.1.r1142.gbdf3d3a38-1"
 
 nox_assert_target_context
 if $NOX_DRY_RUN; then
@@ -86,9 +86,13 @@ pacman -S --needed --noconfirm "${PKGS[@]}"
 
 # Build & install integrated Pollen Desktop (umbriel + luciole + portal + desktop + greeter + login + settings + session)
 # and Discord Game Presence from AUR as unprivileged user (noxbuild).
-# Honors NOX_POLLEN_COMMIT if explicitly set for reproducible rollback builds.
-nox_step "Compilando e instalando Pollen Desktop (pollen-git)" "umbriel, luciole, portal, greeter, settings"
-nox_aur_install_pkg "pollen-git" "${NOX_POLLEN_COMMIT:-}"
+# Clean installs pin the homologated commit by default for reproducibility (NOX_POLLEN_COMMIT=HEAD opts out).
+POLLEN_TARGET_COMMIT="${NOX_POLLEN_COMMIT:-$NOX_POLLEN_DEFAULT_COMMIT}"
+if [[ "$POLLEN_TARGET_COMMIT" == "HEAD" ]]; then
+  POLLEN_TARGET_COMMIT=""
+fi
+nox_step "Compilando e instalando Pollen Desktop (pollen-git)" "commit=${POLLEN_TARGET_COMMIT:-HEAD}"
+nox_aur_install_pkg "pollen-git" "$POLLEN_TARGET_COMMIT"
 nox_aur_install_pkg "discord-game-presence"
 nox_aur_cleanup_user
 
@@ -96,7 +100,7 @@ nox_aur_cleanup_user
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-pollen-ctl" /usr/local/bin/nox-pollen-ctl
 POLLEN_INSTALLED_VER="$(pacman -Q pollen-git 2>/dev/null | awk '{print $2}' || true)"
 POLLEN_COMMIT_SHORT="$(printf '%s' "$POLLEN_INSTALLED_VER" | sed -n 's/.*\.g\([0-9a-fA-F]\{7,40\}\).*/\1/p')"
-POLLEN_RECORD_COMMIT="${NOX_POLLEN_COMMIT:-$NOX_POLLEN_DEFAULT_COMMIT}"
+POLLEN_RECORD_COMMIT="${POLLEN_TARGET_COMMIT:-${POLLEN_COMMIT_SHORT:-$NOX_POLLEN_DEFAULT_COMMIT}}"
 install -d -m 0755 "${NOX_CFG_DIR}"
 cat >"${NOX_CFG_DIR}/pollen-homologated.env" <<EOF
 POLLEN_HOMOLOGATED_VERSION="${NOX_POLLEN_HOMOLOGATED_VERSION}"
@@ -198,16 +202,21 @@ while IFS=: read -r uname _uid _gid _home ushell; do
   fi
 done < <(nox_list_human_users)
 
+# Optional user-selected packages from the TUI menu (default: empty / zero extra apps)
+mapfile -t OPTIONAL_PKGS < <(nox_read_install_choice_lines "optional_packages")
+
 # Verify firefox-pure is installed as sole browser and no forbidden/legacy desktops crept in
+# (exempt optional packages explicitly selected by the user so --resume stays idempotent).
 pacman -Qq firefox-pure >/dev/null 2>&1 || nox_die "firefox-pure nao foi instalado!"
-for forbidden in noctalia noctalia-greeter greetd polkit-gnome luciole-git hyprland sddm nemo plasma-desktop gnome-shell chromium steam discord htop glances neofetch macchina hushmic-bin topgrade topgrade-bin; do
+for forbidden in noctalia noctalia-greeter greetd polkit-gnome luciole-git hyprland sddm nemo plasma-desktop gnome-shell chromium steam discord yay paru-git hushmic-bin htop glances neofetch macchina topgrade topgrade-bin; do
+  if grep -qxF "$forbidden" < <(printf '%s\n' "${OPTIONAL_PKGS[@]}"); then
+    continue
+  fi
   if pacman -Qq "$forbidden" >/dev/null 2>&1; then
     nox_die "Pacote proibido ou legado detectado no alvo: $forbidden"
   fi
 done
 
-# Optional user-selected packages from the TUI menu (default: empty / zero extra apps)
-mapfile -t OPTIONAL_PKGS < <(nox_read_install_choice_lines "optional_packages")
 APPROVED_OPTIONAL_PKGS=()
 for opt_pkg in "${OPTIONAL_PKGS[@]}"; do
   [[ -n "$opt_pkg" ]] || continue

@@ -109,7 +109,14 @@ else
   nox_warn "Espaco insuficiente (${ROOT_AVAIL_GIB}G) para swapfile Btrfs; mantendo apenas ZRAM."
 fi
 
-# 3. systemd-oomd protection for real human user slices (without disabling systemd-oomd globally)
+# 3. systemd-oomd protection template for all current and future human user slices (user-.slice)
+mkdir -p /etc/systemd/system/user-.slice.d
+cat >/etc/systemd/system/user-.slice.d/90-oom-protection.conf <<'EOF'
+[Slice]
+ManagedOOMSwap=auto
+ManagedOOMMemoryPressure=auto
+EOF
+chmod 0644 /etc/systemd/system/user-.slice.d/90-oom-protection.conf
 while IFS=: read -r uname uid _gid _home _shell; do
   [[ -n "$uname" ]] || continue
   slice_dir="/etc/systemd/system/user-${uid}.slice.d"
