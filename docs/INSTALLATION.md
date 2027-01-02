@@ -74,7 +74,7 @@ Na ISO oficial do Arch Linux (`root@archiso`), execute:
 curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.2.1/i | sh
 ```
 
-O iniciador oficial [`i`](../i) (na tag imutável **`v1.2.1`**) baixa `bootstrap/nox-install.py` do commit congelado `NOX_V121_BOOTSTRAP_COMMIT` via HTTPS estrito, confere o SHA-256 `NOX_V121_BOOTSTRAP_SHA256`, restaura `umask 022` e inicia a TUI em `/dev/tty`, que em seguida verifica `user_configuration.json` e o payload da `v1.2.1`.
+O iniciador oficial [`i`](../i) (na tag imutável **`v1.2.1`**) baixa `bootstrap/nox-install.py` do commit congelado `2549162ceb954d405986ee4745fd3ff2d0861ce2` via HTTPS estrito, confere o SHA-256 `35ec96bf3c450a094f7156e686220b52738f413f1271516e992cee966c8b1458`, restaura `umask 022` e inicia a TUI em `/dev/tty`, que em seguida verifica `user_configuration.json` e o payload da `v1.2.1`.
 
 ---
 
@@ -82,18 +82,18 @@ O iniciador oficial [`i`](../i) (na tag imutável **`v1.2.1`**) baixa `bootstrap
 
 | Artefato (`v1.2.1`) | Origem Congelada | SHA-256 Verificado |
 |---|---|---|
-| `i` (iniciador curto) | [`raw/.../NOX_V121_LAUNCHER_SHORT/i`](https://raw.githubusercontent.com/Awerkori/nox-arch-install/NOX_V121_LAUNCHER_COMMIT/i) | `NOX_V121_LAUNCHER_SHA256` |
-| `nox-install.py` | [`releases/download/v1.2.1/nox-install.py`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/nox-install.py) | `NOX_V121_BOOTSTRAP_SHA256` |
-| `user_configuration.json` | [`releases/download/v1.2.1/user_configuration.json`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/user_configuration.json) | `NOX_V121_CONFIG_SHA256` |
-| `nox-archinstall-payload-v1.2.1.tar.gz` | [`releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz) | `NOX_V121_PAYLOAD_SHA256` |
-| `nox-archinstall-payload-v1.2.1.tar.gz.sha256` | [`releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz.sha256`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz.sha256) | `NOX_V121_PAYLOAD_SHAFILE_SHA256` |
+| `i` (iniciador curto) | [`raw/.../741c6bf4/i`](https://raw.githubusercontent.com/Awerkori/nox-arch-install/741c6bf4eb4a09e79181cbf68574785bc7a472d4/i) | `a9d4d528f3e54f6ef2b2a969d8bf307e726a9342d3edb184e6a8d14e09390dd7` |
+| `nox-install.py` | [`releases/download/v1.2.1/nox-install.py`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/nox-install.py) | `35ec96bf3c450a094f7156e686220b52738f413f1271516e992cee966c8b1458` |
+| `user_configuration.json` | [`releases/download/v1.2.1/user_configuration.json`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/user_configuration.json) | `7c3535e996485f526e1a32735c00d992bacccb32b3228e4aabdf9896b1c1ddeb` |
+| `nox-archinstall-payload-v1.2.1.tar.gz` | [`releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz) | `c463a509de2f14cda3fd36c3a13cea6b4d46a07cf78ae91267c644da8b4f3b15` |
+| `nox-archinstall-payload-v1.2.1.tar.gz.sha256` | [`releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz.sha256`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/nox-archinstall-payload-v1.2.1.tar.gz.sha256) | `30c89a90e55067bd8afa95eca1c6a8a501b9c4c5f3ccdcee5bf6dd6c9258e408` |
 
 ```bash
 sh -c 'set -eu; d=$(umask 077; mktemp -d); trap "rm -rf \"$d\"" EXIT INT TERM; \
 curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/nox-install.py -o "$d/nox-install.py"; \
-printf "%s  %s/nox-install.py\n" "NOX_V121_BOOTSTRAP_SHA256" "$d" | sha256sum -c -; \
+printf "%s  %s/nox-install.py\n" "35ec96bf3c450a094f7156e686220b52738f413f1271516e992cee966c8b1458" "$d" | sha256sum -c -; \
 curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.1/user_configuration.json -o "$d/nox-cfg.json"; \
-printf "%s  %s/nox-cfg.json\n" "NOX_V121_CONFIG_SHA256" "$d" | sha256sum -c -; \
+printf "%s  %s/nox-cfg.json\n" "7c3535e996485f526e1a32735c00d992bacccb32b3228e4aabdf9896b1c1ddeb" "$d" | sha256sum -c -; \
 umask 022; python3 "$d/nox-install.py" --config "$d/nox-cfg.json"'
 ```
 
@@ -101,11 +101,11 @@ umask 022; python3 "$d/nox-install.py" --config "$d/nox-cfg.json"'
 
 ### Cadeia Acíclica `v1.2.1` e Releases Anteriores Preservadas (`v1.2.0`, `v1.1.0`, `v1.0.2`, `v1.0.1` e `v1.0.0`)
 
-A cadeia congelada completa da **`v1.2.1`** em [`manifests/release.json`](../manifests/release.json) utiliza (`i` `NOX_V121_LAUNCHER_COMMIT` → `bootstrap/nox-install.py` `NOX_V121_BOOTSTRAP_COMMIT` → `user_configuration.json` `NOX_V121_CONFIG_COMMIT` → `nox-archinstall-payload-v1.2.1.tar.gz`) com isolamento interno de `umask 022`:
-- `i`: `NOX_V121_LAUNCHER_SHA256`
-- `nox-install.py`: `NOX_V121_BOOTSTRAP_SHA256`
-- `user_configuration.json`: `NOX_V121_CONFIG_SHA256`
-- `nox-archinstall-payload-v1.2.1.tar.gz`: `NOX_V121_PAYLOAD_SHA256` (`.sha256`: `NOX_V121_PAYLOAD_SHAFILE_SHA256`)
+A cadeia congelada completa da **`v1.2.1`** em [`manifests/release.json`](../manifests/release.json) utiliza (`i` `741c6bf4eb4a09e79181cbf68574785bc7a472d4` → `bootstrap/nox-install.py` `2549162ceb954d405986ee4745fd3ff2d0861ce2` → `user_configuration.json` `7ba171e25f5415328b8fa0e7cd5e91a7ae558257` → `nox-archinstall-payload-v1.2.1.tar.gz`) com isolamento interno de `umask 022`:
+- `i`: `a9d4d528f3e54f6ef2b2a969d8bf307e726a9342d3edb184e6a8d14e09390dd7`
+- `nox-install.py`: `35ec96bf3c450a094f7156e686220b52738f413f1271516e992cee966c8b1458`
+- `user_configuration.json`: `7c3535e996485f526e1a32735c00d992bacccb32b3228e4aabdf9896b1c1ddeb`
+- `nox-archinstall-payload-v1.2.1.tar.gz`: `c463a509de2f14cda3fd36c3a13cea6b4d46a07cf78ae91267c644da8b4f3b15` (`.sha256`: `30c89a90e55067bd8afa95eca1c6a8a501b9c4c5f3ccdcee5bf6dd6c9258e408`)
 
 Para conferência histórica, os digests originais das releases anteriores permanecem intactos:
 - **`v1.2.0`** ([`releases/tag/v1.2.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.0)): `i` `4d880e7965960e83042e5c82877bc4a89cab4f84e6672680f922c8e1686dd340` (commit `0e22c8eae17efb163ef2763a85b61a0732aac8c5`), `nox-install.py` `994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714` (commit `73fa025b96ee0f6081a9121d3e177d7bf984c902`), `user_configuration.json` `f0ba095bc995aedc04286a9bad64c48ca495bd0b7dbc90a48f66ddfc2c735f01` (commit `f24461166cc0580c388b6390fdf9ccf228f7f1ab`), `nox-archinstall-payload-v1.2.0.tar.gz` `c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2` (`.sha256` `58b3ff3199cd5c79f521090e568f23acc822d55677645faed6881a25b57a19e0`)

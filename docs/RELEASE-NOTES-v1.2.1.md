@@ -60,4 +60,10 @@
 > **Homologação do Pollen:** `pollen-git 1.3.1.r1142.gbdf3d3a38-1` (`bdf3d3a38ce0e934a2dd4437a054a87a18befe7a`) fixado por padrão nas instalações limpas (`NOX_POLLEN_COMMIT=HEAD` opt-out).
 > **Ciclo `nox-pollen-ctl` validado em VM real:** `r1142 (bdf3d3a38)` → `rollback 88110a43c` (`r1139`) + reboot → `update` via `paru` (`r1150.g6f6e6f421`) + reboot → `rollback` padrão (`r1142.gbdf3d3a38`) + reboot.
 
-<!-- NOX_V121_FROZEN_CHAIN_PLACEHOLDER -->
+| Estágio | Artefato | Commit de Origem Imutável | SHA-256 |
+|---|---|---|---|
+| **Estágio 1 (Iniciador)** | [`i`](../i) | `741c6bf4eb4a09e79181cbf68574785bc7a472d4` | `a9d4d528f3e54f6ef2b2a969d8bf307e726a9342d3edb184e6a8d14e09390dd7` |
+| **Estágio 2 (Bootstrap)** | [`bootstrap/nox-install.py`](../bootstrap/nox-install.py) | `2549162ceb954d405986ee4745fd3ff2d0861ce2` | `35ec96bf3c450a094f7156e686220b52738f413f1271516e992cee966c8b1458` |
+| **Estágio 3 (Configuração)** | [`user_configuration.json`](../user_configuration.json) | `7ba171e25f5415328b8fa0e7cd5e91a7ae558257` | `7c3535e996485f526e1a32735c00d992bacccb32b3228e4aabdf9896b1c1ddeb` |
+| **Estágio 4 (Payload)** | `nox-archinstall-payload-v1.2.1.tar.gz` | `7ba171e25f5415328b8fa0e7cd5e91a7ae558257` | `c463a509de2f14cda3fd36c3a13cea6b4d46a07cf78ae91267c644da8b4f3b15` |
+| **Arquivo `.sha256`** | `nox-archinstall-payload-v1.2.1.tar.gz.sha256` | `—` | `30c89a90e55067bd8afa95eca1c6a8a501b9c4c5f3ccdcee5bf6dd6c9258e408` |
