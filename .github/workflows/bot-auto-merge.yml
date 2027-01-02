@@ -1,0 +1,28 @@
+name: Bot Auto-Merge
+
+on:
+  check_suite:
+    types:
+      - completed
+  status:
+  schedule:
+    - cron: "29 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  checks: read
+  actions: write
+
+concurrency:
+  group: bot-auto-merge-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  auto-merge:
+    if: github.event_name != 'status' || github.event.state == 'success'
+    uses: ProjectNox-org/.github/.github/workflows/reusable-bot-auto-merge.yml@main
+    secrets:
+      AUTO_MERGE_PAT: ${{ secrets.AUTO_MERGE_PAT }}
