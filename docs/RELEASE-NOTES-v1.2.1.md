@@ -62,8 +62,8 @@
 
 | Estágio | Artefato | Commit de Origem Imutável | SHA-256 |
 |---|---|---|---|
-| **Estágio 1 (Iniciador)** | [`i`](../i) | `741c6bf4eb4a09e79181cbf68574785bc7a472d4` | `a9d4d528f3e54f6ef2b2a969d8bf307e726a9342d3edb184e6a8d14e09390dd7` |
-| **Estágio 2 (Bootstrap)** | [`bootstrap/nox-install.py`](../bootstrap/nox-install.py) | `2549162ceb954d405986ee4745fd3ff2d0861ce2` | `35ec96bf3c450a094f7156e686220b52738f413f1271516e992cee966c8b1458` |
-| **Estágio 3 (Configuração)** | [`user_configuration.json`](../user_configuration.json) | `7ba171e25f5415328b8fa0e7cd5e91a7ae558257` | `7c3535e996485f526e1a32735c00d992bacccb32b3228e4aabdf9896b1c1ddeb` |
-| **Estágio 4 (Payload)** | `nox-archinstall-payload-v1.2.1.tar.gz` | `7ba171e25f5415328b8fa0e7cd5e91a7ae558257` | `c463a509de2f14cda3fd36c3a13cea6b4d46a07cf78ae91267c644da8b4f3b15` |
-| **Arquivo `.sha256`** | `nox-archinstall-payload-v1.2.1.tar.gz.sha256` | `—` | `30c89a90e55067bd8afa95eca1c6a8a501b9c4c5f3ccdcee5bf6dd6c9258e408` |
+| **Estágio 1 (Iniciador)** | [`i`](../i) | `52893e5e3265f9ec3f2144db3a55194e0ac22309` | `5451afa6833ac1437a7ba3d697e46bb93d085625922bc8183887fdbdf12c1c1a` |
+| **Estágio 2 (Bootstrap)** | [`bootstrap/nox-install.py`](../bootstrap/nox-install.py) | `6b674bcf34619df2720d2c9ec9da7cd3dda3abf7` | `9f62681b0a90bc4ac096b69c4d8f066f5c588af73e590ec3ee28be722d36cf00` |
+| **Estágio 3 (Configuração)** | [`user_configuration.json`](../user_configuration.json) | `c8aa306c99a1ae7d99521d8f875cd879c319414f` | `37cdd277c4adc693c5575992f6f1c62aadabc7c093dc6cf740c3d2dc7281f86e` |
+| **Estágio 4 (Payload)** | `nox-archinstall-payload-v1.2.1.tar.gz` | `c8aa306c99a1ae7d99521d8f875cd879c319414f` | `1824450b6f27b400d7b282ff47201426874d1712310be2681959f3c5d3527a32` |
+| **Arquivo `.sha256`** | `nox-archinstall-payload-v1.2.1.tar.gz.sha256` | `—` | `6f70e327ff9c587a0dc145f035776e67f96e6934f731f2960dc1ae0d2d5dcb98` |
