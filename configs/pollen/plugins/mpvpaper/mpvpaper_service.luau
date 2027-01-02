@@ -9,14 +9,14 @@
 -- currently showing via JSON IPC, updating both state and static wallpaper
 -- frames to match.
 
-noctalia.setUpdateInterval(1000)
+platform.setUpdateInterval(1000)
 
 -- ==============================================================================
 -- ── PATHS AND STATE ────────────────────────────────────────────────────────
 -- ==============================================================================
 
-local CACHE_DIR = (noctalia.getenv("XDG_CACHE_HOME") or ((noctalia.getenv("HOME") or "") .. "/.cache")) .. "/noctalia/mpvpaper"
-local STATE_DIR = (noctalia.getenv("XDG_STATE_HOME") or ((noctalia.getenv("HOME") or "") .. "/.local/state")) .. "/noctalia/mpvpaper"
+local CACHE_DIR = (platform.getenv("XDG_CACHE_HOME") or ((platform.getenv("HOME") or "") .. "/.cache")) .. "/pollen/mpvpaper"
+local STATE_DIR = (platform.getenv("XDG_STATE_HOME") or ((platform.getenv("HOME") or "") .. "/.local/state")) .. "/pollen/mpvpaper"
 local STATE_FILE = STATE_DIR .. "/assignments.json"
 
 local VIDEO_EXTENSIONS = { mp4 = true, webm = true, mkv = true, mov = true, gif = true }
@@ -47,7 +47,7 @@ local pendingSlideshowInterval = nil -- seconds waiting to be applied, or nil
 -- ==============================================================================
 
 local function cfg(key)
-  return noctalia.getConfig(key)
+  return platform.getConfig(key)
 end
 
 -- Safely quotes strings for shell execution to prevent injection.
@@ -77,7 +77,7 @@ end
 -- Avoids massive code duplication for wildcard ("*") assignments.
 local function forEachOutput(connector, fn)
   if connector == "*" then
-    for _, output in ipairs(noctalia.outputs()) do
+    for _, output in ipairs(platform.outputs()) do
       fn(output.name)
     end
   else
@@ -104,8 +104,8 @@ end
 -- ==============================================================================
 
 local function persist()
-  noctalia.runAsync("mkdir -p " .. shellQuote(STATE_DIR))
-  noctalia.writeFile(STATE_FILE, noctalia.json.encode({
+  platform.runAsync("mkdir -p " .. shellQuote(STATE_DIR))
+  platform.writeFile(STATE_FILE, platform.json.encode({
     assignments = assignments,
     lastAssignments = lastAssignments,
     launchedAsSystemd = launchedAsSystemd
@@ -113,9 +113,9 @@ local function persist()
 end
 
 local function loadAssignments()
-  local content = noctalia.readFile(STATE_FILE)
+  local content = platform.readFile(STATE_FILE)
   if type(content) == "string" and content ~= "" then
-    local decoded = noctalia.json.decode(content)
+    local decoded = platform.json.decode(content)
     if type(decoded) == "table" then
       if decoded.assignments then
         assignments = decoded.assignments
@@ -130,13 +130,13 @@ end
 
 -- Persists the slider-driven slideshow interval so it survives restarts.
 local function persistSlideshowOverride()
-  noctalia.writeFile(STATE_DIR .. "/slideshow_override.json", noctalia.json.encode({ interval = slideshowOverride }) or "")
+  platform.writeFile(STATE_DIR .. "/slideshow_override.json", platform.json.encode({ interval = slideshowOverride }) or "")
 end
 
 local function loadSlideshowOverride()
-  local content = noctalia.readFile(STATE_DIR .. "/slideshow_override.json")
+  local content = platform.readFile(STATE_DIR .. "/slideshow_override.json")
   if type(content) == "string" and content ~= "" then
-    local decoded = noctalia.json.decode(content)
+    local decoded = platform.json.decode(content)
     if type(decoded) == "table" and type(decoded.interval) == "number" then
       slideshowOverride = decoded.interval
     end
@@ -145,9 +145,9 @@ end
 
 -- Publishes the internal state so the panel can read it (e.g., to render paused UI).
 local function publish()
-  noctalia.state.set("assignments", assignments)
-  noctalia.state.set("available", available)
-  noctalia.state.set("paused", isPaused)
+  platform.state.set("assignments", assignments)
+  platform.state.set("available", available)
+  platform.state.set("paused", isPaused)
 end
 
 -- ==============================================================================
@@ -167,7 +167,7 @@ local function mpvOptions(connector)
 end
 
 local function probeAutoModeSupport(callback)
-  noctalia.runAsync("mpvpaper --help", function(result)
+  platform.runAsync("mpvpaper --help", function(result)
     mpvpaperSupportsAutoMode = type(result) == "table"
       and type(result.stdout) == "string"
       and result.stdout:find("--auto%-mode") ~= nil
@@ -236,22 +236,22 @@ end
 -- the video and extracting a static frame to use as the Noctalia wallpaper.
 local function extractStaticWallpaper(connector, videoPath)
   if not cfg("extract_last_frame") then
-    forEachOutput(connector, function(name) noctalia.setWallpaperEnabled(name, true) end)
+    forEachOutput(connector, function(name) platform.setWallpaperEnabled(name, true) end)
     return
   end
 
-  noctalia.runAsync("mkdir -p " .. shellQuote(CACHE_DIR), function()
+  platform.runAsync("mkdir -p " .. shellQuote(CACHE_DIR), function()
     local outPath = CACHE_DIR .. "/" .. connector:gsub("[^%w%-]", "_") .. "_static.jpg"
     local cmd = "ffmpeg -y -ss 1 -i " .. shellQuote(videoPath) .. " -frames:v 1 -q:v 2 " .. shellQuote(outPath)
 
-    noctalia.runAsync(cmd, function(success)
-      if success and noctalia.fileExists(outPath) then
+    platform.runAsync(cmd, function(success)
+      if type(success) == 'table' and success.exitCode == 0 and platform.fileExists(outPath) then
         forEachOutput(connector, function(name)
-          noctalia.setWallpaper(name, outPath)
-          noctalia.setWallpaperEnabled(name, true)
+          platform.setWallpaper(name, outPath)
+          platform.setWallpaperEnabled(name, true)
         end)
       else
-        forEachOutput(connector, function(name) noctalia.setWallpaperEnabled(name, true) end)
+        forEachOutput(connector, function(name) platform.setWallpaperEnabled(name, true) end)
       end
     end)
   end)
@@ -264,24 +264,24 @@ end
 local function updateStaticWallpaper(connector, videoPath)
   local outPath = cachePath(videoPath)
 
-  if noctalia.fileExists(outPath) then
+  if platform.fileExists(outPath) then
     forEachOutput(connector, function(name)
-      noctalia.setWallpaper(name, outPath)
+      platform.setWallpaper(name, outPath)
     end)
     return
   end
 
   if not cfg("extract_last_frame") then return end
 
-  noctalia.runAsync("mkdir -p " .. shellQuote(CACHE_DIR), function()
+  platform.runAsync("mkdir -p " .. shellQuote(CACHE_DIR), function()
     local cmd = "ffmpeg -y -ss 1 -i " .. shellQuote(videoPath) .. " -frames:v 1 -q:v 2 " .. shellQuote(outPath)
-    noctalia.runAsync(cmd, function(result)
-      if type(result) == "table" and result.exitCode == 0 and noctalia.fileExists(outPath) then
+    platform.runAsync(cmd, function(result)
+      if type(result) == "table" and result.exitCode == 0 and platform.fileExists(outPath) then
         forEachOutput(connector, function(name)
-          noctalia.setWallpaper(name, outPath)
+          platform.setWallpaper(name, outPath)
         end)
       else
-        noctalia.log("mpvpaper: static-frame extraction failed for " .. videoPath .. ": " .. tostring(result and result.stderr))
+        platform.log("mpvpaper: static-frame extraction failed for " .. videoPath .. ": " .. tostring(result and result.stderr))
       end
     end)
   end)
@@ -297,7 +297,7 @@ end
 -- playlist when `--slideshow` is enabled.
 local function buildSlideshowPlaylist(connector, selectedPath)
   local dir = selectedPath:match("^(.*)/[^/]+$") or "."
-  local entries = noctalia.listDir(dir) or {}
+  local entries = platform.listDir(dir) or {}
   local files = {}
   for _, name in ipairs(entries) do
     local ext = name:match("%.([%a%d]+)$")
@@ -307,7 +307,7 @@ local function buildSlideshowPlaylist(connector, selectedPath)
   end
 
   if #files == 0 then
-    noctalia.log("mpvpaper: slideshow directory has no video files, falling back to single file: " .. dir)
+    platform.log("mpvpaper: slideshow directory has no video files, falling back to single file: " .. dir)
     return selectedPath
   end
 
@@ -326,7 +326,7 @@ local function buildSlideshowPlaylist(connector, selectedPath)
   end
 
   local playlistPath = CACHE_DIR .. "/playlist_" .. connector:gsub("[^%w%-]", "_") .. ".m3u"
-  noctalia.writeFile(playlistPath, table.concat(ordered, "\n"))
+  platform.writeFile(playlistPath, table.concat(ordered, "\n"))
   return playlistPath
 end
 
@@ -343,15 +343,15 @@ end
 -- Requires the `socat` binary; silently no-ops if the socket isn't up yet.
 local function queryCurrentFile(connector, callback)
   local sock = ipcSocketPath(connector)
-  if not noctalia.fileExists(sock) then
+  if not platform.fileExists(sock) then
     callback(nil)
     return
   end
   local cmd = "echo '{\"command\":[\"get_property\",\"path\"]}' | socat - " ..
     shellQuote("UNIX-CONNECT:" .. sock)
-  noctalia.runAsync(cmd, function(result)
+  platform.runAsync(cmd, function(result)
     if type(result) ~= "table" or type(result.stdout) ~= "string" then
-      noctalia.log("mpvpaper: ipc query failed for " .. connector .. ": " .. tostring(result))
+      platform.log("mpvpaper: ipc query failed for " .. connector .. ": " .. tostring(result))
       callback(nil)
       return
     end
@@ -383,7 +383,7 @@ end
 -- ==============================================================================
 
 -- Kills the mpvpaper process.
--- Note on pkill: The sandboxed noctalia.runAsync API does not return PIDs. Thus,
+-- Note on pkill: The sandboxed platform.runAsync API does not return PIDs. Thus,
 -- without systemd, matching by command line via pkill is the only reliable way to terminate it.
 local function killMpvpaper(connector, callback, signal)
   local sig = (type(signal) == "number" and signal > 0) and signal or 15
@@ -412,9 +412,9 @@ local function killMpvpaper(connector, callback, signal)
       -- Wait briefly for mpvpaper to exit and release its Wayland surface/IPC socket
       killCmd = killCmd .. " ; i=0; while [ $i -lt 12 ] && pgrep -f -- " .. pattern .. " >/dev/null 2>&1; do sleep 0.05; i=$((i+1)); done"
     end
-    noctalia.runAsync(killCmd, callback)
+    platform.runAsync(killCmd, callback)
   else
-    noctalia.runAsync(killCmd)
+    platform.runAsync(killCmd)
   end
 end
 
@@ -429,10 +429,10 @@ local function startMpvpaper(connector, path)
   local thumb = CACHE_DIR .. "/" .. path:gsub("[^%w]", "_") .. ".jpg"
   local target = resolveTarget(connector, path)
 
-  if noctalia.fileExists(thumb) then
+  if platform.fileExists(thumb) then
     forEachOutput(connector, function(name)
-      noctalia.setWallpaper(name, thumb)
-      noctalia.setWallpaperEnabled(name, true)
+      platform.setWallpaper(name, thumb)
+      platform.setWallpaperEnabled(name, true)
     end)
   end
 
@@ -460,9 +460,9 @@ local function startMpvpaper(connector, path)
     end
 
     -- Run mpvpaper in background
-    noctalia.runAsync("exec " .. cmd .. " >/dev/null 2>&1 &", function() end)
-    noctalia.runAsync("sleep 0.8", function()
-      forEachOutput(connector, function(name) noctalia.setWallpaperEnabled(name, false) end)
+    platform.runAsync("exec " .. cmd .. " >/dev/null 2>&1 &", function() end)
+    platform.runAsync("sleep 0.8", function()
+      forEachOutput(connector, function(name) platform.setWallpaperEnabled(name, false) end)
     end)
   end)
 end
@@ -475,10 +475,10 @@ local function freezeMpvpaper(connector)
   isPaused[connector] = true
   if cfg("run_as_systemd") then
     local unitName = unitNameFor(connector)
-    noctalia.runAsync("systemctl --user freeze " .. shellQuote(unitName))
+    platform.runAsync("systemctl --user freeze " .. shellQuote(unitName))
   else
     -- Send SIGSTOP to freeze the process in place, preserving the last frame on screen.
-    noctalia.runAsync("pkill -STOP -f -- " .. pkillPattern(connector))
+    platform.runAsync("pkill -STOP -f -- " .. pkillPattern(connector))
   end
 end
 
@@ -486,10 +486,10 @@ local function thawMpvpaper(connector)
   isPaused[connector] = false
   if cfg("run_as_systemd") then
     local unitName = unitNameFor(connector)
-    noctalia.runAsync("systemctl --user thaw " .. shellQuote(unitName))
+    platform.runAsync("systemctl --user thaw " .. shellQuote(unitName))
   else
     -- Send SIGCONT to resume the frozen process.
-    noctalia.runAsync("pkill -CONT -f -- " .. pkillPattern(connector))
+    platform.runAsync("pkill -CONT -f -- " .. pkillPattern(connector))
   end
 end
 
@@ -529,7 +529,7 @@ local function clearVideo(connector)
     if path then
       extractStaticWallpaper(connector, path)
     else
-      forEachOutput(connector, function(name) noctalia.setWallpaperEnabled(name, true) end)
+      forEachOutput(connector, function(name) platform.setWallpaperEnabled(name, true) end)
     end
   end)
 
@@ -566,15 +566,15 @@ end
 -- Returns a quick dictionary of currently attached physical monitors.
 local function presentOutputs()
   local present = {}
-  for _, output in ipairs(noctalia.outputs()) do present[output.name] = true end
+  for _, output in ipairs(platform.outputs()) do present[output.name] = true end
   return present
 end
 
 local function ensureSocatChecked()
   if socatAvailable == nil then
-    socatAvailable = noctalia.commandExists("socat")
+    socatAvailable = platform.commandExists("socat")
     if not socatAvailable then
-      noctalia.log("mpvpaper: socat not found — slideshow & dual-monitor sync disabled")
+      platform.log("mpvpaper: socat not found — slideshow & dual-monitor sync disabled")
     end
   end
   return socatAvailable
@@ -606,12 +606,12 @@ end
 
 local function sendMpvIpc(connector, jsonCmd, callback)
   local sock = ipcSocketPath(connector)
-  if not noctalia.fileExists(sock) then
+  if not platform.fileExists(sock) then
     if callback then callback(nil) end
     return
   end
   local cmd = "printf '%s\\n' " .. shellQuote(jsonCmd) .. " | socat -t 0.5 - " .. shellQuote("UNIX-CONNECT:" .. sock)
-  noctalia.runAsync(cmd, function(result)
+  platform.runAsync(cmd, function(result)
     if type(result) ~= "table" or result.exitCode ~= 0 or type(result.stdout) ~= "string" then
       if callback then callback(nil) end
       return
@@ -621,7 +621,7 @@ local function sendMpvIpc(connector, jsonCmd, callback)
 end
 
 local function queryMpvNumberProp(connector, prop, callback)
-  sendMpvIpc(connector, '{"command":["get_property",' .. noctalia.json.encode(prop) .. ']}', function(stdout)
+  sendMpvIpc(connector, '{"command":["get_property",' .. platform.json.encode(prop) .. ']}', function(stdout)
     if type(stdout) ~= "string" then
       callback(nil)
       return
@@ -632,7 +632,7 @@ local function queryMpvNumberProp(connector, prop, callback)
 end
 
 local function queryMpvBoolProp(connector, prop, callback)
-  sendMpvIpc(connector, '{"command":["get_property",' .. noctalia.json.encode(prop) .. ']}', function(stdout)
+  sendMpvIpc(connector, '{"command":["get_property",' .. platform.json.encode(prop) .. ']}', function(stdout)
     if type(stdout) ~= "string" then
       callback(nil)
       return
@@ -664,7 +664,7 @@ local function syncPairPhase(master, followers)
           local rawDiff = math.abs(phase - fPhase)
           local wrapDiff = math.min(rawDiff, DUAL_CYCLE_SECONDS - rawDiff)
           if wrapDiff > DUAL_DRIFT_THRESHOLD then
-            noctalia.log(string.format("mpvpaper: dual-sync drift %.3fs (%s=%.2fs, %s=%.2fs) -> aligning", wrapDiff, master, phase, follower, fPhase))
+            platform.log(string.format("mpvpaper: dual-sync drift %.3fs (%s=%.2fs, %s=%.2fs) -> aligning", wrapDiff, master, phase, follower, fPhase))
             seekMpvExact(follower, phase)
           end
         end)
@@ -675,7 +675,7 @@ end
 
 local function resetDualPairZero(conns)
   if not dualSyncEnabled() or not ensureSocatChecked() or #conns < 2 then return end
-  noctalia.runAsync("sleep 1.2", function()
+  platform.runAsync("sleep 1.2", function()
     for _, conn in ipairs(conns) do
       if not isPaused[conn] then
         sendMpvIpc(conn, '{"command":["seek",0.0,"absolute+exact"]}')
@@ -706,7 +706,7 @@ function update()
     slideshowOverride = pendingSlideshowInterval
     pendingSlideshowInterval = nil
     persistSlideshowOverride()
-    noctalia.state.set("slideshowOverride", slideshowOverride)
+    platform.state.set("slideshowOverride", slideshowOverride)
     applyAll()
   end
 
@@ -758,7 +758,7 @@ function onOutputsChanged()
     local conns = orderedDualConnectors(present)
     if #conns >= 2 then
       local master = conns[1]
-      noctalia.runAsync("sleep 1.2", function()
+      platform.runAsync("sleep 1.2", function()
         queryMpvNumberProp(master, "time-pos", function(masterPos)
           if type(masterPos) ~= "number" then return end
           local phase = masterPos % DUAL_CYCLE_SECONDS
@@ -797,7 +797,7 @@ function onIpc(event, payload)
         if path then
           extractStaticWallpaper(connector, path)
         else
-          forEachOutput(connector, function(name) noctalia.setWallpaperEnabled(name, true) end)
+          forEachOutput(connector, function(name) platform.setWallpaperEnabled(name, true) end)
         end
       end)
     end
@@ -810,12 +810,14 @@ function onIpc(event, payload)
 
   elseif event == "reapply" then
     if not available then
-      noctalia.log("mpvpaper: reapply requested but mpvpaper is not installed")
+      platform.log("mpvpaper: reapply requested but mpvpaper is not installed")
       return
     end
-    -- Nothing currently assigned (e.g. a lock hook ran clear-all): restore the
-    -- last applied set. Copy, never alias — `assignments` is mutated in place
-    -- elsewhere (picker apply, slideshow tick) and must not corrupt the snapshot.
+    -- Reload assignments.json from disk when in-memory state is empty so external
+    -- seeders like nox-pollen-layout are picked up instead of overwritten with {}.
+    if next(assignments) == nil then
+      loadAssignments()
+    end
     if next(assignments) == nil then
       assignments = {}
       for k, v in pairs(lastAssignments) do assignments[k] = v end
@@ -843,7 +845,7 @@ function onIpc(event, payload)
           local master = conns[1]
           local followers = {}
           for i = 2, #conns do table.insert(followers, conns[i]) end
-          noctalia.runAsync("sleep 0.25", function()
+          platform.runAsync("sleep 0.25", function()
             syncPairPhase(master, followers)
           end)
         end
@@ -864,7 +866,7 @@ function onIpc(event, payload)
         local master = conns[1]
         local followers = {}
         for i = 2, #conns do table.insert(followers, conns[i]) end
-        noctalia.runAsync("sleep 0.25", function()
+        platform.runAsync("sleep 0.25", function()
           syncPairPhase(master, followers)
         end)
       end
@@ -876,18 +878,18 @@ function onIpc(event, payload)
   elseif event == "slideshow" then
     local minutes = tonumber(payload)
     if minutes == nil then
-      noctalia.log("mpvpaper: invalid slideshow IPC payload: " .. tostring(payload))
+      platform.log("mpvpaper: invalid slideshow IPC payload: " .. tostring(payload))
       return
     end
     slideshowOverride = math.max(0, math.floor(minutes)) * 60
     persistSlideshowOverride()
-    noctalia.state.set("slideshowOverride", slideshowOverride)
+    platform.state.set("slideshowOverride", slideshowOverride)
     applyAll()
   end
 end
 
 -- Listen to the panel UI commands.
-noctalia.state.watch("command", function(cmd)
+platform.state.watch("command", function(cmd)
   if type(cmd) ~= "table" then return end
   if cmd.action == "set" then setVideo(cmd.connector, cmd.path)
   elseif cmd.action == "clear" then clearVideo(cmd.connector)
@@ -901,7 +903,7 @@ end)
 -- source of truth for the interval — there is no manifest setting fallback.
 -- The slider sends seconds via `slideshowCommand`, which we store and then
 -- reapply all assignments so every output picks up the new interval.
-noctalia.state.watch("slideshowCommand", function(cmd)
+platform.state.watch("slideshowCommand", function(cmd)
   if type(cmd) ~= "table" or type(cmd.interval) ~= "number" then return end
   pendingSlideshowInterval = cmd.interval
 end)
@@ -910,22 +912,22 @@ end)
 -- ── BOOT ───────────────────────────────────────────────────────────────────
 -- ==============================================================================
 
-noctalia.runAsync("mkdir -p '" .. STATE_DIR:gsub("'", "'\\''") .. "'")
+platform.runAsync("mkdir -p '" .. STATE_DIR:gsub("'", "'\\''") .. "'")
 loadAssignments()
 loadSlideshowOverride()
 
-available = noctalia.commandExists("mpvpaper")
+available = platform.commandExists("mpvpaper")
 if available then
   probeAutoModeSupport(function()
     lastPresent = presentOutputs()
     applyAll()
   end)
 else
-  noctalia.notifyError("Video Wallpaper", "mpvpaper is not installed")
+  platform.notifyError("Video Wallpaper", "mpvpaper is not installed")
 end
 
 publish()
-noctalia.state.set("slideshowOverride", slideshowOverride)
+platform.state.set("slideshowOverride", slideshowOverride)
 
 -- Called when any configuration setting is changed.
 -- Because auto-pause and resource limits affect how mpvpaper is spawned,

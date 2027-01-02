@@ -1,10 +1,11 @@
-# Nox Archinstall — Umbriel Configuration (Hyprland + Ambxst Keybind Parity + Dwindle)
+# Nox Archinstall — Umbriel Configuration (Pollen Desktop + Dwindle + Hyprland/Ambxst Keybind Parity)
 
 [include.optional]
-files = ["outputs.toml", "outputs.local.toml", "noctalia.toml"]
+files = ["outputs.toml", "outputs.local.toml", "pollen-theme.toml"]
 
 [general]
-autostart = ["sh -c '/usr/local/libexec/nox/nox-noctalia-layout --init-once >/dev/null 2>&1 || true; exec noctalia'"]
+# In a Pollen session, pollen-session supervises pollen-desktop and pollen-polkit directly.
+# Do NOT autostart any shell here.
 mod_key = "Super"
 xwayland = true
 xwayland_native_resolution = false
@@ -17,7 +18,6 @@ honor_restored_maximize = false
 LANG = "en_CA.UTF-8"
 LC_MESSAGES = "en_CA.UTF-8"
 LANGUAGE = "en_CA:en_US:en"
-QT_QPA_PLATFORMTHEME = "qt6ct"
 ELECTRON_OZONE_PLATFORM_HINT = "auto"
 MOZ_ENABLE_WAYLAND = "1"
 BROWSER = "firefox"
@@ -71,7 +71,7 @@ sensitivity = 0.0
 [input.cursor]
 theme = "Adwaita"
 size = 24
-hardware_cursor = true
+hardware_cursor = false
 follows_focus = false
 hide_when_typing = false
 
@@ -88,30 +88,30 @@ preserve_split = false
 new_toward_cursor = false
 
 # Defining [keybinds] replaces Umbriel's built-in bind set completely.
-# Matches active Hyprland + Ambxst keybinds (precedence preserved; no invented binds).
+# Migrated 1:1 from Noctalia msg to Pollen Desktop (pollen-msg) and native Umbriel actions.
 # Built-in Super+MouseLeft drag (move) and Super+MouseRight drag (resize) remain active.
 [keybinds]
 # Core apps & session
 "Mod+Q" = { action = "spawn kitty", repeat = false }
 "Mod+E" = { action = "spawn luciole", repeat = false }
 "Ctrl+E" = { action = "spawn luciole", repeat = false }
-"Mod" = "spawn noctalia msg panel-toggle launcher"
-"Mod+R" = { action = "spawn noctalia msg panel-toggle launcher", repeat = false }
+"Mod" = "spawn pollen-msg panel-toggle launcher"
+"Mod+R" = { action = "spawn pollen-msg panel-toggle launcher", repeat = false }
 "Mod+M" = { action = "session-quit", repeat = false }
-"Mod+Escape" = { action = "spawn noctalia msg panel-toggle session", repeat = false }
-"Mod+L" = { action = "spawn noctalia msg session lock", repeat = false }
+"Mod+Escape" = { action = "spawn pollen-msg panel-toggle session", repeat = false }
+"Mod+L" = { action = "session-lock", repeat = false }
 
-# Noctalia panels & tools (Ambxst replacements)
-"Mod+D" = { action = "spawn noctalia msg panel-toggle control-center", repeat = false }
-"Mod+V" = { action = "spawn noctalia msg panel-toggle clipboard", repeat = false }
-"Mod+Period" = { action = "spawn noctalia msg panel-toggle launcher /emo", repeat = false }
-"Mod+Comma" = { action = "spawn noctalia msg panel-toggle wallpaper", repeat = false }
+# Pollen panels & tools
+"Mod+D" = { action = "spawn pollen-msg panel-toggle control-center", repeat = false }
+"Mod+V" = { action = "spawn pollen-msg panel-toggle clipboard", repeat = false }
+"Mod+Period" = { action = "spawn pollen-msg panel-toggle launcher /emo", repeat = false }
+"Mod+Comma" = { action = "spawn pollen-msg panel-toggle wallpaper", repeat = false }
 "Mod+Tab" = { action = "overview-toggle", repeat = false }
-"Mod+Shift+C" = { action = "spawn noctalia msg settings-toggle", repeat = false }
-"Mod+Shift+S" = { action = "spawn noctalia msg screenshot-region", repeat = false }
-"Mod+Shift+A" = { action = "spawn noctalia msg screenshot-annotate", repeat = false }
-"Mod+Shift+B" = { action = "spawn noctalia msg bar-toggle", repeat = false }
-"Mod+Alt+B" = { action = "spawn sh -c 'umbriel msg config-reload && noctalia msg config-reload'", repeat = false }
+"Mod+Shift+C" = { action = "spawn pollen-msg settings-toggle", repeat = false }
+"Mod+Shift+S" = { action = "spawn pollen-msg screenshot-region", repeat = false }
+"Mod+Shift+A" = { action = "spawn pollen-msg screenshot-annotate", repeat = false }
+"Mod+Shift+B" = { action = "spawn pollen-msg bar-toggle", repeat = false }
+"Mod+Alt+B" = { action = "spawn sh -c 'umbriel msg config-reload && pollen-msg config-reload'", repeat = false }
 
 # Window actions & Dwindle
 "Mod+C" = { action = "window-close", repeat = false }
@@ -196,36 +196,40 @@ new_toward_cursor = false
 "Mod+WheelDown" = { action = "workspace-previous", cooldown_ms = 120 }
 "Mod+WheelUp" = { action = "workspace-next", cooldown_ms = 120 }
 
-# Media, volume, mic mute & brightness (Noctalia OSD + allow_when_locked)
-"XF86AudioRaiseVolume" = { action = "spawn noctalia msg volume-up 10", allow_when_locked = true }
-"XF86AudioLowerVolume" = { action = "spawn noctalia msg volume-down 10", allow_when_locked = true }
-"XF86AudioMute" = { action = "spawn noctalia msg volume-mute", allow_when_locked = true, repeat = false }
-"XF86AudioMicMute" = { action = "spawn noctalia msg mic-mute", allow_when_locked = true, repeat = false }
-"XF86AudioPlay" = { action = "spawn noctalia msg media toggle", allow_when_locked = true, repeat = false }
-"XF86AudioPause" = { action = "spawn noctalia msg media toggle", allow_when_locked = true, repeat = false }
-"XF86AudioStop" = { action = "spawn noctalia msg media stop", allow_when_locked = true, repeat = false }
-"XF86AudioNext" = { action = "spawn noctalia msg media next", allow_when_locked = true }
-"XF86AudioPrev" = { action = "spawn noctalia msg media previous", allow_when_locked = true }
-"XF86MonBrightnessUp" = { action = "spawn noctalia msg brightness-up 5", allow_when_locked = true }
-"XF86MonBrightnessDown" = { action = "spawn noctalia msg brightness-down 5", allow_when_locked = true }
+# Media, volume, mic mute & brightness (Pollen OSD + allow_when_locked)
+"XF86AudioRaiseVolume" = { action = "spawn pollen-msg volume-up 10", allow_when_locked = true }
+"XF86AudioLowerVolume" = { action = "spawn pollen-msg volume-down 10", allow_when_locked = true }
+"XF86AudioMute" = { action = "spawn pollen-msg volume-mute-toggle", allow_when_locked = true, repeat = false }
+"XF86AudioMicMute" = { action = "spawn pollen-msg mic-mute-toggle", allow_when_locked = true, repeat = false }
+"XF86AudioPlay" = { action = "spawn pollen-msg media-toggle", allow_when_locked = true, repeat = false }
+"XF86AudioPause" = { action = "spawn pollen-msg media-toggle", allow_when_locked = true, repeat = false }
+"XF86AudioStop" = { action = "spawn pollen-msg media-stop", allow_when_locked = true, repeat = false }
+"XF86AudioNext" = { action = "spawn pollen-msg media-next", allow_when_locked = true }
+"XF86AudioPrev" = { action = "spawn pollen-msg media-previous", allow_when_locked = true }
+"XF86MonBrightnessUp" = { action = "spawn pollen-msg brightness-up 5", allow_when_locked = true }
+"XF86MonBrightnessDown" = { action = "spawn pollen-msg brightness-down 5", allow_when_locked = true }
 
 # Window rules
 [[window_rule]]
 blur = true
 
 [[window_rule]]
-match.app_id = "^dev.noctalia.Noctalia$"
+match.app_id = "^dev[.]noctalia[.]Pollen[.]Settings$"
 default_floating = true
-default_floating_size_px = { width = 1020, height = 900 }
+default_floating_size_px = { width = 980, height = 700 }
+default_position = { anchor = "center", x = 0, y = 0 }
 
 [[window_rule]]
-match.app_id = "^dev.noctalia.UmbrielSharePicker$"
+match.app_id = "^dev[.]noctalia[.]Pollen[.]Calculator$"
+default_floating = true
+default_floating_size_px = { width = 420, height = 620 }
+
+[[window_rule]]
+match.app_id = "^dev[.]noctalia[.]Pollen[.]Welcome$"
+default_floating = true
+default_position = { anchor = "center", x = 0, y = 0 }
+
+[[window_rule]]
+match.app_id = "^dev[.]noctalia[.]UmbrielSharePicker$"
 default_floating = true
 default_floating_size_px = { width = 800, height = 600 }
-
-# Layer rules
-[[layer_rule]]
-match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^\"]*)$"
-blur = true
-blur_ignore_alpha = 0.6
-blur_optimized = false

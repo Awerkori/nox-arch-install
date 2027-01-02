@@ -2,11 +2,12 @@
 
 > **Aviso de ciclo de vida (v1.1.0+):** o `topgrade-bin`, o wrapper `/usr/local/bin/topgrade` e as configurações em `topgrade.d` foram **completamente removidos** da instalação padrão do Nox Archinstall a partir da versão `v1.1.0`. Este arquivo é mantido apenas como referência histórica de links da release `v1.0.0-rc10`.
 
-## Como atualizar o sistema a partir da v1.1.0
+## Como atualizar o sistema a partir da v1.1.0 (`v1.2.0+` com Pollen Desktop)
 
 1. **Repositórios oficiais:** `sudo pacman -Syu`
 2. **Repositórios oficiais + AUR (com consolidação automática de snapshots PRE+POST):** `paru -Syu`
-3. **Versões Proton (`GE-Proton`, `DWProton` e `Proton-CachyOS SLR`):** gerenciadas diretamente pelo aplicativo **ProtonPlus** (`protonplus`) e pelo pacote `proton-cachyos-slr`.
+3. **Atualização e rollback do Pollen Desktop (`pollen-git`):** `nox-pollen-ctl update` / `nox-pollen-ctl rollback` (commit homologado `v1.2.0`: `88110a43c013b7ecfbd0af9b19cd27378c9fb0e4`)
+4. **Versões Proton (`GE-Proton`, `DWProton` e `Proton-CachyOS SLR`):** gerenciadas diretamente pelo aplicativo **ProtonPlus** (`protonplus`) e pelo pacote `proton-cachyos-slr`.
 
 ## Preservação do Snapper e Limine
 

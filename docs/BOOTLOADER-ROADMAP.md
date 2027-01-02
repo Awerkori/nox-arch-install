@@ -1,6 +1,6 @@
 # Roadmap de Bootloaders — Limine, GRUB e systemd-boot (Project Nox)
 
-## 1. Status Atual (v1.1.0)
+## 1. Status Atual (v1.2.0)
 
 | Bootloader | Status no Instalador | Suporte Snapper Btrfs | Secure Boot (`sbctl`) | Integridade Criptográfica |
 | :--- | :--- | :--- | :--- | :--- |
@@ -28,4 +28,4 @@ O caminho homologado do Nox (`scripts/20-cachyos-kernel.sh`, `scripts/60-snapsho
 2. **systemd-boot (viabilidade baixa para paridade Snapper):**
    - O `systemd-boot` não oferece suporte nativo equivalente ao `limine-snapper-sync` para listar e inicializar snapshots `PRE`/`POST` arbitrários do Snapper sem construir um gerador de UKIs/entradas efêmeras por snapshot e um fluxo próprio de restauração.
 
-Por esses motivos, para não introduzir caminhos não homologados nem comprometer a segurança de boot e recuperação, **apenas o Limine está habilitado para seleção** na `v1.1.0`, exibindo GRUB e systemd-boot como indisponíveis nesta etapa.
+Por esses motivos, para não introduzir caminhos não homologados nem comprometer a segurança de boot e recuperação, **apenas o Limine está habilitado para seleção** na `v1.2.0`, exibindo GRUB e systemd-boot como indisponíveis nesta etapa.

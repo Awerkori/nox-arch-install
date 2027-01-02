@@ -1,4 +1,4 @@
-# Manual Completo de Recuperação — Nox Archinstall (`v1.0.0` / `v1.0.1`)
+# Manual Completo de Recuperação — Nox Archinstall (`v1.2.0`)
 
 Este manual descreve, passo a passo, como recuperar o sistema **Project Nox** nos **10 cenários reais de falha ou manutenção** sem precisar formatar o SSD e sem perder seus arquivos pessoais em `/home`.
 
@@ -168,7 +168,7 @@ O Project Nox mantém snapshots automáticos do subvolume raiz `@` em `/.snapsho
 ### Método 5.1 — Restauração assistida pelo menu do Limine (Recomendado)
 1. Ao ligar o computador, no menu do **Limine**, desça até **`[-] Arch Linux → Snapshots`** e escolha o snapshot desejado (por exemplo, `Ponto de Segurança`).
 2. O sistema iniciará normalmente usando `btrfs-overlayfs` sobre aquele snapshot.
-3. Faça login no desktop, abra o terminal Kitty (`Super + Q`) — ou pesquise por **`Limine Snapshot Restore`** via `/tools` no launcher — e execute:
+3. Faça login no desktop, abra o terminal Kitty (`Super + Q`) — ou pesquise diretamente por **`Limine Snapshot Restore`** no launcher do Pollen (`Super`) — e execute:
    ```bash
    sudo /usr/local/bin/limine-snapper-restore
    ```
@@ -273,3 +273,19 @@ Se uma queda de energia interrompeu uma restauração no meio ou você precisa t
      *(Nota: você **não** precisa apagar suas chaves de `Key Management` para isso! Basta mudar a chave geral `Secure Boot` para `Disabled`; suas chaves `PK`, `KEK` e `db` continuam guardadas na NVRAM).*
   3. Pressione **`F10`** para salvar, pressione **`F11`** para abrir o menu de boot e inicie normalmente pelo pendrive da ISO oficial do Arch Linux.
   4. Quando terminar a manutenção (ou se estiver apenas usando a ISO para reparo via `arch-chroot`), basta voltar na BIOS e mudar **`Secure Boot`** novamente para **`Enabled`** — suas chaves continuarão lá!
+
+---
+
+## Recuperação de Regressão no Pollen Desktop (`nox-pollen-ctl rollback`)
+
+Caso uma atualização futura do pacote AUR `pollen-git` introduza regressão gráfica ou falha de sessão, você pode reverter diretamente para o commit homologado da release **`v1.2.0`** (`88110a43c013b7ecfbd0af9b19cd27378c9fb0e4`) sem reinstalar o sistema:
+
+```bash
+# Ver versao instalada e commit homologado registrado em /etc/nox-archinstall/pollen-homologated.env
+nox-pollen-ctl status
+
+# Recompilar e reinstalar o commit homologado da v1.2.0 (execute como usuario comum, nao root)
+nox-pollen-ctl rollback 88110a43c013b7ecfbd0af9b19cd27378c9fb0e4
+```
+
+*(Alternativamente, se a sessão gráfica não iniciar, faça login no TTY2 com `Ctrl + Alt + F2`, execute `nox-pollen-ctl rollback` ou restaure o snapshot `PRE` anterior pelo menu do Limine conforme o [Cenário 5](#cenário-5--restaurar-um-snapshot-btrfssnapper-anterior-pelo-sistema-ou-via-iso).)*

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shared logging, state tracking, context guards, and atomic file helpers.
 
-NOX_VERSION="1.1.0"
+NOX_VERSION="1.2.0"
 NOX_STATE_DIR="${NOX_STATE_DIR:-/var/lib/nox-archinstall}"
 NOX_LOG_DIR="${NOX_LOG_DIR:-/var/log/nox-archinstall}"
 NOX_CFG_DIR="${NOX_CFG_DIR:-/etc/nox-archinstall}"
@@ -296,30 +296,34 @@ nox_check_zen4_or_5() {
 }
 
 nox_sync_hidden_tech_desktops() {
-  # Hide technical/maintenance tools from Noctalia normal view & global search via XDG overlays
-  # without editing pacman-owned /usr/share/applications/*.desktop.
+  # Hide technical/maintenance tools, games and Waydroid apps from Pollen normal view
+  # via XDG overlays and rebuild the instant JSON search cache without editing /usr/share/applications.
   if [[ -x "${NOX_LIBEXEC_DIR}/nox-launcher-filter" ]]; then
-    install -d -m 0755 /etc/skel/.local/share/applications /etc/skel/.config/nox
+    install -d -m 0755 /etc/skel/.local/share/applications /etc/skel/.config/nox /etc/skel/.cache/nox
     "${NOX_LIBEXEC_DIR}/nox-launcher-filter" sync \
       --user-dir /etc/skel/.local/share/applications \
-      --policy /etc/skel/.config/nox/launcher-policy.toml || true
+      --policy /etc/skel/.config/nox/launcher-policy.toml \
+      --cache-dir /etc/skel/.cache/nox || true
 
     local uname uid gid uhome _shell
     while IFS=: read -r uname uid gid uhome _shell; do
       [[ -n "$uname" && -d "$uhome" ]] || continue
       install -d -m 0755 -o "$uid" -g "$gid" \
         "${uhome}/.local" "${uhome}/.local/share" "${uhome}/.local/share/applications" \
-        "${uhome}/.config" "${uhome}/.config/nox"
+        "${uhome}/.config" "${uhome}/.config/nox" "${uhome}/.cache" "${uhome}/.cache/nox"
       "${NOX_LIBEXEC_DIR}/nox-launcher-filter" sync \
         --user-dir "${uhome}/.local/share/applications" \
-        --policy "${uhome}/.config/nox/launcher-policy.toml" || true
-      chown -R "${uid}:${gid}" "${uhome}/.local/share/applications" "${uhome}/.config/nox"
+        --policy "${uhome}/.config/nox/launcher-policy.toml" \
+        --cache-dir "${uhome}/.cache/nox" || true
+      chown -R "${uid}:${gid}" "${uhome}/.local/share/applications" "${uhome}/.config/nox" "${uhome}/.cache/nox"
     done < <(nox_list_human_users)
     return 0
   fi
 
   local -a hidden_tech_desktops=(
-    dev.noctalia.Noctalia.desktop
+    dev.noctalia.Pollen.Settings.desktop
+    dev.noctalia.Pollen.Calculator.desktop
+    obsidian.desktop
     nwg-look.desktop
     qt5ct.desktop
     qt6ct.desktop

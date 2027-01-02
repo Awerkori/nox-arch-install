@@ -17,8 +17,8 @@ sysctl --system >/dev/null 2>&1 || true
 # 2. Conditional Wi-Fi regulatory domain remediation (only if self-managed + country BR)
 if command -v iw >/dev/null 2>&1; then
   REG_OUT="$(iw reg get 2>/dev/null || true)"
-  if printf '%s\n' "$REG_OUT" | grep -q '(self-managed)' &&
-    printf '%s\n' "$REG_OUT" | grep -q 'country BR:'; then
+  if grep -q '(self-managed)' <<<"$REG_OUT" &&
+    grep -q 'country BR:' <<<"$REG_OUT"; then
     if systemctl is-failed --quiet cachyos-iw-set-regdomain.service 2>/dev/null ||
       systemctl list-unit-files cachyos-iw-set-regdomain.service >/dev/null 2>&1; then
       systemctl mask cachyos-iw-set-regdomain.service >/dev/null 2>&1 || true

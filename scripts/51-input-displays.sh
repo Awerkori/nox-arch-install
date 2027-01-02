@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Stage 51: Keyboard (us/intl + vconsole), Umbriel config, displays, Kitty, and Noctalia Greeter.
+# Stage 51: Keyboard (us/intl + vconsole), Umbriel config, displays, Kitty, and Pollen Greeter/Login.
 set -Eeuo pipefail
 source "${NOX_ROOT}/scripts/lib/common.sh"
 
 nox_assert_target_context
 if $NOX_DRY_RUN; then
-  nox_info "[DRY-RUN] 51-input-displays: configuraria us/intl, Umbriel TOML, Kitty e Noctalia Greeter."
+  nox_info "[DRY-RUN] 51-input-displays: configuraria us/intl, Umbriel TOML, Kitty e Pollen Login/Greeter."
   exit 0
 fi
 
 HW_PERIPHERALS="$(nox_read_install_choice "hardware_peripherals" "auto")"
 
-nox_step "Configurando idioma, teclado, monitores e Greeter" "locale, xkb, umbriel, greetd"
+nox_step "Configurando idioma, teclado, monitores e Pollen Greeter" "locale, xkb, umbriel, pollen-login"
 # 1. Install helper tools & peripheral udev rules
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-display-profile" "${NOX_LIBEXEC_DIR}/nox-display-profile"
 nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-first-boot" "${NOX_LIBEXEC_DIR}/nox-first-boot"
@@ -62,7 +62,8 @@ elif [[ -f /usr/share/zoneinfo/America/Sao_Paulo ]]; then
   ln -sf /usr/share/zoneinfo/America/Sao_Paulo /etc/localtime
 fi
 
-# System-wide session environment (language + RADV + Qt theme + large shader cache)
+# System-wide session environment (language + RADV + large shader cache).
+# Do NOT set QT_QPA_PLATFORMTHEME here so Pollen Desktop can manage Qt theming natively.
 touch /etc/environment
 python3 - /etc/environment "$NOX_LOCALE" "$NOX_LANGUAGE" <<'PY'
 import os, re, sys
@@ -71,14 +72,16 @@ desired = {
     "LANG": lang_val,
     "LC_MESSAGES": lang_val,
     "LANGUAGE": language_val,
-    "QT_QPA_PLATFORMTHEME": "qt5ct:qt6ct",
     "AMD_VULKAN_ICD": "RADV",
     "MESA_SHADER_CACHE_MAX_SIZE": "12G",
 }
+drop = {"QT_QPA_PLATFORMTHEME", "QT_STYLE_OVERRIDE"}
 lines = open(p, "r", encoding="utf-8").read().splitlines()
 out, seen = [], set()
 for line in lines:
     m = re.match(r'^\s*([A-Z0-9_]+)\s*=', line)
+    if m and m.group(1) in drop:
+        continue
     if m and m.group(1) in desired:
         k = m.group(1)
         if k not in seen:
@@ -130,7 +133,7 @@ font_size        11.0
 shell            /usr/bin/bash
 confirm_os_window_close 0
 background_opacity 0.94
-include themes/noctalia.conf
+include themes/pollen.conf
 EOF
 
 printf 'kitty.desktop\n' >/etc/skel/.config/xdg-terminals.list
@@ -194,8 +197,9 @@ while IFS=: read -r uname uid gid uhome _shell; do
   if [[ ! -f "${uhome}/.config/kitty/kitty.conf" ]]; then
     nox_atomic_install 0644 /etc/skel/.config/kitty/kitty.conf "${uhome}/.config/kitty/kitty.conf"
     chown "${uid}:${gid}" "${uhome}/.config/kitty/kitty.conf"
-  elif ! grep -qx 'include themes/noctalia.conf' "${uhome}/.config/kitty/kitty.conf"; then
-    printf '\ninclude themes/noctalia.conf\n' >>"${uhome}/.config/kitty/kitty.conf"
+  elif ! grep -qx 'include themes/pollen.conf' "${uhome}/.config/kitty/kitty.conf"; then
+    sed -i 's|^include themes/noctalia\.conf$|include themes/pollen.conf|' "${uhome}/.config/kitty/kitty.conf"
+    grep -qx 'include themes/pollen.conf' "${uhome}/.config/kitty/kitty.conf" || printf '\ninclude themes/pollen.conf\n' >>"${uhome}/.config/kitty/kitty.conf"
     chown "${uid}:${gid}" "${uhome}/.config/kitty/kitty.conf"
   fi
   nox_atomic_install 0644 /etc/skel/.config/xdg-terminals.list "${uhome}/.config/xdg-terminals.list"
@@ -204,54 +208,43 @@ while IFS=: read -r uname uid gid uhome _shell; do
   chown "${uid}:${gid}" "${uhome}/.XCompose"
 done < <(nox_list_human_users)
 
-# 5. Configure greetd + Noctalia Greeter (SDDM excluded)
-for dm in sddm gdm lightdm lxdm; do
+# 5. Configure Pollen Login & Pollen Greeter (replaces greetd/sddm/gdm/lightdm/lxdm)
+for dm in greetd sddm gdm lightdm lxdm; do
   if systemctl is-enabled "${dm}.service" >/dev/null 2>&1; then
     systemctl disable "${dm}.service" || true
   fi
 done
 
-id -u greeter >/dev/null 2>&1 || nox_die "Usuario de sistema 'greeter' nao encontrado."
-grep -q '^Exec=start-umbriel' /usr/share/wayland-sessions/umbriel.desktop ||
-  nox_die "Session file /usr/share/wayland-sessions/umbriel.desktop invalido ou ausente."
+# Ensure pollen-greeter account & /var/lib/pollen-greeter (0700) exist via sysusers/tmpfiles
+systemd-sysusers /usr/lib/sysusers.d/pollen-greeter.conf || systemd-sysusers || true
+id -u pollen-greeter >/dev/null 2>&1 || nox_die "Usuario de sistema 'pollen-greeter' nao encontrado apos systemd-sysusers."
 
-nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-greeter-session" "${NOX_LIBEXEC_DIR}/nox-greeter-session"
-nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-noctalia-layout" "${NOX_LIBEXEC_DIR}/nox-noctalia-layout"
-
-cat >/etc/greetd/config.toml <<'EOF'
-[terminal]
-vt = 1
-
-[default_session]
-command = "/usr/local/libexec/nox/nox-greeter-session"
-user = "greeter"
-EOF
-chmod 0644 /etc/greetd/config.toml
-
-mkdir -p /etc/tmpfiles.d
-cat >/etc/tmpfiles.d/noctalia-greeter.conf <<'EOF'
-d /var/lib/noctalia-greeter 0750 greeter greeter -
-EOF
-systemd-tmpfiles --create /etc/tmpfiles.d/noctalia-greeter.conf || true
-
-if command -v noctalia-greeter-apply-appearance >/dev/null 2>&1; then
-  GREETER_USER=greeter noctalia-greeter-apply-appearance --setup-system || true
+if [[ -f /usr/lib/tmpfiles.d/pollen-greeter.conf ]]; then
+  systemd-tmpfiles --create /usr/lib/tmpfiles.d/pollen-greeter.conf || true
+else
+  systemd-tmpfiles --create || true
 fi
+install -d -m 0700 -o pollen-greeter -g pollen-greeter /var/lib/pollen-greeter
 
-nox_atomic_install 0644 "${NOX_ROOT}/configs/greeter/greeter.toml" /var/lib/noctalia-greeter/greeter.toml
-if [[ -f "${NOX_ROOT}/configs/greeter/sync.toml" ]]; then
-  nox_atomic_install 0644 "${NOX_ROOT}/configs/greeter/sync.toml" /var/lib/noctalia-greeter/sync.toml
-fi
-FIRST_HUMAN_USER="$(nox_list_human_users | head -n1 | cut -d: -f1 || true)"
-if [[ -n "$FIRST_HUMAN_USER" ]]; then
-  printf '\n[user]\ndefault = "%s"\n' "$FIRST_HUMAN_USER" >>/var/lib/noctalia-greeter/greeter.toml
-fi
+# Validate PAM policies & Pollen Wayland session entry before enabling pollen-login
+for pamf in /etc/pam.d/pollen-login /etc/pam.d/pollen-login-greeter; do
+  [[ -s "$pamf" && ! -L "$pamf" ]] || nox_die "Politica PAM ausente ou invalida: $pamf"
+done
+[[ -f /usr/share/wayland-sessions/pollen.desktop && ! -L /usr/share/wayland-sessions/pollen.desktop ]] ||
+  nox_die "Session file /usr/share/wayland-sessions/pollen.desktop ausente ou invalido!"
+
+# Install /etc/pollen-greeter/config.toml strictly root:root 0644 in 0755 dir (no symlinks)
+rm -rf /etc/pollen-greeter
+install -d -m 0755 -o root -g root /etc/pollen-greeter
+nox_atomic_install 0644 "${NOX_ROOT}/configs/pollen-greeter/config.toml" /etc/pollen-greeter/config.toml
+chown root:root /etc/pollen-greeter/config.toml
+chmod 0644 /etc/pollen-greeter/config.toml
+
+nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-pollen-layout" "${NOX_LIBEXEC_DIR}/nox-pollen-layout"
+
 # 6. Prevent systemd-logind automatic idle suspend/power-off (manual suspend/power still work)
 install -d -m 0755 /etc/systemd/logind.conf.d
 nox_atomic_install 0644 "${NOX_ROOT}/configs/systemd/99-nox-no-idle.conf" /etc/systemd/logind.conf.d/99-nox-no-idle.conf
 
-chown -R greeter:greeter /var/lib/noctalia-greeter
-chmod 0750 /var/lib/noctalia-greeter
-
-systemctl enable greetd.service
-nox_info "Teclado us/intl, Umbriel, Kitty e Noctalia Greeter configurados."
+systemctl enable pollen-login.service
+nox_info "Teclado us/intl, Umbriel, Kitty e Pollen Login/Greeter configurados."

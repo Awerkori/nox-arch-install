@@ -1,0 +1,27 @@
+# Nox Bundled Pollen Plugins Catalog (plugin_api = 1)
+
+[[plugin]]
+id = "nox/mpvpaper"
+name = "Video Wallpaper"
+version = "1.3.0"
+updated_at = 1798840000
+added_at = 1798840000
+author = "nox"
+license = "MIT"
+icon = "movie"
+description = "Video wallpapers via mpvpaper with dual-monitor phase sync."
+plugin_api = 1
+tags = ["wallpaper", "video"]
+
+[[plugin]]
+id = "nox/launcher-hidden"
+name = "Hidden Apps Search"
+version = "1.0.0"
+updated_at = 1798840000
+added_at = 1798840000
+author = "nox"
+license = "AGPL-3.0"
+icon = "apps"
+description = "Instant search for games, Android/Waydroid apps, and technical tools hidden from the initial launcher view."
+plugin_api = 1
+tags = ["launcher", "search"]

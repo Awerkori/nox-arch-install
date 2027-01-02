@@ -1,0 +1,165 @@
+# Nox Archinstall — Host-Matched Pollen Bar, Dock, Panel & OSD Appearance
+# Preserves transparent top bar, Obsidian Purple clock/media capsule, transparent auto-hide dock,
+# and legible floating panels (since attached panels inherit [shell.material]).
+
+[shell.material]
+background_opacity = 0.0
+compositor_blur = false
+shadow = false
+outline_width = 0.0
+
+[shell.panel]
+background_opacity = 0.92
+borders = true
+border_color = "outline_variant"
+border_width = 1.0
+shadow = true
+list_item_background = false
+launcher_placement = "floating"
+launcher_position = "center"
+clipboard_placement = "floating"
+clipboard_position = "center"
+control_center_placement = "floating"
+control_center_position = "top_right"
+wallpaper_placement = "floating"
+wallpaper_position = "top_center"
+session_placement = "floating"
+session_position = "top_right"
+workspace_layout_placement = "floating"
+workspace_layout_position = "top_left"
+floating_offset = 10
+
+[bar]
+order = ["default", "bottom"]
+
+[bar.default]
+position = "top"
+thickness = 36
+margin_edge = 0
+margin_ends = 12
+padding = 12
+widget_spacing = 10
+radius = 0
+concave_edge_corners = false
+reserve_space = true
+start = ["launcher", "workspaces"]
+center = ["group:g1"]
+end = [
+  "tray",
+  "notifications",
+  "clipboard",
+  "network",
+  "bluetooth",
+  "volume",
+  "brightness",
+  "battery",
+  "control-center",
+  "session",
+]
+
+[[bar.default.group]]
+id = "g1"
+members = ["clock", "media"]
+enabled = true
+accordion = false
+widget_spacing = 10
+
+[bar.default.group.background]
+enabled = true
+color = "surface_container"
+opacity = 0.92
+border_color = "outline_variant"
+border_width = 1.0
+padding = 8.0
+
+[bar.bottom]
+position = "bottom"
+thickness = 58
+fit_content = true
+margin_edge = 6
+margin_ends = 12
+padding = 10
+widget_spacing = 8
+radius = 16
+concave_edge_corners = false
+reserve_space = false
+layer = "overlay"
+auto_hide = "smart"
+auto_hide_delay_ms = 250
+show_on_workspace_switch = false
+start = []
+center = ["dock"]
+end = []
+
+[widget.dock]
+type = "dock"
+appearance = "magnified"
+magnification_scale = 1.5
+icon_shadow = true
+show_running = true
+combine_by_app = true
+show_instance_count = true
+live_window_previews = true
+pinned = ["firefox", "dev.noctalia.luciole", "kitty"]
+
+[widget.launcher]
+scale = 1.0
+
+[widget.workspaces]
+scale = 1.0
+show_labels = true
+show_icons = true
+focused_color = "primary"
+occupied_color = "secondary"
+empty_color = "outline_variant"
+
+[widget.clock]
+format = "%a, %d %b · %H:%M"
+scale = 1.08
+
+[widget.media]
+hide_when_no_media = true
+scale = 1.0
+
+[widget.tray]
+scale = 1.0
+
+[widget.notifications]
+scale = 1.0
+
+[widget.clipboard]
+scale = 1.0
+
+[widget.network]
+scale = 1.0
+
+[widget.bluetooth]
+scale = 1.0
+
+[widget.volume]
+scale = 1.0
+
+[widget.brightness]
+scale = 1.0
+
+[widget.battery]
+scale = 1.0
+
+[widget.control-center]
+scale = 1.0
+
+[widget.session]
+scale = 1.1
+
+[osd]
+enabled = true
+background_opacity = 0.90
+border = true
+border_color = "outline_variant"
+border_width = 1.0
+position = "top_center"
+offset_y = 14
+
+[osd.kinds]
+media = false
+privacy = false

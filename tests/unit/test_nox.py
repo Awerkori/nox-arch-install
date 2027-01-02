@@ -562,47 +562,66 @@ class TestObsidianPurplePolish(unittest.TestCase):
     def test_obsidian_purple_assets_and_palette_contract(self) -> None:
         import tomllib
 
-        palette = json.loads((REPO / "configs/noctalia/palettes/ObsidianPurple.json").read_text(encoding="utf-8"))
-        self.assertEqual(palette["version"], 2)
+        palette = json.loads((REPO / "configs/pollen/palettes/ObsidianPurple.json").read_text(encoding="utf-8"))
+        self.assertEqual(palette["version"], 3)
         dark = palette["dark"]
         self.assertEqual(dark["surface"], "#090610")
         self.assertEqual(dark["primary"], "#9333ea")
         for mode in ("dark", "light"):
+            self.assertNotIn("hover", palette[mode])
+            self.assertNotIn("on_hover", palette[mode])
             term = palette[mode]["terminal"]
             for req in ("foreground", "background", "selection_fg", "selection_bg", "cursor", "cursor_text", "normal", "bright"):
                 self.assertIn(req, term)
         session_init = (REPO / "configs/bin/nox-session-init").read_text(encoding="utf-8")
         self.assertNotIn(") >/dev/null 2>&1 &", session_init)
-        self.assertIn("noctalia msg wallpaper-get", session_init)
+        self.assertIn("pollen-msg status", session_init)
+        self.assertIn("pollen-msg plugin-dispatch nox/mpvpaper:service all reapply", session_init)
+        self.assertNotIn("noctalia msg", session_init)
         self.assertTrue((REPO / "configs/wallpapers/obsidian-purple.png").is_file())
         self.assertTrue((REPO / "configs/firefox/nox-theme.js").is_file())
         self.assertTrue((REPO / "configs/gtk/gtk.css").is_file())
 
-        theme_toml = tomllib.loads((REPO / "configs/noctalia/nox-theme.toml").read_text(encoding="utf-8"))
+        theme_toml = tomllib.loads((REPO / "configs/pollen/nox-theme.toml").read_text(encoding="utf-8"))
         self.assertEqual(theme_toml["theme"]["source"], "custom")
         self.assertEqual(theme_toml["theme"]["custom_palette"], "ObsidianPurple")
-        self.assertIn("umbriel", theme_toml["theme"]["templates"]["builtin_ids"])
+        self.assertEqual(theme_toml["theme"]["qt_widget_style"], "Fusion")
+        self.assertEqual(theme_toml["theme"]["qt_color_scheme"], "pollen-theme")
+        self.assertIn("gtk", theme_toml["theme"]["templates"]["builtin_ids"])
+        self.assertIn("qt", theme_toml["theme"]["templates"]["builtin_ids"])
+        self.assertIn("luciole", theme_toml["theme"]["templates"]["builtin_ids"])
+        self.assertIn("kitty", theme_toml["theme"]["templates"]["user"])
+        self.assertIn("btop", theme_toml["theme"]["templates"]["user"])
 
-        launcher_toml = tomllib.loads((REPO / "configs/noctalia/nox-launcher.toml").read_text(encoding="utf-8"))
+        launcher_toml = tomllib.loads((REPO / "configs/pollen/nox-launcher.toml").read_text(encoding="utf-8"))
+        self.assertEqual(launcher_toml["shell"]["launcher"]["default_view"], "all")
         self.assertEqual(launcher_toml["shell"]["launcher"]["providers"]["calculator"]["global"], False)
         self.assertEqual(launcher_toml["shell"]["launcher"]["providers"]["calculator"]["prefix"], "calc")
-        self.assertEqual(launcher_toml["shell"]["launcher"]["dmenu"]["entry"]["system-tools"]["global"], True)
-        self.assertEqual(launcher_toml["shell"]["launcher"]["dmenu"]["entry"]["system-tools"]["prefix"], "tools")
 
-        app_toml = tomllib.loads((REPO / "configs/noctalia/nox-appearance.toml").read_text(encoding="utf-8"))
-        self.assertEqual(app_toml["bar"]["default"]["background_opacity"], 0.0)
+        hidden_plug = tomllib.loads(
+            (REPO / "configs/pollen/plugins/launcher-hidden/plugin.toml").read_text(encoding="utf-8")
+        )
+        self.assertEqual(hidden_plug["id"], "nox/launcher-hidden")
+        self.assertEqual(hidden_plug["plugin_api"], 1)
+        lp = hidden_plug["launcher_provider"][0]
+        self.assertEqual(lp["prefix"], "tools")
+        self.assertEqual(lp["include_in_global_search"], True)
+        self.assertEqual(lp["debounce_ms"], 0)
+
+        app_toml = tomllib.loads((REPO / "configs/pollen/nox-appearance.toml").read_text(encoding="utf-8"))
+        self.assertEqual(app_toml["shell"]["material"]["background_opacity"], 0.0)
+        self.assertEqual(app_toml["shell"]["panel"]["background_opacity"], 0.92)
+        self.assertEqual(app_toml["shell"]["panel"]["launcher_placement"], "floating")
         self.assertEqual(app_toml["bar"]["default"]["center"], ["group:g1"])
-        self.assertEqual(app_toml["bar"]["default"]["capsule_group"][0]["members"], ["clock", "media"])
-        self.assertEqual(app_toml["dock"]["background_opacity"], 0.0)
-        self.assertEqual(app_toml["dock"]["enabled"], True)
-        self.assertEqual(app_toml["dock"]["smart_auto_hide"], True)
-        self.assertEqual(app_toml["dock"]["pinned"], ["firefox"])
-        self.assertEqual(app_toml["widget"]["clock"]["scale"], 1.2)
-        self.assertEqual(app_toml["widget"]["network"]["scale"], 1.15)
-        self.assertEqual(app_toml["osd"]["kinds"]["media"], False)
-        self.assertEqual(app_toml["osd"]["kinds"]["privacy"], False)
+        self.assertEqual(app_toml["bar"]["default"]["group"][0]["members"], ["clock", "media"])
+        self.assertEqual(app_toml["bar"]["bottom"]["fit_content"], True)
+        self.assertEqual(app_toml["bar"]["bottom"]["layer"], "overlay")
+        self.assertEqual(app_toml["bar"]["bottom"]["auto_hide"], "smart")
+        self.assertEqual(app_toml["widget"]["dock"]["pinned"], ["firefox", "dev.noctalia.luciole", "kitty"])
+        self.assertEqual(app_toml["widget"]["dock"]["magnification_scale"], 1.5)
+        self.assertEqual(app_toml["widget"]["media"]["hide_when_no_media"], True)
 
-        power_toml = tomllib.loads((REPO / "configs/noctalia/nox-power.toml").read_text(encoding="utf-8"))
+        power_toml = tomllib.loads((REPO / "configs/pollen/nox-power.toml").read_text(encoding="utf-8"))
         for key in ("lock", "screen-off", "lock-and-suspend"):
             self.assertEqual(power_toml["idle"]["behavior"][key]["enabled"], False)
             self.assertEqual(power_toml["idle"]["behavior"][key]["timeout"], 0.0)
@@ -617,12 +636,18 @@ class TestObsidianPurplePolish(unittest.TestCase):
         self.assertEqual(kb_cfg["variant"], "intl")
         self.assertEqual(kb_cfg["repeat_rate"], 25)
         self.assertEqual(kb_cfg["repeat_delay"], 600)
+        umbriel_raw = (REPO / "configs/umbriel/config.toml").read_text(encoding="utf-8")
+        self.assertNotIn("noctalia msg", umbriel_raw)
+        self.assertNotIn("QT_QPA_PLATFORMTHEME", umbriel_raw)
+        self.assertIn("pollen-msg", umbriel_raw)
 
         gtk_ini = (REPO / "configs/gtk/settings.ini").read_text(encoding="utf-8")
         self.assertIn("gtk-theme-name=adw-gtk3-dark", gtk_ini)
         self.assertIn("gtk-application-prefer-dark-theme=1", gtk_ini)
 
         desktop_sh = (REPO / "scripts/50-desktop.sh").read_text(encoding="utf-8")
+        self.assertIn("pollen-git", desktop_sh)
+        self.assertIn("nox-pollen-ctl", desktop_sh)
         self.assertNotIn("  libva-utils\n", desktop_sh)
         for kept in ("mesa", "vulkan-radeon", "vulkan-tools", "mesa-utils", "mpvpaper", "socat", "libva"):
             self.assertIn(f"  {kept}\n", desktop_sh)
@@ -631,7 +656,7 @@ class TestObsidianPurplePolish(unittest.TestCase):
             REPO / "configs/fastfetch/nox-logo.txt",
             REPO / "configs/firefox/userChrome.css",
             REPO / "configs/firefox/userContent.css",
-            REPO / "configs/greeter/assets/noctalia.svg",
+            REPO / "configs/pollen-greeter/config.toml",
             REPO / "configs/fonts/outfit-latin.ttf",
             REPO / "configs/fonts/plus-jakarta-sans-latin.ttf",
             REPO / "configs/icons/nox-emblem.png",
@@ -641,7 +666,12 @@ class TestObsidianPurplePolish(unittest.TestCase):
             REPO / "configs/wallpapers/nox-lockscreen.png",
             REPO / "configs/wallpapers/nox-greeter.png",
             REPO / "configs/wallpapers/nox-limine.png",
-            REPO / "configs/noctalia/plugins/mpvpaper/plugin.toml",
+            REPO / "configs/pollen/plugins/mpvpaper/plugin.toml",
+            REPO / "configs/pollen/plugins/launcher-hidden/plugin.toml",
+            REPO / "configs/pollen/plugins/launcher-hidden/launcher.luau",
+            REPO / "configs/pollen/plugins/catalog.toml",
+            REPO / "configs/pollen/templates/kitty.in",
+            REPO / "configs/pollen/templates/btop.in",
         ):
             self.assertTrue(asset.is_file(), f"Missing asset: {asset}")
 
@@ -649,7 +679,7 @@ class TestObsidianPurplePolish(unittest.TestCase):
 class TestNoctaliaLayout(unittest.TestCase):
     def test_landscape_and_portrait_layout_and_mpvpaper_assignment(self) -> None:
         loader = importlib.machinery.SourceFileLoader(
-            "nox_noctalia_layout", str(REPO / "configs/bin/nox-noctalia-layout")
+            "nox_pollen_layout", str(REPO / "configs/bin/nox-pollen-layout")
         )
         spec = importlib.util.spec_from_loader(loader.name, loader)
         assert spec and spec.loader
@@ -663,13 +693,6 @@ class TestNoctaliaLayout(unittest.TestCase):
         assigns = mod.build_mpvpaper_assignments(outputs)["assignments"]
         self.assertTrue(assigns["DP-1"].endswith("nox-g5-runtime.webm"))
         self.assertTrue(assigns["HDMI-A-1"].endswith("nox-aoc-runtime.webm"))
-
-        import tomllib
-        ls = tomllib.loads(mod.build_lockscreen_widgets_toml(outputs))
-        self.assertTrue(ls["lockscreen_widgets"]["enabled"])
-        self.assertIn("lockscreen-login-box@DP-1", ls["lockscreen_widgets"]["widget"])
-        self.assertIn("lockscreen-login-box@HDMI-A-1", ls["lockscreen_widgets"]["widget"])
-        self.assertEqual(ls["lockscreen_widgets"]["widget"]["lockscreen-widget-emblem-HDMI-A-1"]["cx"], 540.0)
 
 
 class TestSnapperCleanup(unittest.TestCase):
@@ -867,53 +890,53 @@ class TestBootstrapVerification(unittest.TestCase):
 
 
 class TestVisualPolishDefinitiva(unittest.TestCase):
+    @staticmethod
+    def _wcag_contrast(hex_a: str, hex_b: str) -> float:
+        def rel_lum(hx: str) -> float:
+            h = hx.lstrip("#")
+            rgb = [int(h[i : i + 2], 16) / 255.0 for i in (0, 2, 4)]
+            lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+        la, lb = sorted((rel_lum(hex_a), rel_lum(hex_b)), reverse=True)
+        return (la + 0.05) / (lb + 0.05)
+
     def test_greeter_and_lockscreen_unification_contracts(self) -> None:
         import tomllib
 
-        greeter = tomllib.loads((REPO / "configs/greeter/greeter.toml").read_text(encoding="utf-8"))
-        sync_cfg = tomllib.loads((REPO / "configs/greeter/sync.toml").read_text(encoding="utf-8"))
-        theme_cfg = tomllib.loads((REPO / "configs/noctalia/nox-theme.toml").read_text(encoding="utf-8"))
-        self.assertTrue(greeter["appearance"]["hide_logo"])
+        greeter = tomllib.loads((REPO / "configs/pollen-greeter/config.toml").read_text(encoding="utf-8"))
+        theme_cfg = tomllib.loads((REPO / "configs/pollen/nox-theme.toml").read_text(encoding="utf-8"))
+        self.assertEqual(greeter["session"]["default"], "pollen")
         self.assertEqual(greeter["appearance"]["corner_radius_scale"], 1.05)
-        self.assertEqual(sync_cfg["appearance"]["corner_radius_scale"], 1.05)
-        self.assertEqual(greeter["appearance"]["palette"]["outline"], "#5b21b6")
-        self.assertEqual(sync_cfg["appearance"]["palette"]["outline"], "#5b21b6")
-        self.assertIn("shadow", greeter["appearance"]["palette"])
-        self.assertIn("shadow", sync_cfg["appearance"]["palette"])
-        self.assertEqual(sync_cfg["appearance"]["scheme"], "Synced")
-        self.assertEqual(greeter["appearance"]["wallpaper"]["tint"], 0.0)
-        self.assertEqual(greeter["appearance"]["wallpaper"]["blur"], 0.0)
-        self.assertEqual(theme_cfg["lockscreen"]["blur_intensity"], 0.0)
-        self.assertEqual(theme_cfg["lockscreen"]["tint_intensity"], 0.0)
+        self.assertEqual(greeter["appearance"]["font_family"], "Outfit")
+        pal = greeter["appearance"]["palette"]
+        self.assertEqual(pal["outline_variant"], "#5b21b6")
+        self.assertIn("shadow", pal)
+        self.assertTrue(greeter["appearance"]["wallpaper"]["path"].endswith("nox-greeter.png"))
+        for fg, bg in (
+            ("on_surface", "surface"),
+            ("on_surface", "surface_container"),
+            ("on_primary", "primary"),
+            ("on_secondary", "secondary"),
+            ("on_tertiary", "tertiary"),
+            ("on_error", "error"),
+        ):
+            self.assertGreaterEqual(
+                self._wcag_contrast(pal[fg], pal[bg]),
+                4.5,
+                f"WCAG AA contrast failed for {fg}/{bg}",
+            )
+        self.assertTrue(theme_cfg["lockscreen"]["lock_before_suspend"])
         self.assertNotIn("avatar_path", theme_cfg["shell"])
-        self.assertTrue(theme_cfg["plugin_settings"]["noctalia/mpvpaper"]["dual_sync"])
+        self.assertTrue(theme_cfg["plugin_settings"]["nox/mpvpaper"]["dual_sync"])
         actions = {a["action"]: a for a in theme_cfg["shell"]["session"]["actions"]}
         self.assertEqual(actions["shutdown"]["variant"], "outline")
         self.assertEqual(actions["lock_and_suspend"]["variant"], "outline")
-        self.assertTrue(greeter["appearance"]["wallpaper"]["path"].endswith("nox-greeter.png"))
 
-        loader = importlib.machinery.SourceFileLoader(
-            "nox_noctalia_layout", str(REPO / "configs/bin/nox-noctalia-layout")
-        )
-        spec = importlib.util.spec_from_loader(loader.name, loader)
-        assert spec and spec.loader
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        ls = tomllib.loads(
-            mod.build_lockscreen_widgets_toml(
-                [{"name": "DP-1", "model": "Odyssey G5", "width": 2560, "height": 1440}]
-            )
-        )
-        emblem = ls["lockscreen_widgets"]["widget"]["lockscreen-widget-emblem-DP-1"]
-        date_w = ls["lockscreen_widgets"]["widget"]["lockscreen-widget-date-DP-1"]
-        login_w = ls["lockscreen_widgets"]["widget"]["lockscreen-login-box@DP-1"]
-        self.assertEqual(emblem["box_width"], 160.0)
-        self.assertEqual(emblem["box_height"], 160.0)
-        self.assertTrue(emblem["settings"]["image_path"].endswith("nox-lockscreen-emblem.gif"))
-        self.assertEqual(date_w["type"], "clock")
-        self.assertFalse(login_w["settings"]["show_unlock_hint"])
-        self.assertTrue(login_w["settings"]["show_session_buttons"])
-        self.assertNotIn("background_padding", login_w["settings"])
+        input_sh = (REPO / "scripts/51-input-displays.sh").read_text(encoding="utf-8")
+        self.assertIn("pollen-login.service", input_sh)
+        self.assertIn("/etc/pollen-greeter/config.toml", input_sh)
+        self.assertNotIn("QT_QPA_PLATFORMTHEME=", input_sh)
 
     def test_dual_monitor_shared_trajectory_and_ipc_sync_contracts(self) -> None:
         import math
@@ -943,12 +966,14 @@ class TestVisualPolishDefinitiva(unittest.TestCase):
         x_aoc_at_y720 = bx_aoc + 1070.0 * tilt
         self.assertAlmostEqual(x_g5_at_y720 - 2560.0, x_aoc_at_y720, places=6)
 
-        plug = tomllib.loads((REPO / "configs/noctalia/plugins/mpvpaper/plugin.toml").read_text(encoding="utf-8"))
+        plug = tomllib.loads((REPO / "configs/pollen/plugins/mpvpaper/plugin.toml").read_text(encoding="utf-8"))
+        self.assertEqual(plug["id"], "nox/mpvpaper")
+        self.assertEqual(plug["plugin_api"], 1)
         dual_settings = [s for s in plug["setting"] if s["key"] == "dual_sync"]
         self.assertEqual(len(dual_settings), 1)
         self.assertTrue(dual_settings[0]["default"])
 
-        lua = (REPO / "configs/noctalia/plugins/mpvpaper/mpvpaper_service.luau").read_text(encoding="utf-8")
+        lua = (REPO / "configs/pollen/plugins/mpvpaper/mpvpaper_service.luau").read_text(encoding="utf-8")
         for needle in ("dualSyncEnabled", "orderedDualConnectors", "syncPairPhase", "resetDualPairZero", "DUAL_CYCLE_SECONDS = 14.0"):
             self.assertIn(needle, lua)
 
@@ -2885,6 +2910,11 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         "user_configuration.json": "c7c27cbb719d2dce415c68b2c1926fcafd4656045cfe966ebb3331fb2ffe8775",
         "payload": "723c46bb9d6ae2965988e99d25b3198340feb24bdf7a71b5f4b0c1179fe5a774",
     }
+    V110_FROZEN = {
+        "nox-install.py": "eabf47192b44e68a21fa2d91895999f6b788ddae3cf8b4e80bb74d820d86b5d9",
+        "user_configuration.json": "acf42fdf968d17d50d2f35026aee80e3ae897edc850c567dfa9d684391114921",
+        "payload": "d7169aba595a483848193598dc35d7409e78c62ace35327e77caab3f3065951c",
+    }
 
     def test_relative_markdown_links_and_images_resolve(self) -> None:
         import re
@@ -2958,16 +2988,17 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         comp_doc = (REPO / "docs/INSTALLED-COMPONENTS.md").read_text(encoding="utf-8")
         rel_manifest = json.loads((REPO / "manifests/release.json").read_text(encoding="utf-8"))
 
-        # README must expose only ONE bash install block using the immutable v1.1.0 short launcher i,
+        # README must expose only ONE bash install block using the immutable v1.2.0 short launcher i,
         # while docs/INSTALLATION.md retains the advanced manual sha256sum -c - reference & all hashes
         bash_blocks = re.findall(r"```bash\n(.*?)```", readme, flags=re.S)
         self.assertEqual(len(bash_blocks), 1, "README.md must contain exactly ONE primary live bash install block")
         cmd = bash_blocks[0]
-        self.assertIn("https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.1.0/i", cmd)
+        self.assertIn("https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.2.0/i", cmd)
         self.assertIn("--proto '=https'", cmd)
         self.assertNotIn("releases/download/v1.0.0", cmd)
         self.assertNotIn("releases/download/v1.0.1", cmd)
         self.assertNotIn("releases/download/v1.0.2", cmd)
+        self.assertNotIn("releases/download/v1.1.0", cmd)
         self.assertNotIn("Awerkori/arch-install", cmd)
         self.assertNotIn("/refs/heads/main", cmd)
         self.assertNotIn("/main/", cmd)
@@ -2977,9 +3008,9 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
             "configs/icons/nox-emblem.png",
             "docs/screenshots/03-desktop-showcase.png",
             "docs/screenshots/01-limine-boot.png",
-            "docs/screenshots/02-noctalia-greeter.png",
-            "docs/screenshots/04-noctalia-launcher.png",
-            "docs/screenshots/05-noctalia-lockscreen.png",
+            "docs/screenshots/02-pollen-greeter.png",
+            "docs/screenshots/04-pollen-launcher.png",
+            "docs/screenshots/05-pollen-lockscreen.png",
         ):
             self.assertIn(img_rel, readme)
             self.assertTrue((REPO / img_rel).is_file())
@@ -2988,7 +3019,7 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         self.assertLess(readme.index("AVISO DESTRUTIVO"), readme.index("```bash"))
         self.assertIn("actions/workflows/ci.yml/badge.svg", readme)
         self.assertIn("Awerkori/nox-arch-install/actions/workflows/ci.yml", readme)
-        self.assertIn("RELEASE-NOTES-v1.1.0.md", readme)
+        self.assertIn("RELEASE-NOTES-v1.2.0.md", readme)
         self.assertIn("BOOTLOADER-ROADMAP.md", readme)
         self.assertNotIn("5 etapas", readme.lower())
         self.assertNotIn("5 confirmações", readme.lower())
@@ -2996,7 +3027,8 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         self.assertNotIn("rollback automático", readme.lower())
         self.assertIn("mktemp -d", install_doc)
 
-        # Must advertise v1.1.0 while preserving v1.0.2/v1.0.1/v1.0.0 history
+        # Must advertise v1.2.0 while preserving v1.1.0/v1.0.2/v1.0.1/v1.0.0 history
+        self.assertIn("v1.2.0", readme)
         self.assertIn("v1.1.0", readme)
         self.assertIn("v1.0.2", readme)
         self.assertIn("v1.0.1", readme)
@@ -3006,12 +3038,15 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         self.assertNotIn("Awerkori/arch-install", install_doc)
         self.assertNotIn("Awerkori/arch-install", comp_doc)
 
-        # INSTALLATION.md must carry v1.1.0 primary hashes & URLs plus v1.0.2, v1.0.1 and v1.0.0 historical references
+        # INSTALLATION.md must carry v1.2.0 primary hashes & URLs plus v1.1.0, v1.0.2, v1.0.1 and v1.0.0 historical references
         self.assertIn(rel_manifest["bootstrap_sha256"], install_doc)
         self.assertIn(rel_manifest["config_sha256"], install_doc)
         self.assertIn(rel_manifest["payload_sha256"], install_doc)
-        self.assertIn("releases/download/v1.1.0/nox-install.py", install_doc)
-        self.assertIn("releases/download/v1.1.0/user_configuration.json", install_doc)
+        self.assertIn("releases/download/v1.2.0/nox-install.py", install_doc)
+        self.assertIn("releases/download/v1.2.0/user_configuration.json", install_doc)
+        self.assertIn(self.V110_FROZEN["nox-install.py"], install_doc)
+        self.assertIn(self.V110_FROZEN["user_configuration.json"], install_doc)
+        self.assertIn(self.V110_FROZEN["payload"], install_doc)
         self.assertIn(self.V102_FROZEN["nox-install.py"], install_doc)
         self.assertIn(self.V102_FROZEN["user_configuration.json"], install_doc)
         self.assertIn(self.V102_FROZEN["payload"], install_doc)
@@ -3026,7 +3061,7 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         self.assertNotIn("raw.githubusercontent.com/Awerkori/arch-install/main/", install_doc)
         self.assertNotIn("raw.githubusercontent.com/Awerkori/nox-arch-install/main/", install_doc)
 
-        # FINAL-AUDIT-REPORT.md and INSTALLED-COMPONENTS.md must stay synchronized with current manifests/release.json and preserve v1.0.0/v1.0.1
+        # FINAL-AUDIT-REPORT.md and INSTALLED-COMPONENTS.md must stay synchronized with current manifests/release.json and preserve v1.0.0..v1.1.0
         self.assertIn(rel_manifest["payload_sha256"], audit_doc)
         self.assertIn(rel_manifest["config_commit"], audit_doc)
         self.assertIn(rel_manifest["bootstrap_commit"], audit_doc)
@@ -3037,8 +3072,15 @@ class TestDocumentationAndPublicationContracts(unittest.TestCase):
         self.assertIn(self.V100_FROZEN["payload"], comp_doc)
         self.assertIn(self.V101_FROZEN["payload"], comp_doc)
         self.assertIn(self.V102_FROZEN["payload"], comp_doc)
+        self.assertIn(self.V110_FROZEN["payload"], comp_doc)
         self.assertIn(rel_manifest["payload_sha256"], comp_doc)
         self.assertIn("discord-game-presence", comp_doc)
+
+        # Verify homologated Pollen commit contract in scripts/50-desktop.sh
+        desktop_sh = (REPO / "scripts/50-desktop.sh").read_text(encoding="utf-8")
+        self.assertIn('NOX_POLLEN_DEFAULT_COMMIT="88110a43c013b7ecfbd0af9b19cd27378c9fb0e4"', desktop_sh)
+        self.assertIn("POLLEN_HOMOLOGATED_COMMIT=", desktop_sh)
+        self.assertIn("POLLEN_INSTALLED_COMMIT=", desktop_sh)
 
     def test_docs_and_evidence_have_no_secrets_private_paths_or_unverified_user_anecdotes(self) -> None:
         import re
@@ -3382,9 +3424,10 @@ class TestSmartNoctaliaLauncherFilter(unittest.TestCase):
         import tomllib
 
         mod = self._load_filter()
-        launcher_toml = tomllib.loads((REPO / "configs/noctalia/nox-launcher.toml").read_text(encoding="utf-8"))
-        self.assertEqual(launcher_toml["shell"]["launcher"]["dmenu"]["entry"]["system-tools"]["global"], True)
+        launcher_toml = tomllib.loads((REPO / "configs/pollen/nox-launcher.toml").read_text(encoding="utf-8"))
         self.assertEqual(launcher_toml["shell"]["launcher"]["default_view"], "all")
+        hidden_plug = tomllib.loads((REPO / "configs/pollen/plugins/launcher-hidden/plugin.toml").read_text(encoding="utf-8"))
+        self.assertEqual(hidden_plug["launcher_provider"][0]["include_in_global_search"], True)
         self.assertTrue((REPO / "configs/systemd/nox-launcher-filter.path").is_file())
         self.assertTrue((REPO / "configs/systemd/nox-launcher-filter.service").is_file())
 
@@ -3392,6 +3435,7 @@ class TestSmartNoctaliaLauncherFilter(unittest.TestCase):
             root = Path(td)
             sys_dir = root / "sys"
             usr_dir = root / "usr"
+            cache_dir = root / "cache"
             policy = root / "launcher-policy.toml"
             sys_dir.mkdir()
             usr_dir.mkdir()
@@ -3403,39 +3447,56 @@ class TestSmartNoctaliaLauncherFilter(unittest.TestCase):
             (sys_dir / "Waydroid.desktop").write_text("[Desktop Entry]\nName=Waydroid\nExec=waydroid\nCategories=X-WayDroid-App;Utility;\nType=Application\n", encoding="utf-8")
             (sys_dir / "steam.desktop").write_text("[Desktop Entry]\nName=Steam\nExec=/usr/bin/steam %U\nCategories=Game;\nType=Application\n", encoding="utf-8")
             (sys_dir / "scrcpy.desktop").write_text("[Desktop Entry]\nName=scrcpy\nExec=scrcpy\nTerminal=false\nType=Application\n", encoding="utf-8")
+            (sys_dir / "net.davidotek.pupgui2.desktop").write_text("[Desktop Entry]\nName=ProtonUp-Qt\nExec=pupgui2\nCategories=Game;Utility;\nType=Application\n", encoding="utf-8")
 
-            # Technical / Java / console duplicate / ZAP -> MUST be hidden from initial view
+            # Technical / Java / Qt / Obsidian / console duplicate / ZAP -> MUST be hidden from initial view
             (sys_dir / "jconsole-java21-openjdk.desktop").write_text("[Desktop Entry]\nName=OpenJDK Java 21 Console\nExec=jconsole\nType=Application\n", encoding="utf-8")
             (sys_dir / "jshell-java21-openjdk.desktop").write_text("[Desktop Entry]\nName=OpenJDK Java 21 Shell\nExec=jshell\nTerminal=true\nType=Application\n", encoding="utf-8")
+            (sys_dir / "assistant.desktop").write_text("[Desktop Entry]\nName=Qt Assistant\nExec=/usr/lib/qt6/bin/assistant\nCategories=Qt;Development;\nType=Application\n", encoding="utf-8")
+            (sys_dir / "designer.desktop").write_text("[Desktop Entry]\nName=Qt Widgets Designer\nExec=/usr/lib/qt6/bin/designer\nCategories=Qt;Development;\nType=Application\n", encoding="utf-8")
+            (sys_dir / "obsidian.desktop").write_text("[Desktop Entry]\nName=Obsidian\nExec=/usr/bin/obsidian\nCategories=Office;\nType=Application\n", encoding="utf-8")
             (sys_dir / "scrcpy-console.desktop").write_text("[Desktop Entry]\nName=scrcpy (console)\nExec=scrcpy\nTerminal=true\nType=Application\n", encoding="utf-8")
             (sys_dir / "zaproxy.desktop").write_text("[Desktop Entry]\nName=ZAP\nExec=zaproxy\nType=Application\n", encoding="utf-8")
             (sys_dir / "btop.desktop").write_text("[Desktop Entry]\nName=btop++\nExec=btop\nTerminal=true\nType=Application\n", encoding="utf-8")
 
-            # Post-install user entries: Steam games + Waydroid Android apps (including Firefox collision) + new conventional app
+            # Post-install user entries: Steam/Lutris/Heroic games + Waydroid Android apps (including Firefox collision) + new conventional app
             (usr_dir / "Undertale.desktop").write_text("[Desktop Entry]\nName=Undertale\nComment=Play this game on Steam\nExec=steam steam://rungameid/391540\nType=Application\n", encoding="utf-8")
-            (usr_dir / "waydroid.app.mihon.desktop").write_text("[Desktop Entry]\nName=Mihon\nExec=waydroid app launch app.mihon\nCategories=X-WayDroid-App;\nType=Application\n", encoding="utf-8")
+            (usr_dir / "lutris-hades.desktop").write_text("[Desktop Entry]\nName=Hades\nExec=lutris lutris:rungame/hades\nCategories=Game;\nType=Application\n", encoding="utf-8")
+            (usr_dir / "waydroid.app.mihon.desktop").write_text("[Desktop Entry]\nName=Mihon\nName[pt_BR]=Mihon Leitor\nExec=waydroid app launch app.mihon\nCategories=X-WayDroid-App;\nType=Application\n", encoding="utf-8")
             (usr_dir / "waydroid.org.mozilla.firefox.desktop").write_text("[Desktop Entry]\nName=Firefox\nExec=waydroid app launch org.mozilla.firefox\nCategories=X-WayDroid-App;\nType=Application\n", encoding="utf-8")
             (usr_dir / "f75-studio.desktop").write_text("[Desktop Entry]\nName=F75 Studio\nExec=/opt/F75.AppImage\nCategories=Settings;Utility;\nType=Application\n", encoding="utf-8")
 
-            rep = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy)
+            rep = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy, cache_dir=cache_dir)
             self.assertEqual(
                 set(rep["hidden"]),
                 {
                     "jconsole-java21-openjdk.desktop",
                     "jshell-java21-openjdk.desktop",
+                    "assistant.desktop",
+                    "designer.desktop",
+                    "obsidian.desktop",
                     "scrcpy-console.desktop",
                     "zaproxy.desktop",
                     "btop.desktop",
                     "Undertale.desktop",
+                    "lutris-hades.desktop",
                     "waydroid.app.mihon.desktop",
                     "waydroid.org.mozilla.firefox.desktop",
                 },
             )
-            for visible_sys in ("firefox.desktop", "code-oss.desktop", "org.openrgb.OpenRGB.desktop", "Waydroid.desktop", "steam.desktop", "scrcpy.desktop"):
+            for visible_sys in ("firefox.desktop", "code-oss.desktop", "org.openrgb.OpenRGB.desktop", "Waydroid.desktop", "steam.desktop", "scrcpy.desktop", "net.davidotek.pupgui2.desktop"):
                 self.assertFalse((usr_dir / visible_sys).exists(), f"{visible_sys} should remain visible")
             self.assertNotIn("NoDisplay=true", (usr_dir / "f75-studio.desktop").read_text(encoding="utf-8"))
 
-            # Global search index MUST include hidden technical tools, Steam games, and Waydroid Android apps
+            # Verify JSON cache written for native Pollen Luau provider (including localized names)
+            cache_json = json.loads((cache_dir / "launcher-hidden.json").read_text(encoding="utf-8"))
+            by_id = {it["desktop_id"]: it for it in cache_json["items"]}
+            self.assertIn("mihon leitor", by_id["waydroid.app.mihon.desktop"]["search_text"])
+            self.assertEqual(by_id["Undertale.desktop"]["badge"], "Steam")
+            self.assertEqual(by_id["assistant.desktop"]["badge"], "Qt")
+            self.assertEqual(by_id["jconsole-java21-openjdk.desktop"]["badge"], "Java")
+
+            # Global search index MUST include hidden technical tools, Steam/Lutris games, Qt, Obsidian, and Waydroid Android apps
             # while NEVER duplicating already-visible apps and disambiguating colliding names (Firefox vs Firefox (Android))
             tools_res = subprocess.run(
                 ["python3", str(REPO / "configs/bin/nox-system-tools-list"), "--user-dir", str(usr_dir), "--sys-dir", str(sys_dir)],
@@ -3446,18 +3507,22 @@ class TestSmartNoctaliaLauncherFilter(unittest.TestCase):
             titles = [ln.split("\t", 1)[0] for ln in tools_res.stdout.splitlines() if ln.strip()]
             joined = tools_res.stdout
             self.assertIn("OpenJDK Java 21 Console", joined)
+            self.assertIn("Qt Assistant", joined)
+            self.assertIn("Obsidian", joined)
             self.assertIn("Undertale", joined)
+            self.assertIn("Hades", joined)
             self.assertIn("Mihon", joined)
             self.assertIn("Firefox (Android)", joined)
+            self.assertNotIn("ProtonUp-Qt\t", joined)
             self.assertNotIn("Waydroid\t", joined)
             self.assertNotIn("Code - OSS\t", joined)
             self.assertNotIn("F75 Studio\t", joined)
             self.assertEqual(len(titles), len(set(titles)), f"Duplicate titles found in search index: {titles}")
 
-            # Simulate post-install addition of new conventional app + Android SDK helper + Steam game
+            # Simulate post-install addition of new conventional app + Android SDK helper
             (sys_dir / "gimp.desktop").write_text("[Desktop Entry]\nName=GNU Image Manipulation Program\nExec=gimp-2.10 %U\nType=Application\n", encoding="utf-8")
             (sys_dir / "kotlin-repl.desktop").write_text("[Desktop Entry]\nName=Kotlin Interactive Shell\nExec=kotlin\nTerminal=true\nType=Application\n", encoding="utf-8")
-            rep_new = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy)
+            rep_new = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy, cache_dir=cache_dir)
             self.assertIn("kotlin-repl.desktop", rep_new["hidden"])
             self.assertNotIn("gimp.desktop", rep_new["hidden"])
 
@@ -3470,15 +3535,20 @@ class TestSmartNoctaliaLauncherFilter(unittest.TestCase):
             self.assertIn("Kotlin Interactive Shell", tools_new.stdout)
             self.assertNotIn("GNU Image Manipulation Program", tools_new.stdout)
 
+            # Stale managed overlay cleanup when upstream package is removed
+            (sys_dir / "kotlin-repl.desktop").unlink()
+            mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy, cache_dir=cache_dir)
+            self.assertFalse((usr_dir / "kotlin-repl.desktop").exists())
+
             # Idempotent run writes nothing
-            rep2 = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy)
+            rep2 = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy, cache_dir=cache_dir)
             self.assertEqual(rep2["hidden"], [])
             self.assertEqual(rep2["restored"], [])
 
-            # User policy exception: allow Undertale.desktop and btop.desktop back into initial view (and out of global dmenu duplicates)
+            # User policy exception: allow Undertale.desktop and btop.desktop back into initial view (and out of global search duplicates)
             mod._update_policy_list(policy, "Undertale.desktop", "allow")
             mod._update_policy_list(policy, "btop.desktop", "allow")
-            rep3 = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy)
+            rep3 = mod.sync_launcher_entries(usr_dir, sys_dirs=(sys_dir,), policy_path=policy, cache_dir=cache_dir)
             self.assertIn("Undertale.desktop", rep3["restored"])
             self.assertIn("btop.desktop", rep3["restored"])
             self.assertFalse((usr_dir / "btop.desktop").exists())
@@ -3494,20 +3564,33 @@ class TestSmartNoctaliaLauncherFilter(unittest.TestCase):
             self.assertNotIn("btop++\t", tools_after_allow.stdout)
 
     def test_system_tools_launch_argv_safety_and_field_codes(self) -> None:
-        loader = importlib.machinery.SourceFileLoader(
-            "nox_system_tools_launch", str(REPO / "configs/bin/nox-system-tools-launch")
-        )
-        spec = importlib.util.spec_from_loader(loader.name, loader)
-        assert spec and spec.loader
-        launch_mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(launch_mod)
-
-        argv = launch_mod.build_command(
+        mod = self._load_filter()
+        argv = mod.build_exec_argv(
             "jshell.desktop",
             {"Exec": "/usr/bin/jshell --flag %U", "Path": "/tmp", "Terminal": "true"},
         )
         self.assertEqual(Path(argv[0]).name, "kitty")
         self.assertEqual(argv[1:], ["-e", "/usr/bin/jshell", "--flag"])
+
+    def test_pollen_aur_virtual_dep_and_ctl_contracts(self) -> None:
+        aur_sh = (REPO / "scripts/lib/aur.sh").read_text(encoding="utf-8")
+        self.assertIn("pacman -T", aur_sh)
+        self.assertIn("NOX_POLLEN_COMMIT", aur_sh)
+        self.assertIn("MemAvailable|SwapFree", aur_sh)
+        self.assertIn("OPTIONS+=(!lto)", aur_sh)
+        self.assertIn("${NOX_AUR_HOME}/bin/ninja", aur_sh)
+        self.assertIn("--config '${makepkg_conf}'", aur_sh)
+
+        ctl_path = REPO / "configs/bin/nox-pollen-ctl"
+        self.assertTrue(ctl_path.is_file())
+        bad_sha = subprocess.run(
+            ["bash", str(ctl_path), "rollback", "not-a-sha"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(bad_sha.returncode, 2)
+        self.assertIn("commit invalido", bad_sha.stderr)
 
 
 class TestInstallerV110CustomizationsAndKernels(unittest.TestCase):

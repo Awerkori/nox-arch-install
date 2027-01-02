@@ -23,7 +23,7 @@ SBCTL_BIN="${NOX_SBCTL_BIN:-sbctl}"
 command -v "$SBCTL_BIN" >/dev/null 2>&1 || exit 0
 command -v limine >/dev/null 2>&1 || exit 0
 
-if ! "$SBCTL_BIN" setup --print-state --json 2>/dev/null | grep -q '"installed": true'; then
+if ! grep -q '"installed": true' < <("$SBCTL_BIN" setup --print-state --json 2>/dev/null); then
   exit 0
 fi
 
@@ -54,7 +54,7 @@ fi
 "$SBCTL_BIN" sign "$TMP_EFI" >/dev/null
 mv -f "$TMP_EFI" "$FALLBACK_EFI"
 
-if [[ -f "$LIMINE_EFI" ]] && ! "$SBCTL_BIN" verify "$LIMINE_EFI" 2>/dev/null | grep -q 'is signed'; then
+if [[ -f "$LIMINE_EFI" ]] && ! grep -q 'is signed' < <("$SBCTL_BIN" verify "$LIMINE_EFI" 2>/dev/null); then
   "$SBCTL_BIN" sign "$LIMINE_EFI" >/dev/null
 fi
 
@@ -62,7 +62,7 @@ fi
 while IFS= read -r kfile; do
   [[ -n "$kfile" && -f "$kfile" ]] || continue
   [[ "$kfile" == *linux-cachyos-eac* ]] && continue
-  if ! "$SBCTL_BIN" verify "$kfile" 2>/dev/null | grep -q 'is signed'; then
+  if ! grep -q 'is signed' < <("$SBCTL_BIN" verify "$kfile" 2>/dev/null); then
     "$SBCTL_BIN" sign "$kfile" >/dev/null || true
   fi
 done < <(find "$ESP" -maxdepth 3 -type f -name 'vmlinuz*' 2>/dev/null | sort)

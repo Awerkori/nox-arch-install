@@ -1,26 +1,41 @@
-# Nox Archinstall — Project Nox Obsidian Purple Visual Identity & Runtime Experience
+# Nox Archinstall — Project Nox Obsidian Purple Visual Identity & Runtime Experience (Pollen Desktop)
 [theme]
 source = "custom"
 custom_palette = "ObsidianPurple"
 mode = "dark"
 sync_color_scheme = true
+gtk_theme = "adw-gtk3-dark"
+qt_widget_style = "Fusion"
+qt_color_scheme = "pollen-theme"
 
 [theme.templates]
 enable_builtin_templates = true
 builtin_ids = [
   "gtk",
   "qt",
-  "kitty",
-  "btop",
-  "umbriel",
+  "luciole",
+  "calculator",
 ]
 
+[theme.templates.user.kitty]
+input_path = "templates/kitty.in"
+output_path = "$XDG_CONFIG_HOME/kitty/themes/pollen.conf"
+reload = { process = "kitty", signal = "SIGUSR1" }
+
+[theme.templates.user.btop]
+input_path = "templates/btop.in"
+output_path = "$XDG_CONFIG_HOME/btop/themes/pollen.theme"
+
 [shell]
-# Leave user avatar empty by default so Control Center / AccountsService controls it cleanly
-font_family = "Plus Jakarta Sans"
 corner_radius_scale = 1.05
-setup_wizard_enabled = false
-telemetry_enabled = false
+time_format = "%H:%M"
+date_format = "%A, %x"
+umbriel_audio_provider_enabled = true
+
+[shell.font]
+family = "Plus Jakarta Sans"
+monospace = "JetBrainsMono Nerd Font"
+size = 10.0
 
 [wallpaper]
 directory = "/usr/share/nox-archinstall/wallpapers"
@@ -30,43 +45,33 @@ transition = ["fade"]
 transition_duration = 600.0
 transition_on_startup = false
 
+[wallpaper.default]
+path = "/usr/share/nox-archinstall/wallpapers/obsidian-purple.png"
+
 [lockscreen]
-enabled = true
-blurred_desktop = false
-blur_intensity = 0.0
-tint_color = "surface"
-tint_intensity = 0.0
-transition = ["golden"]
-transition_duration = 900.0
-wallpaper = "/usr/share/nox-archinstall/wallpapers/nox-lockscreen.png"
+lock_before_suspend = true
 
 [hooks]
-session_locked = ["noctalia msg plugin noctalia/mpvpaper:service all pause"]
-session_unlocked = ["noctalia msg plugin noctalia/mpvpaper:service all resume"]
+session_locked = ["pollen-msg plugin-dispatch nox/mpvpaper:service all pause"]
+session_unlocked = ["pollen-msg plugin-dispatch nox/mpvpaper:service all resume"]
 
 [plugins]
 auto_update = "none"
-enabled = ["noctalia/mpvpaper"]
+enabled = ["nox/mpvpaper", "nox/launcher-hidden"]
 
 [[plugins.source]]
 enabled = true
 kind = "git"
-location = "https://github.com/noctalia-dev/official-plugins"
+location = "https://github.com/noctalia-dev/pollen-plugins"
 name = "official"
 
 [[plugins.source]]
 enabled = true
-kind = "git"
-location = "https://github.com/noctalia-dev/community-plugins"
-name = "community"
-
-[[plugins.source]]
-enabled = true
 kind = "path"
-location = "/usr/share/nox-archinstall/noctalia-plugins"
+location = "/usr/share/nox-archinstall/pollen-plugins"
 name = "nox-bundled"
 
-[plugin_settings."noctalia/mpvpaper"]
+[plugin_settings."nox/mpvpaper"]
 video_directory = "/usr/share/nox-archinstall/wallpapers"
 mute = true
 hardware_decode = true

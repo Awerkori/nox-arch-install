@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# User session initializer: display profile, dark mode, Noctalia animated/lockscreen layout, Firefox Pure CSS, XDG mime, Fuxi H3.
+# User session initializer (Pollen Desktop): display profile, dark mode, Obsidian Purple layout/mpvpaper,
+# Firefox Pure CSS, XDG mime defaults, Fuxi H3 fix, smart launcher filter.
 set -Eeuo pipefail
 
 # 1. Generate dynamic display outputs.toml for Umbriel (wait briefly for live compositor outputs)
@@ -17,17 +18,22 @@ if command -v umbriel >/dev/null 2>&1 && [[ -n "${UMBRIEL_SOCKET:-}" ]]; then
   sleep 0.3
 fi
 
-# 2. Apply GSettings dark mode (requires D-Bus user session)
+# 2. Apply GSettings dark mode & font/theme alignment (requires D-Bus user session)
 if command -v gsettings >/dev/null 2>&1; then
   gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark' >/dev/null 2>&1 || true
   gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' >/dev/null 2>&1 || true
 fi
 
-# 3. Apply Project Nox Obsidian Purple identity, lockscreen widgets, animated mpvpaper & templates once
+# 3. Sync smart Pollen launcher visibility rules & hidden-app search index early (non-destructive)
+if [[ -x /usr/local/libexec/nox/nox-launcher-filter ]]; then
+  /usr/local/libexec/nox/nox-launcher-filter sync >/dev/null 2>&1 || true
+fi
+
+# 4. Apply Project Nox Obsidian Purple identity, animated mpvpaper assignments & templates once
 #    and auto-refresh connector layout if physical monitor ports changed (e.g. DP-2 -> DP-1).
 NOX_STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}"
-NOX_INIT_MARKER="${NOX_STATE_DIR}/noctalia/.nox-obsidian-init-v2"
-MPV_ASSIGN_FILE="${NOX_STATE_DIR}/noctalia/mpvpaper/assignments.json"
+NOX_INIT_MARKER="${NOX_STATE_DIR}/pollen/.nox-obsidian-init-v1"
+MPV_ASSIGN_FILE="${NOX_STATE_DIR}/pollen/mpvpaper/assignments.json"
 
 nox_mpv_layout_stale() {
   [[ -f "$MPV_ASSIGN_FILE" ]] || return 0
@@ -40,7 +46,6 @@ outs = json.loads(res.stdout) if res.returncode == 0 and res.stdout.strip() else
 names = {str(o.get("name", "")) for o in outs if o.get("name")}
 if not names:
     sys.exit(0)
-# Stale if current keys omit an active output or hold an absent concrete connector
 if any(k != "*" and k not in names for k in cur) or not names.issubset(set(cur)):
     sys.exit(1)
 sys.exit(0)
@@ -49,32 +54,32 @@ PY
 
 if [[ ! -f "$NOX_INIT_MARKER" ]]; then
   mkdir -p "$(dirname "$NOX_INIT_MARKER")"
-  /usr/local/libexec/nox/nox-noctalia-layout >/dev/null 2>&1 || true
+  /usr/local/libexec/nox/nox-pollen-layout >/dev/null 2>&1 || true
 
-  if command -v noctalia >/dev/null 2>&1; then
+  if command -v pollen-msg >/dev/null 2>&1; then
     for _ in $(seq 1 40); do
-      if noctalia msg wallpaper-get >/dev/null 2>&1; then
+      if pollen-msg status >/dev/null 2>&1; then
         break
       fi
       sleep 0.5
     done
     if [[ -f /usr/share/nox-archinstall/wallpapers/obsidian-purple.png ]]; then
-      noctalia msg wallpaper-set /usr/share/nox-archinstall/wallpapers/obsidian-purple.png >/dev/null 2>&1 || true
+      pollen-msg wallpaper-set /usr/share/nox-archinstall/wallpapers/obsidian-purple.png >/dev/null 2>&1 || true
     fi
-    noctalia msg templates-apply >/dev/null 2>&1 || true
-    noctalia msg config-reload >/dev/null 2>&1 || true
-    noctalia msg plugin noctalia/mpvpaper:service all reapply >/dev/null 2>&1 || true
+    pollen-msg templates-apply >/dev/null 2>&1 || true
+    pollen-msg config-reload >/dev/null 2>&1 || true
+    pollen-msg plugin-dispatch nox/mpvpaper:service all reapply >/dev/null 2>&1 || true
   fi
   touch "$NOX_INIT_MARKER"
 elif nox_mpv_layout_stale; then
-  /usr/local/libexec/nox/nox-noctalia-layout >/dev/null 2>&1 || true
-  if command -v noctalia >/dev/null 2>&1; then
-    noctalia msg config-reload >/dev/null 2>&1 || true
-    noctalia msg plugin noctalia/mpvpaper:service all reapply >/dev/null 2>&1 || true
+  /usr/local/libexec/nox/nox-pollen-layout >/dev/null 2>&1 || true
+  if command -v pollen-msg >/dev/null 2>&1; then
+    pollen-msg config-reload >/dev/null 2>&1 || true
+    pollen-msg plugin-dispatch nox/mpvpaper:service all reapply >/dev/null 2>&1 || true
   fi
 fi
 
-# 4. Harmonize Firefox Pure toolbar/tabs (userChrome/userContent) for all profiles
+# 5. Harmonize Firefox Pure toolbar/tabs (userChrome/userContent) for all profiles
 if [[ -f /usr/share/nox-archinstall/firefox/userChrome.css ]]; then
   FF_DIR="$HOME/.mozilla/firefox"
   if [[ ! -f "${FF_DIR}/profiles.ini" ]] && command -v firefox >/dev/null 2>&1; then
@@ -98,7 +103,7 @@ if [[ -f /usr/share/nox-archinstall/firefox/userChrome.css ]]; then
   fi
 fi
 
-# 5. Ensure Luciole (directories) and Firefox Pure (HTTP/HTTPS/HTML) are XDG defaults
+# 6. Ensure Luciole (directories) and Firefox Pure (HTTP/HTTPS/HTML) are XDG defaults
 if command -v xdg-mime >/dev/null 2>&1; then
   if [[ -f /usr/share/applications/dev.noctalia.luciole.desktop ]]; then
     xdg-mime default dev.noctalia.luciole.desktop inode/directory >/dev/null 2>&1 || true
@@ -117,10 +122,7 @@ if command -v xdg-settings >/dev/null 2>&1 && [[ -f /usr/share/applications/fire
   xdg-settings set default-web-browser firefox.desktop >/dev/null 2>&1 || true
 fi
 
-# 6. Dynamic Fuxi H3 fix (skips cleanly if headset absent)
-/usr/local/libexec/nox/nox-fuxi-h3-fix >/dev/null 2>&1 || true
-
-# 7. Sync smart Noctalia launcher visibility rules (non-destructive)
-if [[ -x /usr/local/libexec/nox/nox-launcher-filter ]]; then
-  /usr/local/libexec/nox/nox-launcher-filter sync >/dev/null 2>&1 || true
+# 7. Dynamic Fuxi H3 fix (skips cleanly if headset absent)
+if [[ -x /usr/local/libexec/nox/nox-fuxi-h3-fix ]]; then
+  /usr/local/libexec/nox/nox-fuxi-h3-fix >/dev/null 2>&1 || true
 fi

@@ -1,23 +1,38 @@
 #!/usr/bin/env python3
-"""Intelligent, non-destructive XDG launcher filter for Noctalia Shell.
+"""Dynamic, non-destructive XDG launcher visibility filter & search index builder for Pollen Desktop.
 
-Hides technical consoles, SDK helpers, console duplicates, exported Waydroid Android
-apps (keeping main Waydroid.desktop visible), and individual Steam game shortcuts
-(keeping Steam visible), while preserving normal desktop apps and user overrides.
+Keeps initial launcher view focused on conventional user apps (Firefox, Kitty, Luciole,
+Steam, Epic Games Launcher, Waydroid, Discord, Fluxer, Proton VPN, ProtonPlus, ProtonUp-Qt,
+Twintail Launcher, Code OSS, OBS Studio, Komikku, and future conventional apps), while hiding
+games from Steam/Lutris/Heroic/Bottles, Waydroid exported Android apps, OpenJDK/Java tools,
+Android SDK/Kotlin/Gradle helpers, Qt dev/inspector utilities, ZAP, Obsidian (user preference),
+console duplicates, and secondary technical tools.
+
+Every entry hidden by this filter is indexed atomically into:
+  $XDG_CACHE_HOME/nox/launcher-hidden.json
+  $XDG_CACHE_HOME/nox/launcher-hidden.tsv
+so the native Pollen Luau plugin `nox/launcher-hidden` serves them instantaneously in global
+un-prefixed search (and under /tools) with real icons, badges, localized names, and safe launch.
+Never modifies /usr/share/applications and never exposes upstream system NoDisplay=true apps.
 """
 
 from __future__ import annotations
 
 import argparse
 import fcntl
+import json
 import os
 import re
+import shlex
 import sys
 import tomllib
 from pathlib import Path
+from typing import Any
 
 MANAGED_MARKER = "# Managed-by: nox-launcher-filter"
 MANAGED_KEY = "X-Nox-Managed-Hidden"
+
+FIELD_CODE_RE = re.compile(r"%[fFuUdDnNickvm]")
 
 DEFAULT_SYSTEM_DIRS = (
     Path("/usr/share/applications"),
@@ -31,12 +46,19 @@ def default_source_dirs() -> tuple[Path, ...]:
     user_flatpak = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "flatpak/exports/share/applications"
     return (*DEFAULT_SYSTEM_DIRS, user_flatpak)
 
-# Conventional desktop apps and graphical hardware utilities that stay visible in initial view
+
+def default_cache_dir() -> Path:
+    return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "nox"
+
+
+# Conventional primary desktop launchers that stay visible in the initial view.
+# This is NOT an allowlist — unknown future conventional apps stay visible automatically.
 PROTECTED_VISIBLE_IDS = {
     "Waydroid.desktop",
     "steam.desktop",
     "steam-native.desktop",
     "com.vysp3r.ProtonPlus.desktop",
+    "net.davidotek.pupgui2.desktop",
     "firefox.desktop",
     "chromium.desktop",
     "code-oss.desktop",
@@ -45,27 +67,38 @@ PROTECTED_VISIBLE_IDS = {
     "dev.noctalia.luciole.desktop",
     "org.openrgb.OpenRGB.desktop",
     "com.obsproject.Studio.desktop",
-    "obsidian.desktop",
     "epic-games-launcher.desktop",
+    "twintaillauncher.desktop",
+    "proton.vpn.app.gtk.desktop",
     "scrcpy.desktop",
     "virt-manager.desktop",
     "discord.desktop",
     "discord-ptb.desktop",
     "fluxer.desktop",
+    "app.fluxer.FluxerDesktop.desktop",
     "app.openmouse.desktop.desktop",
     "f75-studio.desktop",
+    "net.lutris.Lutris.desktop",
+    "com.heroicgameslauncher.hgl.desktop",
+    "com.usebottles.bottles.desktop",
+    "info.febvre.Komikku.desktop",
 }
 
-# Technical / SDK / console-helper desktop IDs that stay hidden from initial view
-# while remaining searchable in global search via nox-system-tools-list.
+# Technical / secondary / personal-hidden desktop IDs hidden from the initial view
+# while staying immediately searchable and launchable via nox/launcher-hidden.
 KNOWN_TECHNICAL_IDS = {
+    "dev.noctalia.Pollen.Settings.desktop",
+    "dev.noctalia.Pollen.Calculator.desktop",
     "dev.noctalia.Noctalia.desktop",
     "dev.noctalia.Noctalia.Annotator.desktop",
+    "obsidian.desktop",
     "nwg-look.desktop",
     "qt5ct.desktop",
     "qt6ct.desktop",
     "qv4l2.desktop",
     "qvidcap.desktop",
+    "qv4l2-qt6.desktop",
+    "qvidcap-qt6.desktop",
     "lstopo.desktop",
     "mpv.desktop",
     "limine-snapper-restore.desktop",
@@ -81,32 +114,81 @@ KNOWN_TECHNICAL_IDS = {
     "bvnc.desktop",
     "cmake-gui.desktop",
     "assistant.desktop",
+    "assistant6.desktop",
+    "assistant-qt5.desktop",
+    "assistant-qt6.desktop",
     "designer.desktop",
+    "designer6.desktop",
+    "designer-qt5.desktop",
+    "designer-qt6.desktop",
     "linguist.desktop",
+    "linguist6.desktop",
+    "linguist-qt5.desktop",
+    "linguist-qt6.desktop",
     "qdbusviewer.desktop",
+    "qdbusviewer6.desktop",
+    "qdbusviewer-qt5.desktop",
+    "qdbusviewer-qt6.desktop",
+    "vkcube.desktop",
+    "vkcubepp.desktop",
+    "vkcube-wayland.desktop",
     "xterm.desktop",
     "uxterm.desktop",
-    "qv4l2-qt6.desktop",
 }
 
 JAVA_TOOL_ID_RE = re.compile(
-    r"^(?:jconsole|jshell|policytool|jvisualvm|jmc|javaws)(?:-.*)?\.desktop$",
+    r"^(?:jconsole|jshell|policytool|jvisualvm|jmc|javaws)(?:[-_].*)?\.desktop$",
     re.IGNORECASE,
 )
 JAVA_TOOL_EXEC_RE = re.compile(
     r"(?:^|[\s/\"'])(?:jconsole|jshell|policytool|jvisualvm|jmc|javaws)(?:\s|$|[\"'])"
 )
 SDK_DEV_TOOL_ID_RE = re.compile(
-    r"^(?:android-sdk.*|sdkmanager|avdmanager|uiautomatorviewer|kotlinc?.*|gradle.*)\.desktop$",
+    r"^(?:android-sdk.*|sdkmanager|avdmanager|uiautomatorviewer|kotlinc?(?:[-_].*)?|gradle(?:[-_].*)?)\.desktop$",
     re.IGNORECASE,
 )
 SDK_DEV_TOOL_EXEC_RE = re.compile(
-    r"(?:^|[\s/\"'])(?:sdkmanager|avdmanager|uiautomatorviewer|monitor|ddms|kotlinc?)(?:\s|$|[\"'])"
+    r"(?:^|[\s/\"'])(?:sdkmanager|avdmanager|uiautomatorviewer|ddms|kotlinc?)(?:\s|$|[\"'])"
+)
+QT_DEV_TOOL_ID_RE = re.compile(
+    r"^(?:assistant|designer|linguist|qdbusviewer|qt[56]ct|qv4l2|qvidcap)(?:[-_]?(?:qt)?[56])?\.desktop$",
+    re.IGNORECASE,
+)
+QT_DEV_TOOL_EXEC_RE = re.compile(
+    r"(?:^|[\s/\"'])(?:assistant[56]?|designer[56]?|linguist[56]?|qdbusviewer[56]?|qt[56]ct|qv4l2|qvidcap)(?:\s|$|[\"'])"
+)
+EXTERNAL_GAME_EXEC_RE = re.compile(
+    r"(?:steam://rungameid/|lutris:rungame(?:id)?/|heroic://|bottles-cli\s+run|com\.heroicgameslauncher\.hgl.*--no-gui|net\.lutris\.Lutris\s+lutris:)",
+    re.IGNORECASE,
 )
 
-DEFAULT_POLICY_TEMPLATE = """# Project Nox — Politica de visibilidade do launcher Noctalia
-# Adicione nomes de arquivos .desktop (ex: "btop.desktop", "Undertale.desktop")
-# em 'allow' para manter visivel na busca/lista normal, ou em 'deny' para ocultar.
+CONCISE_SUBTITLES = {
+    "btop.desktop": "System resource monitor",
+    "dev.noctalia.Pollen.Settings.desktop": "Pollen desktop settings",
+    "dev.noctalia.Pollen.Calculator.desktop": "Pollen calculator",
+    "dev.noctalia.Noctalia.desktop": "Desktop shell settings",
+    "limine-snapper-restore.desktop": "Restore Btrfs snapshot",
+    "nwg-look.desktop": "GTK3 appearance editor",
+    "obsidian.desktop": "Markdown knowledge base",
+    "org.pulseaudio.pavucontrol.desktop": "Audio volume mixer",
+    "qt5ct.desktop": "Qt5 configuration utility",
+    "qt6ct.desktop": "Qt6 configuration utility",
+    "qv4l2.desktop": "Video4Linux test utility",
+    "qvidcap.desktop": "Video4Linux capture viewer",
+    "assistant.desktop": "Qt documentation browser",
+    "designer.desktop": "Qt UI designer",
+    "linguist.desktop": "Qt translation tool",
+    "qdbusviewer.desktop": "Qt D-Bus inspector",
+    "uad-ng.desktop": "Universal Android Debloater",
+    "vkcube.desktop": "Vulkan cube demo",
+    "vkcubepp.desktop": "Vulkan cube demo",
+    "vkcube-wayland.desktop": "Vulkan cube demo",
+    "zaproxy.desktop": "OWASP ZAP security scanner",
+}
+
+DEFAULT_POLICY_TEMPLATE = """# Project Nox — Politica de visibilidade do launcher Pollen
+# Adicione nomes de arquivos .desktop (ex: "btop.desktop", "obsidian.desktop", "Hollow Knight.desktop")
+# em 'allow' para manter visivel na tela inicial do launcher, ou em 'deny' para ocultar.
 [launcher]
 allow = []
 deny = []
@@ -119,6 +201,7 @@ def parse_desktop_entry(path: Path) -> tuple[dict[str, str], str]:
     except OSError:
         return {}, ""
     data: dict[str, str] = {}
+    localized_names: list[str] = []
     in_main = False
     for raw in raw_text.splitlines():
         line = raw.strip()
@@ -132,8 +215,15 @@ def parse_desktop_entry(path: Path) -> tuple[dict[str, str], str]:
         if in_main and "=" in line:
             k, v = line.split("=", 1)
             key = k.strip()
-            if "[" not in key and key not in data:
-                data[key] = v.strip()
+            val = v.strip()
+            if "[" in key and key.endswith("]"):
+                base_key = key.split("[", 1)[0]
+                if base_key == "Name" and val and val not in localized_names:
+                    localized_names.append(val)
+            elif key not in data:
+                data[key] = val
+    if localized_names:
+        data["_LocalizedNames"] = ";".join(localized_names)
     return data, raw_text
 
 
@@ -197,9 +287,9 @@ def classify_desktop_entry(
     ):
         return True, "waydroid-android-app"
 
-    # 2. Individual Steam game shortcuts (keep main steam.desktop visible)
-    if "steam://rungameid/" in exec_cmd or comment == "Play this game on Steam":
-        return True, "steam-game-shortcut"
+    # 2. Individual games exported by Steam, Lutris, Heroic, Bottles
+    if EXTERNAL_GAME_EXEC_RE.search(exec_cmd) or comment == "Play this game on Steam":
+        return True, "game-shortcut"
 
     # 3. Java/OpenJDK internal consoles, shells, and utilities
     if (
@@ -209,7 +299,7 @@ def classify_desktop_entry(
     ):
         return True, "java-console-tool"
 
-    # 4. Android SDK / Kotlin / build helper technical desktop entries
+    # 4. Android SDK / Kotlin / Gradle helper technical desktop entries
     if (
         SDK_DEV_TOOL_ID_RE.match(desktop_id)
         or SDK_DEV_TOOL_EXEC_RE.search(exec_cmd)
@@ -217,7 +307,11 @@ def classify_desktop_entry(
     ):
         return True, "sdk-dev-tool"
 
-    # 5. Console twin of a GUI application (e.g. scrcpy-console.desktop when scrcpy.desktop exists)
+    # 5. Qt developer/inspector utilities (does NOT hide conventional Qt apps like ProtonUp-Qt)
+    if QT_DEV_TOOL_ID_RE.match(desktop_id) or QT_DEV_TOOL_EXEC_RE.search(exec_cmd):
+        return True, "qt-dev-tool"
+
+    # 6. Console twin of a GUI application (e.g. scrcpy-console.desktop when scrcpy.desktop exists)
     if desktop_id.endswith("-console.desktop"):
         twin = desktop_id[: -len("-console.desktop")] + ".desktop"
         if twin in all_ids:
@@ -225,11 +319,83 @@ def classify_desktop_entry(
     if terminal and "(console)" in name.lower():
         return True, "console-duplicate"
 
-    # 6. Explicitly identified technical/SDK/admin tools
+    # 7. Explicitly identified technical/SDK/admin/personal-hidden entries
     if desktop_id in KNOWN_TECHNICAL_IDS:
         return True, "technical-tool"
 
     return False, "conventional-app"
+
+
+def categorize_hidden(desktop_id: str, data: dict[str, str]) -> tuple[str, str, str]:
+    """Return (kind_key, badge_label, subtitle) for a hidden entry."""
+    exec_cmd = data.get("Exec", "")
+    name = data.get("Name", "")
+    cats = data.get("Categories", "")
+    comment = data.get("Comment", "")
+    generic = data.get("GenericName", "")
+
+    if desktop_id in CONCISE_SUBTITLES:
+        kind = "qt" if ("qt" in desktop_id.lower() or desktop_id in {"assistant.desktop", "designer.desktop", "linguist.desktop", "qdbusviewer.desktop"}) else "tool"
+        badge = "Qt" if kind == "qt" else "Tool"
+        return kind, badge, CONCISE_SUBTITLES[desktop_id]
+    if desktop_id.startswith("waydroid.") and ("X-WayDroid-App" in cats or "waydroid app launch" in exec_cmd):
+        return "android", "Android", "Waydroid Android App"
+    if "steam://rungameid/" in exec_cmd or comment == "Play this game on Steam":
+        return "steam", "Steam", "Steam Game"
+    if EXTERNAL_GAME_EXEC_RE.search(exec_cmd):
+        return "game", "Game", "Game Shortcut"
+    if JAVA_TOOL_ID_RE.match(desktop_id) or JAVA_TOOL_EXEC_RE.search(exec_cmd) or "openjdk" in f"{desktop_id} {name}".lower():
+        return "java", "Java", "Java / OpenJDK Tool"
+    if QT_DEV_TOOL_ID_RE.match(desktop_id) or QT_DEV_TOOL_EXEC_RE.search(exec_cmd):
+        return "qt", "Qt", generic or comment or "Qt Utility"
+    if SDK_DEV_TOOL_ID_RE.match(desktop_id) or SDK_DEV_TOOL_EXEC_RE.search(exec_cmd) or re.search(r"(?:android-sdk|kotlin|gradle)", f"{desktop_id} {name} {exec_cmd}", re.I):
+        return "sdk", "SDK", f"SDK / Dev Tool — {comment or generic or 'SDK utility'}"
+    if desktop_id.endswith("-console.desktop") or "(console)" in name.lower():
+        return "console", "Console", "Console Utility"
+    return "tool", "Tool", generic or comment or "Technical Tool"
+
+
+def build_exec_argv(desktop_id: str, entry: dict[str, str]) -> list[str]:
+    if desktop_id == "dev.noctalia.Pollen.Settings.desktop":
+        return ["pollen-settings"]
+    if desktop_id == "dev.noctalia.Noctalia.desktop":
+        return ["pollen-msg", "settings-open"]
+
+    raw_exec = entry.get("Exec", "").strip()
+    if not raw_exec:
+        return []
+
+    try:
+        tokens = shlex.split(raw_exec)
+    except ValueError:
+        return []
+    cleaned: list[str] = []
+    for tok in tokens:
+        t = FIELD_CODE_RE.sub("", tok).strip()
+        if t:
+            cleaned.append(t)
+    if not cleaned:
+        return []
+
+    if entry.get("Terminal", "").lower() == "true":
+        return ["kitty", "-e", *cleaned]
+    return cleaned
+
+
+def _disambiguate_label(
+    base_name: str,
+    badge: str,
+    desktop_id: str,
+    visible_names: set[str],
+    used_labels: set[str],
+) -> str:
+    candidate = base_name
+    if candidate.lower() in visible_names or candidate.lower() in used_labels:
+        candidate = f"{base_name} ({badge})"
+    if candidate.lower() in used_labels:
+        candidate = f"{base_name} [{desktop_id[:-8]}]"
+    used_labels.add(candidate.lower())
+    return candidate
 
 
 def _atomic_write_text(path: Path, content: str) -> bool:
@@ -307,20 +473,7 @@ def _rewrite_desktop_entry_visibility(raw_text: str, hide: bool) -> str:
     return "\n".join(out) + "\n"
 
 
-def sync_launcher_entries(
-    user_dir: Path,
-    sys_dirs: tuple[Path, ...] | None = None,
-    policy_path: Path | None = None,
-    dry_run: bool = False,
-) -> dict[str, list[str]]:
-    if sys_dirs is None:
-        sys_dirs = default_source_dirs()
-    allow: set[str] = set()
-    deny: set[str] = set()
-    if policy_path is not None:
-        ensure_policy_template(policy_path, dry_run=dry_run)
-        allow, deny = load_policy(policy_path)
-
+def _load_desktop_maps(user_dir: Path, sys_dirs: tuple[Path, ...]) -> tuple[dict[str, tuple[Path, dict[str, str], str]], dict[str, tuple[Path, dict[str, str], str]]]:
     sys_entries: dict[str, tuple[Path, dict[str, str], str]] = {}
     for sdir in sys_dirs:
         if not sdir.is_dir():
@@ -335,7 +488,131 @@ def sync_launcher_entries(
         for uf in sorted(user_dir.glob("*.desktop")):
             udata, uraw = parse_desktop_entry(uf)
             user_entries[uf.name] = (uf, udata, uraw)
+    return sys_entries, user_entries
 
+
+def build_hidden_index(user_dir: Path, sys_dirs: tuple[Path, ...]) -> list[dict[str, Any]]:
+    sys_entries, user_entries = _load_desktop_maps(user_dir, sys_dirs)
+
+    visible_ids: set[str] = set()
+    visible_names: set[str] = set()
+    for did, (_sf, sdata, _sraw) in sys_entries.items():
+        ut = user_entries.get(did)
+        eff = ut[1] if (ut and "Exec" in ut[1]) else sdata
+        nd = (ut[1].get("NoDisplay") if ut and "NoDisplay" in ut[1] else sdata.get("NoDisplay", "")).lower()
+        hid = (ut[1].get("Hidden") if ut and "Hidden" in ut[1] else sdata.get("Hidden", "")).lower()
+        if nd != "true" and hid != "true" and eff.get("Exec"):
+            visible_ids.add(did)
+            if eff.get("Name"):
+                visible_names.add(eff["Name"].strip().lower())
+
+    for did, (_uf, udata, _uraw) in user_entries.items():
+        if did in sys_entries:
+            continue
+        if udata.get("NoDisplay", "").lower() != "true" and udata.get("Hidden", "").lower() != "true" and udata.get("Exec"):
+            visible_ids.add(did)
+            if udata.get("Name"):
+                visible_names.add(udata["Name"].strip().lower())
+
+    raw_items: list[tuple[str, str, dict[str, str]]] = []
+    for did in sorted(user_entries):
+        if did in visible_ids:
+            continue
+        _uf, udata, uraw = user_entries[did]
+        if udata.get("NoDisplay", "").lower() != "true" or udata.get("Hidden", "").lower() == "true":
+            continue
+        managed = is_managed_file(uraw, udata)
+        st = sys_entries.get(did)
+        if st is not None:
+            sdata = st[1]
+            # Never expose upstream system NoDisplay=true entries unless Nox explicitly manages them
+            if sdata.get("NoDisplay", "").lower() == "true" and not managed:
+                continue
+            eff = dict(sdata)
+            if "Exec" in udata:
+                eff.update({k: v for k, v in udata.items() if k not in ("NoDisplay", MANAGED_KEY)})
+        else:
+            if not managed:
+                continue
+            eff = udata
+
+        if not eff.get("Exec"):
+            continue
+        base_name = (eff.get("Name") or did[:-8]).strip()
+        raw_items.append((did, base_name, eff))
+
+    raw_items.sort(key=lambda item: (item[1].lower(), item[0].lower()))
+    used_labels: set[str] = set()
+    items: list[dict[str, Any]] = []
+    for did, base_name, eff in raw_items:
+        kind, badge, subtitle = categorize_hidden(did, eff)
+        title = _disambiguate_label(base_name, badge, did, visible_names, used_labels)
+        argv = build_exec_argv(did, eff)
+        if not argv:
+            continue
+        loc_names = [x for x in eff.get("_LocalizedNames", "").split(";") if x]
+        kw = [x.strip() for x in eff.get("Keywords", "").split(";") if x.strip()]
+        cats = [x.strip() for x in eff.get("Categories", "").split(";") if x.strip()]
+        search_terms = " ".join([
+            title,
+            base_name,
+            " ".join(loc_names),
+            subtitle,
+            badge,
+            did[:-8],
+            eff.get("GenericName", ""),
+            " ".join(kw),
+            " ".join(cats),
+        ])
+        items.append(
+            {
+                "desktop_id": did,
+                "title": title,
+                "subtitle": subtitle,
+                "badge": badge,
+                "kind": kind,
+                "icon": eff.get("Icon", ""),
+                "keywords": kw,
+                "localized_names": loc_names,
+                "search_text": search_terms.lower(),
+                "argv": argv,
+                "working_dir": eff.get("Path", "").strip(),
+                "terminal": eff.get("Terminal", "").lower() == "true",
+            }
+        )
+    return items
+
+
+def write_hidden_cache(items: list[dict[str, Any]], cache_dir: Path, dry_run: bool = False) -> None:
+    if dry_run:
+        return
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    json_payload = json.dumps({"version": 1, "items": items}, ensure_ascii=False, indent=2) + "\n"
+    _atomic_write_text(cache_dir / "launcher-hidden.json", json_payload)
+    tsv_lines = []
+    for it in items:
+        t = str(it["title"]).replace("\t", " ").replace("\n", " ").strip()
+        s = str(it["subtitle"]).replace("\t", " ").replace("\n", " ").strip()
+        tsv_lines.append(f"{t}\t{s}")
+    _atomic_write_text(cache_dir / "launcher-hidden.tsv", ("\n".join(tsv_lines) + "\n") if tsv_lines else "")
+
+
+def sync_launcher_entries(
+    user_dir: Path,
+    sys_dirs: tuple[Path, ...] | None = None,
+    policy_path: Path | None = None,
+    cache_dir: Path | None = None,
+    dry_run: bool = False,
+) -> dict[str, list[str]]:
+    if sys_dirs is None:
+        sys_dirs = default_source_dirs()
+    allow: set[str] = set()
+    deny: set[str] = set()
+    if policy_path is not None:
+        ensure_policy_template(policy_path, dry_run=dry_run)
+        allow, deny = load_policy(policy_path)
+
+    sys_entries, user_entries = _load_desktop_maps(user_dir, sys_dirs)
     all_ids = set(sys_entries) | set(user_entries)
     report: dict[str, list[str]] = {"hidden": [], "restored": [], "unchanged": [], "skipped": []}
 
@@ -347,7 +624,6 @@ def sync_launcher_entries(
         user_tup = user_entries.get(desktop_id)
         if user_tup is not None:
             uf, udata, uraw = user_tup
-            # Respect manual user override (e.g. NoDisplay=false without Nox marker)
             if not is_managed_file(uraw, udata):
                 if udata.get("NoDisplay", "").lower() == "false" and desktop_id not in deny:
                     report["skipped"].append(desktop_id)
@@ -382,14 +658,13 @@ def sync_launcher_entries(
                 _atomic_write_text(user_dir / desktop_id, target_txt)
             report["hidden"].append(desktop_id)
 
-    # 2. Process user-native entries (Steam games, Waydroid apps, AppImages, custom shortcuts)
+    # 2. Process user-native entries (Steam/Lutris/Heroic games, Waydroid apps, AppImages, custom shortcuts)
     for desktop_id, (uf, udata, uraw) in sorted(user_entries.items()):
         if desktop_id in sys_entries:
             continue
         if not udata:
             continue
         managed = is_managed_file(uraw, udata)
-        # Respect manual user override unless explicitly in deny
         if not managed and udata.get("NoDisplay", "").lower() == "false" and desktop_id not in deny:
             report["skipped"].append(desktop_id)
             continue
@@ -408,6 +683,22 @@ def sync_launcher_entries(
                 changed = (uraw != new_txt) if dry_run else _atomic_write_text(uf, new_txt)
                 report["restored" if changed else "unchanged"].append(desktop_id)
 
+    # 3. Clean stale Nox-managed overlays whose upstream system .desktop was removed
+    if user_dir.is_dir():
+        for uf in sorted(user_dir.glob("*.desktop")):
+            if uf.name in sys_entries:
+                continue
+            udata, uraw = parse_desktop_entry(uf)
+            if is_managed_file(uraw, udata) and "Exec" not in udata:
+                if not dry_run:
+                    uf.unlink(missing_ok=True)
+                report["restored"].append(uf.name)
+
+    # 4. Rebuild instant search cache for nox/launcher-hidden
+    if cache_dir is not None:
+        items = build_hidden_index(user_dir, sys_dirs)
+        write_hidden_cache(items, cache_dir, dry_run=dry_run)
+
     return report
 
 
@@ -424,7 +715,7 @@ def _update_policy_list(policy_path: Path, desktop_id: str, action: str) -> None
     allow_s = ", ".join(f'"{x}"' for x in sorted(allow))
     deny_s = ", ".join(f'"{x}"' for x in sorted(deny))
     content = (
-        "# Project Nox — Politica de visibilidade do launcher Noctalia\n"
+        "# Project Nox — Politica de visibilidade do launcher Pollen\n"
         "[launcher]\n"
         f"allow = [{allow_s}]\n"
         f"deny = [{deny_s}]\n"
@@ -433,7 +724,7 @@ def _update_policy_list(policy_path: Path, desktop_id: str, action: str) -> None
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Smart XDG launcher visibility filter for Noctalia.")
+    parser = argparse.ArgumentParser(description="Smart XDG launcher visibility filter & index builder for Pollen.")
     parser.add_argument("action", nargs="?", default="sync", choices=("sync", "allow", "hide", "status"))
     parser.add_argument("target", nargs="?", default=None, help="Desktop ID for allow/hide")
     parser.add_argument(
@@ -447,10 +738,16 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "nox/launcher-policy.toml",
     )
+    parser.add_argument(
+        "--cache-dir",
+        type=Path,
+        default=None,
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
     sys_dirs = tuple(args.sys_dir) if args.sys_dir else default_source_dirs()
+    cache_dir = args.cache_dir if args.cache_dir is not None else default_cache_dir()
 
     lock_dir = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
     lock_dir.mkdir(parents=True, exist_ok=True)
@@ -463,11 +760,29 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"ERRO: informe o arquivo .desktop para '{args.action}'.", file=sys.stderr)
                 return 2
             _update_policy_list(args.policy, args.target, args.action)
-            rep = sync_launcher_entries(args.user_dir, sys_dirs=sys_dirs, policy_path=args.policy, dry_run=args.dry_run)
+            rep = sync_launcher_entries(
+                args.user_dir,
+                sys_dirs=sys_dirs,
+                policy_path=args.policy,
+                cache_dir=cache_dir,
+                dry_run=args.dry_run,
+            )
         elif args.action == "status":
-            rep = sync_launcher_entries(args.user_dir, sys_dirs=sys_dirs, policy_path=args.policy, dry_run=True)
+            rep = sync_launcher_entries(
+                args.user_dir,
+                sys_dirs=sys_dirs,
+                policy_path=args.policy,
+                cache_dir=cache_dir,
+                dry_run=True,
+            )
         else:
-            rep = sync_launcher_entries(args.user_dir, sys_dirs=sys_dirs, policy_path=args.policy, dry_run=args.dry_run)
+            rep = sync_launcher_entries(
+                args.user_dir,
+                sys_dirs=sys_dirs,
+                policy_path=args.policy,
+                cache_dir=cache_dir,
+                dry_run=args.dry_run,
+            )
     finally:
         try:
             fcntl.flock(fd, fcntl.LOCK_UN)

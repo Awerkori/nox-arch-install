@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "base": "ObsidianPurple",
   "dark": {
     "source_color": "#7c3aed",
@@ -46,8 +46,6 @@
     "outline": "#8b74b8",
     "outline_variant": "#3b285c",
     "shadow": "#000000",
-    "hover": "#6b21a8",
-    "on_hover": "#faf5ff",
     "scrim": "#040208",
     "inverse_surface": "#f5f2ff",
     "inverse_on_surface": "#120a1f",
@@ -166,8 +164,6 @@
     "outline": "#7b68a0",
     "outline_variant": "#cbbce6",
     "shadow": "#000000",
-    "hover": "#581c87",
-    "on_hover": "#ffffff",
     "scrim": "#000000",
     "inverse_surface": "#1b122c",
     "inverse_on_surface": "#f5f2ff",

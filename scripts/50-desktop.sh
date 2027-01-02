@@ -1,18 +1,28 @@
 #!/usr/bin/env bash
-# Stage 50: Umbriel, Noctalia Shell, Noctalia Greeter, Kitty, Bash, Mesa/RADV, Noto fonts, Luciole.
+# Stage 50: Pollen Desktop (Umbriel + Luciole + Portal + Greeter + Login + Settings), Kitty, Mesa/RADV, Firefox Pure, ProtonPlus.
 set -Eeuo pipefail
 source "${NOX_ROOT}/scripts/lib/common.sh"
 source "${NOX_ROOT}/scripts/lib/aur.sh"
 
+NOX_POLLEN_DEFAULT_COMMIT="88110a43c013b7ecfbd0af9b19cd27378c9fb0e4"
+NOX_POLLEN_HOMOLOGATED_VERSION="1.3.1.r1139.g88110a43c-1"
+
 nox_assert_target_context
 if $NOX_DRY_RUN; then
-  nox_info "[DRY-RUN] 50-desktop: instalaria Umbriel, Noctalia, Greeter, Kitty, Mesa, fontes e Luciole."
+  nox_info "[DRY-RUN] 50-desktop: instalaria Pollen Desktop (pollen-git), Kitty, Mesa, fontes, Firefox Pure e ProtonPlus."
   exit 0
 fi
 
 nox_wait_pacman_lock
 
-# Ensure forbidden environments are never requested
+# Remove legacy standalone stack if somehow pre-installed so pollen-git installs cleanly with zero conflicts
+for legacy_pkg in noctalia noctalia-greeter greetd polkit-gnome umbriel luciole-git xdg-desktop-portal-umbriel nwg-look; do
+  if pacman -Qq "$legacy_pkg" >/dev/null 2>&1; then
+    nox_warn "Removendo pacote legado conflitante/substituido pelo Pollen: ${legacy_pkg}"
+    pacman -Rdd --noconfirm "$legacy_pkg" || true
+  fi
+done
+
 PKGS=(
   # Graphics & Mesa/RADV/Vulkan/VA-API (64 + 32-bit) & XWayland (+ Vulkan/GL diagnostics)
   mesa
@@ -28,17 +38,22 @@ PKGS=(
   libva
   lib32-libva
   xorg-xwayland
-  # Umbriel + Portals + Polkit + DBus
-  umbriel
+  # Portals, polkit, accounts & Pollen optional runtime helpers
   xdg-desktop-portal
-  xdg-desktop-portal-umbriel
   xdg-desktop-portal-gtk
+  xdg-terminal-exec
   polkit
-  polkit-gnome
-  # Noctalia Shell + Greeter + Terminal + Fonts + File helpers + Video wallpaper
-  noctalia
-  noctalia-greeter
-  greetd
+  accountsservice
+  gvfs
+  libheif
+  ffmpeg
+  ffmpegthumbnailer
+  poppler
+  bat
+  bubblewrap
+  7zip
+  glib-networking
+  # Terminal, shell, video wallpaper & utilities
   mpvpaper
   socat
   kitty
@@ -46,16 +61,9 @@ PKGS=(
   bash-completion
   xdg-utils
   xdg-user-dirs
-  gvfs
-  ffmpegthumbnailer
-  poppler
-  7zip
-  # Dark mode & theming tools
+  # Dark mode & theming base
   adw-gtk-theme
   gnome-themes-extra
-  nwg-look
-  qt5ct
-  qt6ct
   # Fonts (Latin, CJK, Emoji + monospace for Kitty)
   noto-fonts
   noto-fonts-cjk
@@ -72,9 +80,31 @@ PKGS=(
   proton-cachyos-slr
 )
 
-nox_step "Instalando pilha grafica e desktop" "umbriel, noctalia, mesa, firefox-pure, protonplus"
-nox_info "Instalando stack desktop oficial (Umbriel + Noctalia + Greeter + Kitty + Firefox Pure + Btop + Fastfetch + ProtonPlus + Proton-CachyOS SLR + Mesa)..."
+nox_step "Instalando pilha grafica e dependencias base" "mesa, vulkan, firefox-pure, kitty, protonplus"
+nox_info "Instalando stack grafico e base do Pollen (Mesa/RADV + Kitty + Firefox Pure + Btop + Fastfetch + ProtonPlus + Proton-CachyOS SLR)..."
 pacman -S --needed --noconfirm "${PKGS[@]}"
+
+# Build & install integrated Pollen Desktop (umbriel + luciole + portal + desktop + greeter + login + settings + session)
+# and Discord Game Presence from AUR as unprivileged user (noxbuild).
+# Honors NOX_POLLEN_COMMIT if explicitly set for reproducible rollback builds.
+nox_step "Compilando e instalando Pollen Desktop (pollen-git)" "umbriel, luciole, portal, greeter, settings"
+nox_aur_install_pkg "pollen-git" "${NOX_POLLEN_COMMIT:-}"
+nox_aur_install_pkg "discord-game-presence"
+nox_aur_cleanup_user
+
+# Record installed & homologated Pollen revision for reproducible rollback via nox-pollen-ctl
+nox_atomic_install 0755 "${NOX_ROOT}/configs/bin/nox-pollen-ctl" /usr/local/bin/nox-pollen-ctl
+POLLEN_INSTALLED_VER="$(pacman -Q pollen-git 2>/dev/null | awk '{print $2}' || true)"
+POLLEN_COMMIT_SHORT="$(printf '%s' "$POLLEN_INSTALLED_VER" | sed -n 's/.*\.g\([0-9a-fA-F]\{7,40\}\).*/\1/p')"
+POLLEN_RECORD_COMMIT="${NOX_POLLEN_COMMIT:-$NOX_POLLEN_DEFAULT_COMMIT}"
+install -d -m 0755 "${NOX_CFG_DIR}"
+cat >"${NOX_CFG_DIR}/pollen-homologated.env" <<EOF
+POLLEN_HOMOLOGATED_VERSION="${NOX_POLLEN_HOMOLOGATED_VERSION}"
+POLLEN_HOMOLOGATED_COMMIT="${POLLEN_RECORD_COMMIT}"
+POLLEN_INSTALLED_VERSION="${POLLEN_INSTALLED_VER}"
+POLLEN_INSTALLED_COMMIT="${POLLEN_COMMIT_SHORT:-$NOX_POLLEN_DEFAULT_COMMIT}"
+EOF
+chmod 0644 "${NOX_CFG_DIR}/pollen-homologated.env"
 
 # Guard against CachyOS vs Arch rebuild skew without performing partial/selective package promotions.
 NOX_AUDITED_DESKTOP_BINS=(
@@ -82,9 +112,16 @@ NOX_AUDITED_DESKTOP_BINS=(
   /usr/bin/mpv
   /usr/bin/ffmpeg
   /usr/bin/ffmpegthumbnailer
-  /usr/bin/noctalia
-  /usr/bin/noctalia-greeter
+  /usr/bin/pollen-desktop
+  /usr/bin/pollen-msg
+  /usr/bin/pollen-theme
+  /usr/bin/pollen-greeter
+  /usr/bin/pollen-login
+  /usr/bin/pollen-settings
+  /usr/bin/pollen-polkit
+  /usr/bin/pollen-session
   /usr/bin/umbriel
+  /usr/bin/luciole
   /usr/bin/kitty
   /usr/bin/firefox
   /usr/lib/glycin-loaders/2+/glycin-jxl
@@ -96,7 +133,7 @@ nox_core_bins_missing_libs() {
   local b
   for b in "${NOX_AUDITED_DESKTOP_BINS[@]}"; do
     [[ -x "$b" ]] || continue
-    if ldd "$b" 2>/dev/null | grep -q "not found"; then
+    if grep -q "not found" < <(ldd "$b" 2>/dev/null); then
       return 0
     fi
   done
@@ -125,27 +162,25 @@ nox_log_missing_lib_diagnostics() {
   done
 }
 
-nox_step "Verificando integridade ABI/SONAME dos binarios" "ldd, mpvpaper, ffmpeg"
+nox_step "Verificando integridade ABI/SONAME dos binarios" "ldd, pollen, umbriel, mpvpaper"
 if nox_core_bins_missing_libs; then
   nox_warn "Detectada dessincronizacao de SONAME/ABI apos instalacao do desktop; registrando diagnostico e executando apenas atualizacao completa coerente (pacman -Syyu)..."
   nox_log_missing_lib_diagnostics
   pacman -Syyu --noconfirm
-  nox_step "Verificando integridade ABI/SONAME dos binarios" "ldd, mpvpaper, ffmpeg"
+  nox_step "Verificando integridade ABI/SONAME dos binarios" "ldd, pollen, umbriel, mpvpaper"
   if nox_core_bins_missing_libs; then
     nox_log_missing_lib_diagnostics
     nox_die "Incompatibilidade de SONAME/ABI persiste apos pacman -Syyu completo. Abortando sem aplicar promocao seletiva/parcial de pacotes."
   fi
 fi
 
-# Functional execution verification of critical multimedia/wallpaper components
+# Functional execution verification of critical Pollen and multimedia components
+pollen-desktop --version >/dev/null 2>&1 || nox_die "Falha funcional ao executar pollen-desktop --version."
+pollen-msg --help >/dev/null 2>&1 || nox_die "Falha funcional ao executar pollen-msg --help."
+pollen-theme --help >/dev/null 2>&1 || nox_die "Falha funcional ao executar pollen-theme --help."
 mpvpaper --help >/dev/null 2>&1 || nox_die "Falha funcional ao carregar mpvpaper."
 mpv --version >/dev/null 2>&1 || nox_die "Falha funcional ao carregar mpv."
 ffmpeg -version >/dev/null 2>&1 || nox_die "Falha funcional ao carregar ffmpeg."
-
-# Build & install Luciole and Discord Game Presence from AUR as unprivileged user (noxbuild)
-nox_aur_install_pkg "luciole-git"
-nox_aur_install_pkg "discord-game-presence"
-nox_aur_cleanup_user
 
 # Verify discord-game-presence & enable user systemd service per human user (never --global or root/greeter)
 pacman -Qq discord-game-presence >/dev/null 2>&1 || nox_die "discord-game-presence nao foi instalado!"
@@ -163,15 +198,15 @@ while IFS=: read -r uname _uid _gid _home ushell; do
   fi
 done < <(nox_list_human_users)
 
-# Verify firefox-pure is installed as sole browser and no forbidden desktops/tools crept in
+# Verify firefox-pure is installed as sole browser and no forbidden/legacy desktops crept in
 pacman -Qq firefox-pure >/dev/null 2>&1 || nox_die "firefox-pure nao foi instalado!"
-for forbidden in hyprland sddm nemo plasma-desktop gnome-shell chromium steam discord htop glances neofetch macchina hushmic-bin topgrade topgrade-bin; do
+for forbidden in noctalia noctalia-greeter greetd polkit-gnome luciole-git hyprland sddm nemo plasma-desktop gnome-shell chromium steam discord htop glances neofetch macchina hushmic-bin topgrade topgrade-bin; do
   if pacman -Qq "$forbidden" >/dev/null 2>&1; then
-    nox_die "Pacote proibido detectado no alvo: $forbidden"
+    nox_die "Pacote proibido ou legado detectado no alvo: $forbidden"
   fi
 done
 
-# Optional user-selected packages from the v1.1.0 TUI menu (default: empty / zero extra apps)
+# Optional user-selected packages from the TUI menu (default: empty / zero extra apps)
 mapfile -t OPTIONAL_PKGS < <(nox_read_install_choice_lines "optional_packages")
 APPROVED_OPTIONAL_PKGS=()
 for opt_pkg in "${OPTIONAL_PKGS[@]}"; do
@@ -193,4 +228,4 @@ else
   nox_info "Nenhum pacote opcional extra selecionado (perfil Nox Padrao limpo)."
 fi
 
-nox_info "Stack desktop base instalado e auditado com sucesso."
+nox_info "Stack Pollen Desktop base instalado e auditado com sucesso (${POLLEN_INSTALLED_VER})."

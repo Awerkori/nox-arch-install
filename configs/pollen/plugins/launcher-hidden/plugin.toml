@@ -1,0 +1,50 @@
+id = "nox/launcher-hidden"
+name = "Hidden Apps Search"
+version = "1.0.0"
+plugin_api = 1
+author = "nox"
+license = "AGPL-3.0"
+dependencies = []
+tags = ["launcher", "search"]
+icon = "apps"
+description = "Instant search for games, Android/Waydroid apps, and technical tools hidden from the initial launcher view."
+
+[[launcher_provider]]
+id = "hidden"
+entry = "launcher.luau"
+prefix = "tools"
+glyph = "tool"
+include_in_global_search = true
+debounce_ms = 0
+
+  [[launcher_provider.category]]
+  label = "Steam"
+  glyph = "device-gamepad-2"
+
+  [[launcher_provider.category]]
+  label = "Game"
+  glyph = "device-gamepad-2"
+
+  [[launcher_provider.category]]
+  label = "Android"
+  glyph = "brand-android"
+
+  [[launcher_provider.category]]
+  label = "Java"
+  glyph = "coffee"
+
+  [[launcher_provider.category]]
+  label = "Qt"
+  glyph = "components"
+
+  [[launcher_provider.category]]
+  label = "SDK"
+  glyph = "code"
+
+  [[launcher_provider.category]]
+  label = "Console"
+  glyph = "terminal-2"
+
+  [[launcher_provider.category]]
+  label = "Tool"
+  glyph = "tool"
