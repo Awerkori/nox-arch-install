@@ -6,7 +6,7 @@
 ## Metadados da Revisão Documentada
 
 - **Repositório:** `https://github.com/Awerkori/nox-arch-install`
-- **Versão vigente (`v1.2.1` — Release Estável):** [`releases/tag/v1.2.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.1), payload SHA-256 `1824450b6f27b400d7b282ff47201426874d1712310be2681959f3c5d3527a32`, notas em [`RELEASE-NOTES-v1.2.1.md`](RELEASE-NOTES-v1.2.1.md).
+- **Versão vigente (`v1.2.1` — Release Estável):** [`releases/tag/v1.2.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.1), payload SHA-256 `cf5c38ba22e87cabb66e19c2ff1b4af4615b10935c29370be1c6f122f6fcacd3`, notas em [`RELEASE-NOTES-v1.2.1.md`](RELEASE-NOTES-v1.2.1.md).
 - **Pollen Desktop homologado:** `pollen-git 1.3.1.r1142.gbdf3d3a38-1` — commit **`bdf3d3a38ce0e934a2dd4437a054a87a18befe7a`** (fixado por padrão em instalações limpas; registrado em `/etc/nox-archinstall/pollen-homologated.env`).
 - **Novos artefatos `v1.2.1`:** `scripts/lib/hw-detect.sh`, `configs/pollen/nox-notifications.toml`, `configs/luciole/settings.toml`, `configs/bin/nox-gamemode-hook`, `configs/network/99-nox-dns.conf`, `configs/udev/65-nox-io.rules`, `configs/udev/70-nox-input-power.rules`, `configs/udev/80-nox-r8169-eee.rules`, `/etc/tmpfiles.d/pollen-greeter.conf` e `/etc/systemd/system/user-.slice.d/90-oom-protection.conf`.
 - **Releases anteriores preservadas:**
