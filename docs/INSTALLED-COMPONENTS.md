@@ -6,7 +6,7 @@
 ## Metadados da Revisão Documentada
 
 - **Repositório:** `https://github.com/Awerkori/nox-arch-install`
-- **Versão vigente (`v1.2.0` — Release Estável):** [`releases/tag/v1.2.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.0), payload SHA-256 `PLACEHOLDER_V120_PAYLOAD_SHA256`, notas em [`RELEASE-NOTES-v1.2.0.md`](RELEASE-NOTES-v1.2.0.md).
+- **Versão vigente (`v1.2.0` — Release Estável):** [`releases/tag/v1.2.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.0), payload SHA-256 `c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2`, notas em [`RELEASE-NOTES-v1.2.0.md`](RELEASE-NOTES-v1.2.0.md).
 - **Pollen Desktop homologado:** `pollen-git 1.3.1.r1139.g88110a43c-1` — commit **`88110a43c013b7ecfbd0af9b19cd27378c9fb0e4`** (registrado em `/etc/nox-archinstall/pollen-homologated.env`).
 - **Releases anteriores preservadas:**
   - [`v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0) (payload SHA-256 `d7169aba595a483848193598dc35d7409e78c62ace35327e77caab3f3065951c`)

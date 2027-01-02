@@ -16,11 +16,11 @@
 
 | Estágio | Artefato | Commit de Origem Imutável | SHA-256 |
 |---|---|---|---|
-| **Estágio 1 (Iniciador)** | [`i`](../i) | `PLACEHOLDER_V120_LAUNCHER_COMMIT` | `PLACEHOLDER_V120_LAUNCHER_SHA256` |
-| **Estágio 2 (Bootstrap)** | [`bootstrap/nox-install.py`](../bootstrap/nox-install.py) | `PLACEHOLDER_V120_BOOTSTRAP_COMMIT` | `PLACEHOLDER_V120_BOOTSTRAP_SHA256` |
-| **Estágio 3 (Configuração)** | [`user_configuration.json`](../user_configuration.json) | `PLACEHOLDER_V120_CONFIG_COMMIT` | `PLACEHOLDER_V120_CONFIG_SHA256` |
-| **Estágio 4 (Payload)** | `nox-archinstall-payload-v1.2.0.tar.gz` | `PLACEHOLDER_V120_CONFIG_COMMIT` | `PLACEHOLDER_V120_PAYLOAD_SHA256` |
-| **Arquivo `.sha256`** | `nox-archinstall-payload-v1.2.0.tar.gz.sha256` | `—` | `PLACEHOLDER_V120_PAYLOAD_SHA_FILE_SHA256` |
+| **Estágio 1 (Iniciador)** | [`i`](../i) | `0e22c8eae17efb163ef2763a85b61a0732aac8c5` | `4d880e7965960e83042e5c82877bc4a89cab4f84e6672680f922c8e1686dd340` |
+| **Estágio 2 (Bootstrap)** | [`bootstrap/nox-install.py`](../bootstrap/nox-install.py) | `73fa025b96ee0f6081a9121d3e177d7bf984c902` | `994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714` |
+| **Estágio 3 (Configuração)** | [`user_configuration.json`](../user_configuration.json) | `f24461166cc0580c388b6390fdf9ccf228f7f1ab` | `f0ba095bc995aedc04286a9bad64c48ca495bd0b7dbc90a48f66ddfc2c735f01` |
+| **Estágio 4 (Payload)** | `nox-archinstall-payload-v1.2.0.tar.gz` | `f24461166cc0580c388b6390fdf9ccf228f7f1ab` | `c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2` |
+| **Arquivo `.sha256`** | `nox-archinstall-payload-v1.2.0.tar.gz.sha256` | `—` | `58b3ff3199cd5c79f521090e568f23acc822d55677645faed6881a25b57a19e0` |
 
 ### Comparativo Real em VM Limpa (6 GiB / 6 vCPU / 40 GiB) e Resultados Testes A–F
 

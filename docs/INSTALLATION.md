@@ -74,7 +74,7 @@ Na ISO oficial do Arch Linux (`root@archiso`), execute:
 curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.2.0/i | sh
 ```
 
-O iniciador oficial [`i`](../i) (na tag imutável **`v1.2.0`**) baixa `bootstrap/nox-install.py` do commit congelado `PLACEHOLDER_V120_BOOTSTRAP_COMMIT` via HTTPS estrito, confere o SHA-256 `PLACEHOLDER_V120_BOOTSTRAP_SHA256`, restaura `umask 022` e inicia a TUI em `/dev/tty`, que em seguida verifica `user_configuration.json` e o payload da `v1.2.0`.
+O iniciador oficial [`i`](../i) (na tag imutável **`v1.2.0`**) baixa `bootstrap/nox-install.py` do commit congelado `73fa025b96ee0f6081a9121d3e177d7bf984c902` via HTTPS estrito, confere o SHA-256 `994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714`, restaura `umask 022` e inicia a TUI em `/dev/tty`, que em seguida verifica `user_configuration.json` e o payload da `v1.2.0`.
 
 ---
 
@@ -82,18 +82,18 @@ O iniciador oficial [`i`](../i) (na tag imutável **`v1.2.0`**) baixa `bootstrap
 
 | Artefato (`v1.2.0`) | Origem Congelada | SHA-256 Verificado |
 |---|---|---|
-| `i` (iniciador curto) | [`raw/.../PLACEHOLDER_V120_LAUNCHER_SHORT.../i`](https://raw.githubusercontent.com/Awerkori/nox-arch-install/PLACEHOLDER_V120_LAUNCHER_COMMIT/i) | `PLACEHOLDER_V120_LAUNCHER_SHA256` |
-| `nox-install.py` | [`releases/download/v1.2.0/nox-install.py`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-install.py) | `PLACEHOLDER_V120_BOOTSTRAP_SHA256` |
-| `user_configuration.json` | [`releases/download/v1.2.0/user_configuration.json`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/user_configuration.json) | `PLACEHOLDER_V120_CONFIG_SHA256` |
-| `nox-archinstall-payload-v1.2.0.tar.gz` | [`releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz) | `PLACEHOLDER_V120_PAYLOAD_SHA256` |
-| `nox-archinstall-payload-v1.2.0.tar.gz.sha256` | [`releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz.sha256`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz.sha256) | `PLACEHOLDER_V120_PAYLOAD_SHA_FILE_SHA256` |
+| `i` (iniciador curto) | [`raw/.../0e22c8ea.../i`](https://raw.githubusercontent.com/Awerkori/nox-arch-install/0e22c8eae17efb163ef2763a85b61a0732aac8c5/i) | `4d880e7965960e83042e5c82877bc4a89cab4f84e6672680f922c8e1686dd340` |
+| `nox-install.py` | [`releases/download/v1.2.0/nox-install.py`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-install.py) | `994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714` |
+| `user_configuration.json` | [`releases/download/v1.2.0/user_configuration.json`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/user_configuration.json) | `f0ba095bc995aedc04286a9bad64c48ca495bd0b7dbc90a48f66ddfc2c735f01` |
+| `nox-archinstall-payload-v1.2.0.tar.gz` | [`releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz) | `c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2` |
+| `nox-archinstall-payload-v1.2.0.tar.gz.sha256` | [`releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz.sha256`](https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz.sha256) | `58b3ff3199cd5c79f521090e568f23acc822d55677645faed6881a25b57a19e0` |
 
 ```bash
 sh -c 'set -eu; d=$(umask 077; mktemp -d); trap "rm -rf \"$d\"" EXIT INT TERM; \
 curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-install.py -o "$d/nox-install.py"; \
-printf "%s  %s/nox-install.py\n" "PLACEHOLDER_V120_BOOTSTRAP_SHA256" "$d" | sha256sum -c -; \
+printf "%s  %s/nox-install.py\n" "994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714" "$d" | sha256sum -c -; \
 curl --proto "=https" --proto-redir "=https" --tlsv1.2 -fsSL https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/user_configuration.json -o "$d/nox-cfg.json"; \
-printf "%s  %s/nox-cfg.json\n" "PLACEHOLDER_V120_CONFIG_SHA256" "$d" | sha256sum -c -; \
+printf "%s  %s/nox-cfg.json\n" "f0ba095bc995aedc04286a9bad64c48ca495bd0b7dbc90a48f66ddfc2c735f01" "$d" | sha256sum -c -; \
 umask 022; python3 "$d/nox-install.py" --config "$d/nox-cfg.json"'
 ```
 
@@ -101,11 +101,11 @@ umask 022; python3 "$d/nox-install.py" --config "$d/nox-cfg.json"'
 
 ### Cadeia Acíclica `v1.2.0` e Releases Anteriores Preservadas (`v1.1.0`, `v1.0.2`, `v1.0.1` e `v1.0.0`)
 
-A cadeia congelada completa da **`v1.2.0`** em [`manifests/release.json`](../manifests/release.json) utiliza (`i` `PLACEHOLDER_V120_LAUNCHER_COMMIT` → `bootstrap/nox-install.py` `PLACEHOLDER_V120_BOOTSTRAP_COMMIT` → `user_configuration.json` `PLACEHOLDER_V120_CONFIG_COMMIT` → `nox-archinstall-payload-v1.2.0.tar.gz`) com isolamento interno de `umask 022`:
-- `i`: `PLACEHOLDER_V120_LAUNCHER_SHA256`
-- `nox-install.py`: `PLACEHOLDER_V120_BOOTSTRAP_SHA256`
-- `user_configuration.json`: `PLACEHOLDER_V120_CONFIG_SHA256`
-- `nox-archinstall-payload-v1.2.0.tar.gz`: `PLACEHOLDER_V120_PAYLOAD_SHA256` (`.sha256`: `PLACEHOLDER_V120_PAYLOAD_SHA_FILE_SHA256`)
+A cadeia congelada completa da **`v1.2.0`** em [`manifests/release.json`](../manifests/release.json) utiliza (`i` `0e22c8eae17efb163ef2763a85b61a0732aac8c5` → `bootstrap/nox-install.py` `73fa025b96ee0f6081a9121d3e177d7bf984c902` → `user_configuration.json` `f24461166cc0580c388b6390fdf9ccf228f7f1ab` → `nox-archinstall-payload-v1.2.0.tar.gz`) com isolamento interno de `umask 022`:
+- `i`: `4d880e7965960e83042e5c82877bc4a89cab4f84e6672680f922c8e1686dd340`
+- `nox-install.py`: `994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714`
+- `user_configuration.json`: `f0ba095bc995aedc04286a9bad64c48ca495bd0b7dbc90a48f66ddfc2c735f01`
+- `nox-archinstall-payload-v1.2.0.tar.gz`: `c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2` (`.sha256`: `58b3ff3199cd5c79f521090e568f23acc822d55677645faed6881a25b57a19e0`)
 
 Para conferência histórica, os digests originais das releases anteriores permanecem intactos:
 - **`v1.1.0`** ([`releases/tag/v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0)): `i` `bb0103f18d83f9c0b7b94c8a4d479e2cdb40a1600f8e2a316ac8d94ab691560e` (commit `eed4d6b7a7ed15b9d1c277f8ed480f9b5d84546e`), `nox-install.py` `eabf47192b44e68a21fa2d91895999f6b788ddae3cf8b4e80bb74d820d86b5d9` (commit `eb51c51ea8ed1cc1b05faa4fdd9a843c4754ff3d`), `user_configuration.json` `acf42fdf968d17d50d2f35026aee80e3ae897edc850c567dfa9d684391114921` (commit `ee5dd2a4cfe9d3cab717f797fd881f8c340d9e7b`), `nox-archinstall-payload-v1.1.0.tar.gz` `d7169aba595a483848193598dc35d7409e78c62ace35327e77caab3f3065951c` (`.sha256` `41ce9d306293775ba0f73ba7872c54d67808f8c68dbf2c4a6dc3bbe44f91d8d7`)
