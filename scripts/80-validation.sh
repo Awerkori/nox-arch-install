@@ -118,11 +118,14 @@ check "pollen-git instalado no commit homologado registrado em pollen-homologate
   short_pin=\"\${POLLEN_HOMOLOGATED_COMMIT:0:7}\" &&
   grep -qiF \".g\${short_pin}\" <<<\"\$inst_ver\"
 "
-check "pollen-desktop config validate OK" bash -c '
+validate_pollen_config() {
+  local tmp_state rc=0
   tmp_state="$(mktemp -d /tmp/nox-pollen-val-state.XXXXXX)"
-  trap "rm -rf \"$tmp_state\"" EXIT
-  XDG_CONFIG_HOME=/etc/skel/.config XDG_STATE_HOME="$tmp_state" pollen-desktop config validate
-'
+  XDG_CONFIG_HOME=/etc/skel/.config XDG_STATE_HOME="$tmp_state" pollen-desktop config validate || rc=$?
+  rm -rf "$tmp_state"
+  return "$rc"
+}
+check "pollen-desktop config validate OK" validate_pollen_config
 check "monitores e sessao sem desligamento/suspensao automaticos por inatividade" bash -c "grep -q '^IdleAction=ignore' /etc/systemd/logind.conf.d/99-nox-no-idle.conf && grep -q '^IdleActionSec=0' /etc/systemd/logind.conf.d/99-nox-no-idle.conf && ! pacman -Q swayidle >/dev/null 2>&1 && ! pacman -Q hypridle >/dev/null 2>&1"
 check "teclado ${NOX_XKB_LAYOUT}(${NOX_XKB_VARIANT}), dead keys e cedilha .XCompose configurados" bash -c "grep -q 'layout = \"${NOX_XKB_LAYOUT}\"' /etc/skel/.config/umbriel/config.toml && grep -q 'variant = \"${NOX_XKB_VARIANT}\"' /etc/skel/.config/umbriel/config.toml && grep -q '<dead_acute> <c> : \"ç\"' /etc/skel/.XCompose"
 check "launcher minimalista Pollen, filtro inteligente e cache JSON configurados" bash -c "test -s /etc/skel/.config/pollen/nox-launcher.toml && test -x /usr/local/libexec/nox/nox-system-tools-list && test -x /usr/local/libexec/nox/nox-system-tools-launch && test -x /usr/local/libexec/nox/nox-launcher-filter && test -s /etc/systemd/user/nox-launcher-filter.path && test -s /etc/systemd/user/nox-launcher-filter.service && test -L /etc/systemd/user/default.target.wants/nox-launcher-filter.path && test -s /etc/skel/.config/nox/launcher-policy.toml && grep -qx 'NoDisplay=true' /etc/skel/.local/share/applications/limine-snapper-restore.desktop && grep -qx 'NoDisplay=true' /etc/skel/.local/share/applications/btop.desktop"
