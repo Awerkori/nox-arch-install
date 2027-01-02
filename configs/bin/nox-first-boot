@@ -43,7 +43,7 @@ fi
 # 2. Optimize Btrfs mount options in /etc/fstab (add noatime cleanly; deduplicate /nox-swap and /.snapshots)
 FSTAB_CHANGED=0
 if [[ -f /etc/fstab ]]; then
-  if python3 - /etc/fstab <<'PY'
+  if python3 - /etc/fstab <<'PY'; then
 import os, sys
 p = sys.argv[1]
 orig = open(p, "r", encoding="utf-8").read()
@@ -76,7 +76,6 @@ if new_txt != orig:
     os.replace(tmp, p)
     raise SystemExit(10)
 PY
-  then
     FSTAB_CHANGED=0
   else
     rc=$?
