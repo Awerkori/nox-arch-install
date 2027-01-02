@@ -17,7 +17,7 @@ nox_wait_pacman_lock
 
 nox_step "Verificando chave GPG e espelhos CachyOS" "$CACHYOS_KEY_ID"
 # 1. Import and verify FULL fingerprint of CachyOS GPG key
-if ! pacman-key --finger "$CACHYOS_KEY_ID" 2>/dev/null | tr -d ' ' | grep -qF "$CACHYOS_KEY_FP"; then
+if ! grep -qF "$CACHYOS_KEY_FP" < <(pacman-key --finger "$CACHYOS_KEY_ID" 2>/dev/null | tr -d ' '); then
   nox_info "Importando chave GPG CachyOS (${CACHYOS_KEY_ID})..."
   pacman-key --recv-keys "$CACHYOS_KEY_ID" --keyserver hkps://keyserver.ubuntu.com ||
     pacman-key --recv-keys "$CACHYOS_KEY_ID" --keyserver hkps://keys.openpgp.org ||
@@ -115,7 +115,7 @@ with open(tmp, "w", encoding="utf-8") as f:
 os.replace(tmp, conf_path)
 PY
 
-pacman-conf --repo-list | grep -q 'cachyos-znver4\|cachyos-v4' || nox_die "Repositorios CachyOS ausentes apos edicao de pacman.conf."
+grep -q 'cachyos-znver4\|cachyos-v4' < <(pacman-conf --repo-list) || nox_die "Repositorios CachyOS ausentes apos edicao de pacman.conf."
 
 # 4. Full coherent upgrade (-Syyu) including cachyos/pacman sync registration before installing rate-mirrors
 nox_info "Executando atualizacao coerente completa (pacman -Syyu)..."
@@ -123,6 +123,24 @@ pacman -Syyu --noconfirm cachyos/pacman
 if pacman -Syu --needed --noconfirm cachyos-rate-mirrors >/dev/null 2>&1; then
   nox_info "Classificando mirrors com cachyos-rate-mirrors..."
   timeout 120 cachyos-rate-mirrors >/dev/null 2>&1 || nox_warn "cachyos-rate-mirrors falhou/timeout; mantendo mirrorlists existentes."
+  # Prefer fast anycast CDN77 ahead of geo-redirectors like download.cachyos.org that can stall
+  # on distant mirrors or broken IPv6 hops, keeping all rate-ranked mirrors below as fallbacks.
+  if curl -4 --proto '=https' --tlsv1.2 -fsSL --connect-timeout 6 --max-time 10 "https://cdn77.cachyos.org/repo/x86_64/cachyos/cachyos.db" -o /dev/null 2>/dev/null; then
+    for ml_file in /etc/pacman.d/cachyos-mirrorlist /etc/pacman.d/cachyos-v4-mirrorlist; do
+      [[ -f "$ml_file" ]] || continue
+      if [[ "$ml_file" == *v4* ]]; then
+        # shellcheck disable=SC2016
+        cdn_line='Server = https://cdn77.cachyos.org/repo/$arch_v4/$repo'
+      else
+        # shellcheck disable=SC2016
+        cdn_line='Server = https://cdn77.cachyos.org/repo/$arch/$repo'
+      fi
+      {
+        printf '%s\n' "$cdn_line"
+        grep -vxF "$cdn_line" "$ml_file" || true
+      } >"${ml_file}.nox.tmp" && mv -f "${ml_file}.nox.tmp" "$ml_file"
+    done
+  fi
   pacman -Syyu --noconfirm
 fi
 pacman -S --needed --noconfirm cachyos/pacman >/dev/null 2>&1 || true

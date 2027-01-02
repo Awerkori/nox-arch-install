@@ -1,11 +1,43 @@
-# Relatório Final de Auditoria de Engenharia, Hardening de Segurança e Homologação — Nox Archinstall (`v1.1.0` + Histórico `v1.0.1` / `v1.0.2`)
+# Relatório Final de Auditoria de Engenharia, Hardening de Segurança e Homologação — Nox Archinstall (`v1.2.0` + Histórico `v1.0.1` / `v1.0.2` / `v1.1.0`)
 
 > **Histórico e versões:**
 > - Pré-release [`v1.0.0-rc10`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0-rc10): preservada integralmente em [`docs/history/FINAL-AUDIT-REPORT-v1.0.0-rc10.md`](history/FINAL-AUDIT-REPORT-v1.0.0-rc10.md).
 > - Release estável publicada [`v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0): documentada em [`docs/history/FINAL-AUDIT-REPORT-v1.0.0.md`](history/FINAL-AUDIT-REPORT-v1.0.0.md) (artefatos, tag e commit `73c21a171e4c672662feb35756dd7c46e54036c2` preservados sem alteração retroativa).
 > - Release estável publicada [`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1) ([PR #1](https://github.com/Awerkori/nox-arch-install/pull/1), commit `efc8e9018a2c4bf15ff3493af1f36d0b7eddc84a`, payload SHA-256 `52008f9c454c8b39c91d6e51b3546f6a76546f021c3c6a0850dc7a55d5bf92b2`).
-> - Release estável publicada [`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2) ([PR #3](https://github.com/Awerkori/nox-arch-install/pull/3), commit `badeda3120d107c0a43deab53c25c808cd38f1f5`) — integra `discord-game-presence` (`0.2-1`, AUR), serviço `--user` por usuário humano e suporte AUR a `checkdepends` + `validpgpkeys` isolados, com evidências em [`docs/evidence/v1.0.2/`](evidence/v1.0.2/MANIFEST.sha256) e [`docs/RELEASE-NOTES-v1.0.2.md`](RELEASE-NOTES-v1.0.2.md).
-> - Release estável publicada **[`v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0)** ([PR #5](https://github.com/Awerkori/nox-arch-install/pull/5)): implementa integralmente o refinamento final (TUI Obsidian Purple enxuta com `Opções Adicionais` discretas, kernel único `linux-cachyos` com infraestrutura futura multi-kernel no Limine e guia EAC v2, remoção completa do Topgrade preservando `pacman`/`paru` + Snapper, reprodução visual do Noctalia, monitores Samsung `165 Hz` + AOC `100 Hz` no Umbriel, regras Fuxi H3, permissões DInput 8BitDo U2W e filtro inteligente do launcher Noctalia com lista inicial limpa e pesquisa global sem duplicatas) em [`docs/RELEASE-NOTES-v1.1.0.md`](RELEASE-NOTES-v1.1.0.md).
+> - Release estável publicada [`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2) ([PR #3](https://github.com/Awerkori/nox-arch-install/pull/3), commit `badeda3120d107c0a43deab53c25c808cd38f1f5`) — integra `discord-game-presence` (`0.2-1`, AUR).
+> - Release estável publicada [`v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0) ([PR #5](https://github.com/Awerkori/nox-arch-install/pull/5)) — preservada integralmente em [`docs/RELEASE-NOTES-v1.1.0.md`](RELEASE-NOTES-v1.1.0.md).
+> - Release estável **`v1.2.0`** ([`docs/RELEASE-NOTES-v1.2.0.md`](RELEASE-NOTES-v1.2.0.md)): migração integral para **`Pollen Desktop`** (`pollen-git` commit `88110a43c013b7ecfbd0af9b19cd27378c9fb0e4`, `1.3.1.r1139.g88110a43c-1`), reformulação do launcher, correção de 16 defeitos reais, TUI Obsidian Purple de alto contraste, mirror `cdn77.cachyos.org`, build AUR adaptativo à RAM e homologação completa em VM QEMU/KVM OVMF.
+
+---
+
+## 0. Homologação Vigente (`v1.2.0` — Pollen Desktop)
+
+### Cadeia Acíclica de Commits Imutáveis e Hashes SHA-256 (`v1.2.0` em `manifests/release.json`)
+
+| Estágio | Artefato | Commit de Origem Imutável | SHA-256 |
+|---|---|---|---|
+| **Estágio 1 (Iniciador)** | [`i`](../i) | `0e22c8eae17efb163ef2763a85b61a0732aac8c5` | `4d880e7965960e83042e5c82877bc4a89cab4f84e6672680f922c8e1686dd340` |
+| **Estágio 2 (Bootstrap)** | [`bootstrap/nox-install.py`](../bootstrap/nox-install.py) | `73fa025b96ee0f6081a9121d3e177d7bf984c902` | `994bc1a2186aec429a1c51789709cc01e106f7b361b57be8552e1cdb3c8da714` |
+| **Estágio 3 (Configuração)** | [`user_configuration.json`](../user_configuration.json) | `f24461166cc0580c388b6390fdf9ccf228f7f1ab` | `f0ba095bc995aedc04286a9bad64c48ca495bd0b7dbc90a48f66ddfc2c735f01` |
+| **Estágio 4 (Payload)** | `nox-archinstall-payload-v1.2.0.tar.gz` | `f24461166cc0580c388b6390fdf9ccf228f7f1ab` | `c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2` |
+| **Arquivo `.sha256`** | `nox-archinstall-payload-v1.2.0.tar.gz.sha256` | `—` | `58b3ff3199cd5c79f521090e568f23acc822d55677645faed6881a25b57a19e0` |
+
+### Comparativo Real em VM Limpa (6 GiB / 6 vCPU / 40 GiB) e Resultados Testes A–F
+
+| Critério | `v1.1.0` (Teste A) | `v1.2.0` (Pollen `88110a43c`) | Classificação |
+|---|---|---|---|
+| **Instalação limpa ISO → `vda`** | `844s` (excl. stall de mirror) | `FINAL_RC=0`, `13/13` etapas, `status.json = SUCCESS`, `/etc/fstab` automático completo, `0` OOM (`4034s` total em VM 6 GiB sem swap; etapas `00`–`40` em `~4m`) | `PASS_REAL` |
+| **Boot total / Userspace** | `21.048s` / `12.173s` | **`10.860s` / `3.075s`** (**-48.4% / -74.7%**) | `PASS_REAL` |
+| **Reboot real (`boot_id`)** | N/A | `c6d94f81-...` → `c94a9175-...` | `PASS_REAL` |
+| **Pacotes base / Pós-`pacman -Syu`** | `697` | **`680`** / **`681`** (`108` explícitos, `573` deps, `2` AUR) | `PASS_REAL` |
+| **Unidades com falha (`system`/`user`)** | `0` / `1` | **`0` / `0`** (`SYS_RUNNING=18`, `USER_RUNNING=19`, `0` coredumps) | `PASS_REAL` |
+| **Erros EGL/compositor no journal** | `4` | **`0`** (apenas aviso KVM `virt/tdx`) | `PASS_REAL` |
+| **Pollen Desktop + `mpvpaper` + Greeter** | Legado Noctalia | `pollen-login` 2 passos, `umbriel@pollen`, `pollen-desktop`, `pollen-polkit`, `mpvpaper` animado no boot, `pollen-desktop config validate` e `umbriel config validate` OK | `PASS_REAL` |
+| **Qt / GTK / XWayland / Portais / Áudio / Clipboard** | Legado `qt5ct`/`qt6ct` | `QT_QPA_PLATFORMTHEME=kde` + `Fusion`, `DISPLAY=:0` OpenGL 4.6, portais `gtk`/`luciole`/`umbriel`/`pollen`, PipeWire/WirePlumber, `wl-copy`/`wl-paste`, `notify-send` | `PASS_REAL` |
+| **Launcher vazio + apps reais** | Base anterior | Base limpa (`4` apps: `Firefox`, `kitty`, `Luciole`, `ProtonPlus`), `jdk21-openjdk`/`qt6-tools`/`obsidian`/`zaproxy`/`flatpak` ocultos na tela vazia e pesquisáveis, `Obsidian` aberto ao vivo, `pacman -Qkk` `0` alterações | `PASS_REAL` |
+| **Fixtures Steam / Waydroid no Launcher** | N/A | `Hollow Knight`, `Hades`, `TEKKEN 7`, `Project Zomboid`, `Honkai Impact 3rd`, `Mihon`, `Firefox`, `Google Play Store` ocultos e pesquisáveis sem duplicatas | `PASS_COMPLEMENTARY` |
+| **`pacman -Syu`, `paru -S ed`, `linux-lts`, `snapper undochange`** | Parcial | PRE/POST + cleanup automáticos, `linux-lts` add/remove preservando `//Project Nox`, `undochange` removeu `/etc/nox-recovery-canary`, `nox-limine-integrity --verify` e `nox-secureboot-verify` `PASS` | `PASS_REAL` |
+| **Captura nativa `pollen-msg screenshot-all`** | N/A | Na VM `llvmpipe`, helper offscreen `fx_renderer` rejeita software rendering sem `WLR_RENDERER_ALLOW_SOFTWARE` (não inserido em `/etc/environment` para preservar GPU real) | `HARDWARE_PHYSICAL_REQUIRED` |
 
 ---
 
@@ -78,7 +110,7 @@
 
 - **Workflow remoto (`.github/workflows/ci.yml`):**
   - Verificação estática e sintática em **todos os 31 scripts shell** (`bash -n`, `sh -n` para POSIX, `shellcheck -x -P .` e `shfmt -i 2 -ci -d`): **PASS (31/31)**.
-  - Validação sintática JSON (`jq empty`) em `user_configuration.json`, `manifests/release.json`, `profiles/hardware.json` e `configs/noctalia/palettes/ObsidianPurple.json`: **PASS (4/4)**.
+  - Validação sintática JSON (`jq empty`) em `user_configuration.json`, `manifests/release.json`, `profiles/hardware.json` e `configs/pollen/palettes/ObsidianPurple.json` (`configs/noctalia/...` nas releases até `v1.1.0`): **PASS (4/4)**.
   - Verificação da cadeia criptográfica (`./scripts/build-release.sh --verify-only`): **`VERIFY_RELEASE_CHAIN=PASS`** (tarball determinístico idêntico localmente e no runner Ubuntu).
   - Scan de segredos incluindo `.github/`: **PASS** (validado em teste unitário com canário injetado em `.github/workflows/canary.yml`).
   - Suite unitária e de contrato (`python3 -B -m unittest discover -s tests/unit -p 'test_*.py' -v`): **PASS (`58/58` testes aprovados, `0` falhas, `0` ignorados)** — incluindo matrizes fail-closed de lock/concorrência Snapper, disco/wipe, JSON do `sbctl`, estados e modo `--verify` do `nox-limine-integrity`, teste PTY interativo completo de `nox-limine-snapper-restore` até `Reboot now? [Y/n]:`, inibição de colisão com `limine-snapper-restore.lock`, diferimento do `snap-pac` fora do `pacstrap`, propagação de `umask 022`, consistência do manifesto schema v2 e checagem documental (`README.md`, `docs/`, `MANIFEST.sha256`). *(Nota: os testes unitários cobrem lógica, contratos, documentos e wrappers com mocks de comandos de sistema onde aplicável; o fluxo real ponta a ponta foi validado separadamente nas VMs limpas abaixo.)*

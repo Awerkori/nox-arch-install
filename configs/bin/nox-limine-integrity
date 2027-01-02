@@ -83,11 +83,11 @@ _are_blake2b_enrolled() {
 
 _are_efi_binaries_signed() {
   command -v "$SBCTL_BIN" >/dev/null 2>&1 || return 1
-  "$SBCTL_BIN" setup --print-state --json 2>/dev/null | grep -q '"installed": true' || return 1
+  grep -q '"installed": true' < <("$SBCTL_BIN" setup --print-state --json 2>/dev/null) || return 1
   local efi
   for efi in "$LIMINE_EFI" "$FALLBACK_EFI"; do
     [[ -s "$efi" ]] || return 1
-    "$SBCTL_BIN" verify "$efi" 2>/dev/null | grep -q 'is signed' || return 1
+    grep -q 'is signed' < <("$SBCTL_BIN" verify "$efi" 2>/dev/null) || return 1
   done
   return 0
 }

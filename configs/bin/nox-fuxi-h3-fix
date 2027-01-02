@@ -109,7 +109,7 @@ PROFILE_BLOCK="$(printf '%s\n' "$CARDS_OUTPUT" | awk -v target="$CARD_NAME" '
 
 CHOSEN_PROFILE=""
 for cand in "output:iec958-stereo+input:mono-fallback" "output:analog-stereo+input:mono-fallback"; do
-  if printf '%s\n' "$PROFILE_BLOCK" | grep -qF "$cand:"; then
+  if grep -qF "$cand:" <<<"$PROFILE_BLOCK"; then
     CHOSEN_PROFILE="$cand"
     break
   fi

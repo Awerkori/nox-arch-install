@@ -57,7 +57,7 @@ jobs:
 
       - name: Verify JSON configurations and release manifest integrity
         run: |
-          for jf in user_configuration.json manifests/release.json profiles/hardware.json configs/noctalia/palettes/ObsidianPurple.json; do
+          for jf in user_configuration.json manifests/release.json profiles/hardware.json configs/pollen/palettes/ObsidianPurple.json; do
             test -s "$jf"
             jq empty "$jf"
           done

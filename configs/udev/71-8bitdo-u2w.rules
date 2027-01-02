@@ -1,5 +1,7 @@
-# 8BitDo Ultimate 2 Wireless — 2.4 GHz / USB (modo DInput 2dc8:6012)
+# 8BitDo Ultimate 2 Wireless — 2.4 GHz / USB (modo DInput 2dc8:6012 e 2dc8:6013)
 KERNEL=="hidraw*", ATTRS{idProduct}=="6012", ATTRS{idVendor}=="2dc8", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idProduct}=="6013", ATTRS{idVendor}=="2dc8", MODE="0660", TAG+="uaccess"
 
-# 8BitDo Ultimate 2 Wireless — Bluetooth (modo DInput 2DC8:6012)
+# 8BitDo Ultimate 2 Wireless — Bluetooth (modo DInput 2DC8:6012 e 2DC8:6013)
 KERNEL=="hidraw*", KERNELS=="*2DC8:6012*", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="*2DC8:6013*", MODE="0660", TAG+="uaccess"

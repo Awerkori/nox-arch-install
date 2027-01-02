@@ -59,11 +59,29 @@ nox_aur_inspect_pkgbuild() {
   bash -n "$pkgbuild" || nox_die "Erro sintatico no PKGBUILD: $pkgbuild"
 }
 
+nox_aur_dep_satisfied_or_official() {
+  local dep="$1"
+  if pacman -T "$dep" >/dev/null 2>&1; then
+    printf 'satisfied\n'
+  elif pacman -Sq --print "$dep" >/dev/null 2>&1; then
+    printf 'official\n'
+  elif pacman -Ssq "^${dep}$" >/dev/null 2>&1; then
+    printf 'official\n'
+  else
+    printf 'aur\n'
+  fi
+}
+
 nox_aur_install_pkg() {
   local pkgname="$1"
+  local pin_commit="${2:-}"
   local workdir="${NOX_AUR_HOME}/${pkgname}"
 
-  if pacman -Qq "$pkgname" >/dev/null 2>&1; then
+  if [[ "$pkgname" == "pollen-git" && -z "$pin_commit" && -n "${NOX_POLLEN_COMMIT:-}" ]]; then
+    pin_commit="${NOX_POLLEN_COMMIT}"
+  fi
+
+  if [[ -z "$pin_commit" ]] && pacman -Qq "$pkgname" >/dev/null 2>&1; then
     nox_info "Pacote AUR '$pkgname' ja instalado; pulando rebuild."
     return 0
   fi
@@ -110,6 +128,28 @@ EOF
   local pkgbuild="${workdir}/src/PKGBUILD"
   nox_aur_inspect_pkgbuild "$pkgbuild"
 
+  if [[ -n "$pin_commit" ]]; then
+    if [[ ! "$pin_commit" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+      nox_die "Commit fixado invalido para '$pkgname': '$pin_commit'"
+    fi
+    nox_info "Fixando source git de '$pkgname' no commit '${pin_commit}'..."
+    su -s /usr/bin/bash "$NOX_AUR_USER" -c "
+      python3 - '${pkgbuild}' '${pin_commit}' <<'PY'
+import re, sys
+p, sha = sys.argv[1], sys.argv[2]
+txt = open(p, 'r', encoding='utf-8').read()
+if '#branch=' in txt:
+    txt = re.sub(r'#branch=[^\"'\''\s)]+', f'#commit={sha}', txt, count=1)
+elif '#commit=' in txt:
+    txt = re.sub(r'#commit=[^\"'\''\s)]+', f'#commit={sha}', txt, count=1)
+else:
+    txt = re.sub(r'(\.git)([\"'\''])', rf'\1#commit={sha}\2', txt, count=1)
+open(p, 'w', encoding='utf-8').write(txt)
+PY
+    "
+    nox_aur_inspect_pkgbuild "$pkgbuild"
+  fi
+
   # Resolve official repo dependencies (depends, makedepends, checkdepends) without root
   local deps_raw
   deps_raw="$(su -s /usr/bin/bash "$NOX_AUR_USER" -c "
@@ -117,9 +157,11 @@ EOF
     python3 - <<'PY'
 import subprocess, re
 out = subprocess.check_output(['bash', '-c', 'source PKGBUILD; printf \"%s\\n\" \"\${depends[@]}\" \"\${makedepends[@]}\" \"\${checkdepends[@]}\"'], text=True)
+seen = set()
 for line in out.splitlines():
     pkg = re.split(r'[<>=:]', line.strip())[0]
-    if pkg:
+    if pkg and pkg not in seen:
+        seen.add(pkg)
         print(pkg)
 PY
   ")"
@@ -149,13 +191,21 @@ PY
 
   local repo_deps=()
   local aur_deps=()
+  local dep_state
   while IFS= read -r dep; do
     [[ -n "$dep" ]] || continue
-    if pacman -Qq "$dep" >/dev/null 2>&1 || pacman -Sq --print "$dep" >/dev/null 2>&1; then
-      repo_deps+=("$dep")
-    else
-      aur_deps+=("$dep")
-    fi
+    dep_state="$(nox_aur_dep_satisfied_or_official "$dep")"
+    case "$dep_state" in
+      satisfied)
+        continue
+        ;;
+      official)
+        repo_deps+=("$dep")
+        ;;
+      aur)
+        aur_deps+=("$dep")
+        ;;
+    esac
   done <<<"$deps_raw"
 
   if ((${#aur_deps[@]} > 0)); then
@@ -170,8 +220,43 @@ PY
     pacman -S --needed --noconfirm "${repo_deps[@]}"
   fi
 
+  local cpus avail_gib max_jobs jobs makepkg_conf build_path_prefix
+  cpus="$(nproc 2>/dev/null || echo 2)"
+  avail_gib="$(awk '/^(MemAvailable|SwapFree):/ {s+=$2} END {printf "%d", s/1048576}' /proc/meminfo 2>/dev/null || echo 4)"
+  if ((avail_gib < 10)); then
+    max_jobs=$((avail_gib / 2))
+  else
+    max_jobs=$(((avail_gib * 2) / 3))
+  fi
+  ((max_jobs < 1)) && max_jobs=1
+  if ((cpus > max_jobs)); then
+    jobs="$max_jobs"
+  else
+    jobs="$cpus"
+  fi
+
+  makepkg_conf="${NOX_AUR_HOME}/makepkg.conf"
+  cp -f /etc/makepkg.conf "$makepkg_conf"
+  printf '\nMAKEFLAGS="-j%s"\n' "$jobs" >>"$makepkg_conf"
+  if ((avail_gib < 10)); then
+    printf 'OPTIONS+=(!lto)\n' >>"$makepkg_conf"
+  fi
+  chown "${NOX_AUR_USER}:${NOX_AUR_USER}" "$makepkg_conf"
+
+  build_path_prefix=""
+  if ((jobs < cpus)); then
+    mkdir -p "${NOX_AUR_HOME}/bin"
+    cat >"${NOX_AUR_HOME}/bin/ninja" <<'EOF'
+#!/usr/bin/env bash
+exec /usr/bin/ninja -j"${NOX_AUR_JOBS:-2}" "$@"
+EOF
+    chmod 0755 "${NOX_AUR_HOME}/bin/ninja"
+    chown -R "${NOX_AUR_USER}:${NOX_AUR_USER}" "${NOX_AUR_HOME}/bin"
+    build_path_prefix="${NOX_AUR_HOME}/bin:"
+  fi
+
   nox_step "Compilando pacote AUR via makepkg" "$pkgname"
-  nox_info "Compilando '$pkgname' via makepkg sem root..."
+  nox_info "Compilando '$pkgname' via makepkg sem root (jobs=${jobs}/${cpus}, avail=${avail_gib}GiB)..."
   local build_ok=false b_attempt
   for b_attempt in 1 2 3; do
     if su -s /usr/bin/bash "$NOX_AUR_USER" -c "
@@ -179,8 +264,12 @@ PY
       export HOME='${NOX_AUR_HOME}'
       export GNUPGHOME='${NOX_AUR_HOME}/.gnupg'
       export GIT_CONFIG_GLOBAL='${NOX_AUR_HOME}/.gitconfig'
+      export PATH='${build_path_prefix}'\"\$PATH\"
+      export NOX_AUR_JOBS='${jobs}'
+      export MAKEFLAGS='-j${jobs}'
+      export CMAKE_BUILD_PARALLEL_LEVEL='${jobs}'
       cd '${workdir}/src'
-      makepkg --noconfirm --nodeps
+      makepkg --config '${makepkg_conf}' --noconfirm --nodeps
     "; then
       build_ok=true
       break

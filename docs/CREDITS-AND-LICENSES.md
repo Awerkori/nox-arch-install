@@ -1,4 +1,4 @@
-# Créditos, Atribuições e Licenças — Nox Archinstall (`v1.1.0`)
+# Créditos, Atribuições e Licenças — Nox Archinstall (`v1.2.0`)
 
 O **Nox Archinstall (Project Nox)** é um projeto pessoal de automação e configuração que integra diversos softwares livres e projetos de código aberto da comunidade Linux. Este documento distingue claramente o que faz parte da automação própria deste repositório e o que pertence aos respectivos projetos upstream.
 
@@ -6,16 +6,18 @@ O **Nox Archinstall (Project Nox)** é um projeto pessoal de automação e confi
 
 ## 1. Código e Configurações Próprias deste Repositório
 
-Os scripts de instalação, assistente de bootstrap, hooks de integridade, wrappers de recuperação, geradores de identidade visual e arquivos de configuração próprios deste repositório são licenciados sob a **[GNU Affero General Public License v3.0 (AGPL-3.0)](../LICENSE)**:
+Os scripts de instalação, assistente de bootstrap, hooks de integridade, wrappers de recuperação, plugins Luau locais, geradores de identidade visual e arquivos de configuração próprios deste repositório são licenciados sob a **[GNU Affero General Public License v3.0 (AGPL-3.0)](../LICENSE)**:
 
 - **Assistente e Bootstrap:** `bootstrap/nox-install.py`, `bootstrap/nox-bootstrap.sh`, `install.sh` e `scripts/build-release.sh`.
-- **Pipeline de Instalação (`00..90`):** `scripts/00-preflight.sh` a `scripts/90-first-boot.sh` e biblioteca `scripts/lib/common.sh`.
-- **Helpers e Serviços do Sistema:**
+- **Pipeline de Instalação (`00..90`):** `scripts/00-preflight.sh` a `scripts/90-first-boot.sh` e bibliotecas `scripts/lib/common.sh` e `scripts/lib/aur.sh`.
+- **Helpers, Plugins e Serviços do Sistema:**
+  - `configs/bin/nox-pollen-ctl` (status, atualização via `paru` e rollback reproduzível do `pollen-git` para o commit homologado).
+  - `configs/bin/nox-pollen-layout` (sincronização de layout, monitores e IPC do `mpvpaper` no Pollen Desktop).
+  - `configs/pollen/plugins/mpvpaper/` e `configs/pollen/plugins/launcher-hidden/` (plugins Luau para wallpaper animado persistente e pesquisa natural de aplicativos ocultos no launcher do Pollen).
   - `configs/bin/nox-display-profile` (detecção automática de topologia de monitores via sysfs/EDID e fallback VM).
-  - `configs/bin/nox-noctalia-layout` (sincronização de layout e IPC do `mpvpaper`).
   - `configs/bin/nox-limine-normalize`, `configs/bin/nox-limine-integrity` e `configs/bin/nox-limine-snapper-restore` (normalização de entradas do Limine, verificação BLAKE2B e restauração assistida de snapshots).
   - `configs/bin/nox-secureboot-enroll` e `configs/bin/nox-secureboot-verify` (wrappers auditáveis para `sbctl`).
-  - `configs/bin/nox-fuxi-h3-fix` (ajuste dinâmico de volume PCM ALSA/PipeWire e regras preventivas de energia/microfone para o receptor USB do Havit Fuxi H3) e `configs/udev/71-8bitdo-u2w.rules` (acesso `uaccess` em modo DInput ao controle 8BitDo Ultimate 2 Wireless).
+  - `configs/bin/nox-fuxi-h3-fix` e `configs/udev/71-8bitdo-u2w.rules` (estabilidade do receptor USB/microfone Havit Fuxi H3 e acesso `uaccess` em modo DInput ao controle 8BitDo Ultimate 2 Wireless).
   - `configs/bin/nox-snapper-cleanup` (consolidação de snapshots `PRE`/`POST` em execuções `pacman` e multi-transação `paru`).
   - `configs/bin/nox-fastfetch`, `configs/bin/nox-launcher-filter`, `configs/bin/nox-system-tools-list` e `configs/bin/nox-system-tools-launch`.
 - **Assets Visuais Personalizados (`Obsidian Purple`):**
@@ -33,9 +35,7 @@ O Project Nox não reivindica autoria sobre nenhum dos sistemas, kernels, compos
 | **CachyOS** (`linux-cachyos`, `cachyos-settings`, `scx_loader`, `firefox-pure`, repos `znver4`) | Kernel otimizado, configurações de sistema, escalonador BPF `scx_lavd` e pacotes compilados para AMD Zen 4 | [cachyos.org](https://cachyos.org/) · [github.com/CachyOS](https://github.com/CachyOS) | GPL-2.0 / GPL-3.0 / MPL-2.0 |
 | **Limine** (`limine`, `limine-mkinitcpio-hook`, `limine-snapper-sync`) | Bootloader UEFI moderno com verificação BLAKE2B de configuração e integração de snapshots Btrfs | [limine-bootloader.org](https://limine-bootloader.org/) · [github.com/Limine-Bootloader/Limine](https://github.com/Limine-Bootloader/Limine) · [gitlab.com/Zesko/limine-snapper-sync](https://gitlab.com/Zesko/limine-snapper-sync) | BSD-2-Clause / GPL-3.0 |
 | **`sbctl`** (Morten Linderud / Foxboron) | Gerenciador de chaves UEFI Secure Boot, assinatura PE/EFI e banco de quirks de firmware (`FQ0001`) | [github.com/Foxboron/sbctl](https://github.com/Foxboron/sbctl) | MIT |
-| **Umbriel** | Compositor Wayland dinâmico com suporte ao layout `dwindle` | Repositório oficial CachyOS (`cachyos/umbriel`) | GPL-3.0 / MIT |
-| **Noctalia Shell & Noctalia Greeter** | Barra de status, launcher, lock screen, notificações e greeter Wayland para `greetd` | Repositório oficial CachyOS (`noctalia`, `noctalia-greeter`) | GPL-3.0 |
-| **Luciole** (`luciole-git`) | Gerenciador de arquivos moderno compilado via AUR | [aur.archlinux.org/packages/luciole-git](https://aur.archlinux.org/packages/luciole-git) | Licença do projeto upstream |
+| **Pollen Desktop** (`pollen-git`: **Umbriel**, **Luciole**, **Pollen Shell**, **Greeter**, **Login**, **Settings**, **Polkit**, portal XDG) | Ambiente desktop Wayland integrado (`dwindle`), barra/dock, launcher extensível em Luau, lock screen, gerenciador de arquivos e tela de login | [github.com/noctalia-dev/pollen](https://github.com/noctalia-dev/pollen) · [pollendesktop.com](https://pollendesktop.com/) · [AUR `pollen-git`](https://aur.archlinux.org/packages/pollen-git) | Licença do projeto upstream |
 | **`mpvpaper`** & **`mpv`** & **FFmpeg** | Reprodução de wallpapers animados em Wayland com controle via socket IPC | [github.com/GhostNaN/mpvpaper](https://github.com/GhostNaN/mpvpaper) · [mpv.io](https://mpv.io/) | GPL-3.0 / LGPL-2.1+ |
 | **Snapper** & **`snap-pac`** & **`btrfs-progs`** | Gerenciamento de snapshots Btrfs e hooks automáticos de transações Pacman | [snapper.io](http://snapper.io/) · [github.com/wesbarnett/snap-pac](https://github.com/wesbarnett/snap-pac) | GPL-2.0 |
 | **Kitty** | Emulador de terminal acelerado por GPU | [sw.kovidgoyal.net/kitty](https://sw.kovidgoyal.net/kitty/) | GPL-3.0 |
@@ -43,7 +43,7 @@ O Project Nox não reivindica autoria sobre nenhum dos sistemas, kernels, compos
 | **discord-game-presence** | Serviço de usuário em Python para detecção de jogos e envio de Rich Presence local para cliente Discord quando presente | [git.shouldnt.work/fuxino/discord-game-presence](https://git.shouldnt.work/fuxino/discord-game-presence) · [AUR](https://aur.archlinux.org/packages/discord-game-presence) | GPL-3.0-or-later |
 | **ProtonPlus** & **Proton-CachyOS SLR** | Gerenciador de ferramentas de compatibilidade e camada Proton otimizada | [github.com/Vysp3r/ProtonPlus](https://github.com/Vysp3r/ProtonPlus) · [github.com/CachyOS/proton-cachyos](https://github.com/CachyOS/proton-cachyos) | GPL-3.0 / BSD / Várias |
 | **btop++** & **Fastfetch** | Monitor de recursos do sistema e painel de informações de hardware/sistema | [github.com/aristocratos/btop](https://github.com/aristocratos/btop) · [github.com/fastfetch-cli/fastfetch](https://github.com/fastfetch-cli/fastfetch) | Apache-2.0 / MIT |
-| **Fontes Outfit & Plus Jakarta Sans** | Tipografia da interface do Greeter, Lock Screen e Noctalia Shell (`configs/fonts/`) | [github.com/Outfitio/Outfit-Fonts](https://github.com/Outfitio/Outfit-Fonts) · [github.com/tokotype/PlusJakartaSans](https://github.com/tokotype/PlusJakartaSans) | SIL Open Font License 1.1 (OFL-1.1, redistribuição permitida) |
+| **Fontes Outfit & Plus Jakarta Sans** | Tipografia da interface do Greeter, Lock Screen e Pollen Desktop (`configs/fonts/`) | [github.com/Outfitio/Outfit-Fonts](https://github.com/Outfitio/Outfit-Fonts) · [github.com/tokotype/PlusJakartaSans](https://github.com/tokotype/PlusJakartaSans) | SIL Open Font License 1.1 (OFL-1.1, redistribuição permitida) |
 | **Bibata Cursor & Papirus Icons** | Tema de cursor e ícones instalados via pacotes oficiais durante o provisionamento | [github.com/ful1e5/Bibata_Cursor](https://github.com/ful1e5/Bibata_Cursor) · [github.com/PapirusDevelopmentTeam/papirus-icon-theme](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) | GPL-3.0 |
 
 ---

@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Project Nox — Pollen Desktop lifecycle helper (status, update, rollback).
+set -Eeuo pipefail
+
+ENV_FILE="${NOX_POLLEN_ENV_FILE:-/etc/nox-archinstall/pollen-homologated.env}"
+AUR_URL="https://aur.archlinux.org/pollen-git.git"
+
+usage() {
+  cat <<'EOF'
+Uso: nox-pollen-ctl <comando>
+  status              Mostra versao/commit instalado, revisao homologada e estado das unidades Pollen
+  update              Atualiza pollen-git via paru (integrado ao Snapper/snap-pac)
+  rollback [commit]   Recompila e instala pollen-git no commit especificado (padrao: commit homologado)
+EOF
+}
+
+load_homologated() {
+  POLLEN_HOMOLOGATED_COMMIT=""
+  POLLEN_HOMOLOGATED_VERSION=""
+  if [[ -r "$ENV_FILE" ]]; then
+    # shellcheck disable=SC1090
+    source "$ENV_FILE"
+  fi
+}
+
+cmd_status() {
+  load_homologated
+  local installed_ver
+  installed_ver="$(pacman -Q pollen-git 2>/dev/null | awk '{print $2}' || echo 'nao-instalado')"
+  echo "pollen-git instalado  : ${installed_ver}"
+  echo "pollen-desktop versao : $(pollen-desktop --version 2>/dev/null || echo 'indisponivel')"
+  echo "commit homologado     : ${POLLEN_HOMOLOGATED_COMMIT:-nao-registrado}"
+  echo "versao homologada     : ${POLLEN_HOMOLOGATED_VERSION:-nao-registrada}"
+  echo ""
+  echo "Servicos:"
+  echo "  pollen-login.service (system): $(systemctl is-enabled pollen-login.service 2>/dev/null || echo 'disabled') / $(systemctl is-active pollen-login.service 2>/dev/null || echo 'inactive')"
+  if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
+    for u in umbriel@pollen.service pollen-desktop.service pollen-polkit.service; do
+      echo "  ${u} (user): $(systemctl --user is-active "$u" 2>/dev/null || echo 'inactive')"
+    done
+  fi
+}
+
+cmd_update() {
+  command -v paru >/dev/null 2>&1 || {
+    echo "ERRO: paru nao encontrado. Instale ou use makepkg em um clone do AUR." >&2
+    exit 1
+  }
+  echo "[nox-pollen-ctl] Atualizando pollen-git via paru (snap-pac criara snapshot PRE/POST automatico)..."
+  echo "[nox-pollen-ctl] Dica: apos concluir, encerre a sessao e entre novamente no Pollen."
+  exec paru -S --rebuild pollen-git
+}
+
+cmd_rollback() {
+  load_homologated
+  local target_commit="${1:-${POLLEN_HOMOLOGATED_COMMIT:-}}"
+  if [[ -z "$target_commit" ]]; then
+    echo "ERRO: informe o commit ou verifique ${ENV_FILE}." >&2
+    exit 2
+  fi
+  if [[ ! "$target_commit" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+    echo "ERRO: commit invalido: ${target_commit}" >&2
+    exit 2
+  fi
+  if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+    echo "ERRO: execute rollback como usuario comum (nao-root); makepkg recusara root e sudo sera pedido apenas no pacman." >&2
+    exit 2
+  fi
+
+  local tmpdir
+  tmpdir="$(mktemp -d /tmp/nox-pollen-rollback.XXXXXX)"
+  cleanup() { rm -rf "$tmpdir"; }
+  trap cleanup EXIT INT TERM HUP
+
+  echo "[nox-pollen-ctl] Clonando PKGBUILD de pollen-git e fixando commit ${target_commit}..."
+  git clone --depth 1 "$AUR_URL" "${tmpdir}/pollen-git"
+  python3 - "${tmpdir}/pollen-git/PKGBUILD" "$target_commit" <<'PY'
+import re, sys
+path, sha = sys.argv[1], sys.argv[2]
+txt = open(path, "r", encoding="utf-8").read()
+if "#branch=" in txt:
+    txt = re.sub(r"#branch=[^\"'\s)]+", f"#commit={sha}", txt, count=1)
+elif "#commit=" in txt:
+    txt = re.sub(r"#commit=[^\"'\s)]+", f"#commit={sha}", txt, count=1)
+else:
+    txt = re.sub(r"(\.git)([\"'])", rf"\1#commit={sha}\2", txt, count=1)
+open(path, "w", encoding="utf-8").write(txt)
+PY
+
+  (
+    cd "${tmpdir}/pollen-git"
+    MAKEFLAGS="-j$(nproc 2>/dev/null || echo 4)" makepkg -si --needed
+  )
+  echo "[nox-pollen-ctl] Rollback para ${target_commit} concluido. Reinicie a sessao Pollen."
+}
+
+case "${1:-status}" in
+  status)
+    cmd_status
+    ;;
+  update)
+    cmd_update
+    ;;
+  rollback)
+    cmd_rollback "${2:-}"
+    ;;
+  -h | --help | help)
+    usage
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,15 @@
+# Nox Archinstall — Minimalist Pollen Launcher Configuration
+# Initial view stays clean with conventional desktop apps only.
+# Hidden technical tools, Java/Qt/SDK helpers, Steam/external games and Waydroid apps
+# are indexed by nox-launcher-filter and served globally (and via /tools) by nox/launcher-hidden.
+
+[shell.launcher]
+layout = "full"
+default_view = "all"
+show_icons = true
+show_app_origin_indicator = true
+sort_by_usage = true
+
+[shell.launcher.providers.calculator]
+prefix = "calc"
+global = false

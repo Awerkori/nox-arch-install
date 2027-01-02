@@ -5,66 +5,66 @@
 <h1 align="center">Nox-Arch-Install</h1>
 
 <p align="center">
-  <em>Instalação pessoal automatizada de Arch Linux · Kernel CachyOS znver4, Limine, Btrfs Snapper, Secure Boot e Umbriel / Noctalia</em>
+  <em>Instalação pessoal automatizada de Arch Linux · Kernel CachyOS znver4, Limine, Btrfs Snapper, Secure Boot e Pollen Desktop (Umbriel + Luciole)</em>
 </p>
 
 <p align="center">
   <a href="https://github.com/Awerkori/nox-arch-install/actions/workflows/ci.yml"><img src="https://github.com/Awerkori/nox-arch-install/actions/workflows/ci.yml/badge.svg?branch=main" alt="Nox Archinstall CI" /></a>
-  <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/release-v1.1.0%20est%C3%A1vel-7c3aed?style=flat-square" alt="Release v1.1.0" /></a>
-  <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2"><img src="https://img.shields.io/badge/anterior-v1.0.2%20est%C3%A1vel-4c1d95?style=flat-square" alt="Release estável v1.0.2" /></a>
+  <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.0"><img src="https://img.shields.io/badge/release-v1.2.0%20est%C3%A1vel-7c3aed?style=flat-square" alt="Release v1.2.0" /></a>
+  <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/anterior-v1.1.0%20est%C3%A1vel-4c1d95?style=flat-square" alt="Release estável v1.1.0" /></a>
   <img src="https://img.shields.io/badge/arch-x86--64--v4%20%C2%B7%20linux--cachyos-5b21b6?style=flat-square" alt="Arquitetura x86-64-v4 e linux-cachyos" />
   <img src="https://img.shields.io/badge/boot-Limine%20%C2%B7%20BLAKE2B%20%C2%B7%20sbctl-a855f7?style=flat-square" alt="Limine BLAKE2B e sbctl" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-AGPL--3.0-1f1635?style=flat-square" alt="Licença AGPL-3.0" /></a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/03-desktop-showcase.png" alt="Nox Archinstall — Desktop Umbriel + Noctalia Shell + Kitty/Fastfetch (Obsidian Purple)" width="100%" />
+  <img src="docs/screenshots/03-desktop-showcase.png" alt="Nox Archinstall — Pollen Desktop (Umbriel 1.3.1 + Kitty/Fastfetch, Obsidian Purple)" width="100%" />
 </p>
 
 **Nox Archinstall** (*Project Nox*) é o instalador pessoal e reproduzível do meu desktop Arch Linux — projetado especificamente para plataforma **AMD Zen 4/5 (`x86-64-v4`)**, **MSI PRO B650M-P**, **Ryzen 5 7500F**, **Radeon RX 9060 XT** e **Intel AX210**.
 
-Ele parte da **ISO oficial do Arch Linux** (`archinstall 4.5`) e automatiza toda a configuração pós-instalação: repositórios CachyOS `znver4`, kernel único **`linux-cachyos`**, compositor Wayland **`Umbriel`** com **`Noctalia Shell`** (**Obsidian Purple**), Btrfs com **snapshots PRE/POST automáticos** (`Snapper` + `snap-pac` + `limine-snapper-sync`), restauração pelo **Limine** e cadeia UEFI **`sbctl`** com verificação **BLAKE2B**.
+Ele parte da **ISO oficial do Arch Linux** (`archinstall 4.5`) e automatiza toda a configuração pós-instalação: repositórios CachyOS `znver4`, kernel único **`linux-cachyos`**, ecossistema integrado **`Pollen Desktop`** (`pollen-git` — **Umbriel**, **Luciole**, Shell, Greeter, Login, Settings, Polkit e portal XDG) em identidade **Obsidian Purple**, Btrfs com **snapshots PRE/POST automáticos** (`Snapper` + `snap-pac` + `limine-snapper-sync`), restauração pelo **Limine** e cadeia UEFI **`sbctl`** com verificação **BLAKE2B**.
 
 ---
 
 ## Galeria do Sistema
 
-| Bootloader Limine (`Project Nox`) | Login Gráfico (`Noctalia Greeter`) |
+| Bootloader Limine (`Project Nox`) | Login Gráfico (`Pollen Greeter`) |
 | :---: | :---: |
-| ![Boot Limine](docs/screenshots/01-limine-boot.png) | ![Noctalia Greeter](docs/screenshots/02-noctalia-greeter.png) |
-| **Launcher Minimalista (`Obsidian Purple`)** | **Bloqueio de Sessão (`Noctalia Lock Screen`)** |
-| ![Noctalia Launcher](docs/screenshots/04-noctalia-launcher.png) | ![Noctalia Lock Screen](docs/screenshots/05-noctalia-lockscreen.png) |
+| ![Boot Limine](docs/screenshots/01-limine-boot.png) | ![Pollen Greeter](docs/screenshots/02-pollen-greeter.png) |
+| **Launcher Minimalista (`Obsidian Purple`)** | **Bloqueio de Sessão (`Pollen Lock Screen`)** |
+| ![Pollen Launcher](docs/screenshots/04-pollen-launcher.png) | ![Pollen Lock Screen](docs/screenshots/05-pollen-lockscreen.png) |
 
 ---
 
-## O que a `v1.1.0` inclui
+## O que a `v1.2.0` inclui
 
 | Camada | Especificação Técnica |
 |---|---|
-| **Instalador & Sistema Base** | Arch Linux oficial (`en_CA.UTF-8`, `America/Sao_Paulo`, `sudo` via `wheel`, `root` bloqueado) com assistente **TUI Obsidian Purple** simplificado (`--no-tui` em modo texto) |
+| **Instalador & Sistema Base** | Arch Linux oficial (`en_CA.UTF-8`, `America/Sao_Paulo`, `sudo` via `wheel`, `root` bloqueado) com assistente **TUI Obsidian Purple** corrigido para alto contraste em VT (`--no-tui` em modo texto) |
 | **Kernel** | **`linux-cachyos` único** por padrão (`x86-64-v4` / `znver4`); infraestrutura preservada para gerenciar manualmente múltiplos kernels no Limine (`nox-kernel-ctl`) e guia de requisitos EAC Linux v2 ([`KERNELS-AND-EAC.md`](docs/KERNELS-AND-EAC.md)) |
 | **Armazenamento & Snapshots** | GPT UEFI (`/boot` 4 GiB FAT32 + Btrfs `zstd`: `@`, `@home`, `@log`, `@pkg`, `@.snapshots`, `@swap` + `zram0`), snapshots PRE/POST automáticos (`Snapper` máx. 2 + consolidação `paru`) e restauração assistida (`Limine` / `limine-snapper-restore`) |
 | **Boot & Segurança** | **Limine** com verificação **BLAKE2B** (`nox-limine-integrity`), chaves individuais via **`sbctl`**, `UMASK 022` isolado no alvo e verificações fail-closed |
-| **Desktop & Monitores** | **Umbriel** (`dwindle`, Samsung `2560x1440@165Hz` + AOC `1920x1080@100Hz` vertical `90°`), **Noctalia Shell** (barra superior e dock transparentes fiéis ao PC real), Greeter, Lock Screen e `mpvpaper` |
-| **Launcher & Aplicativos** | **Firefox Pure**, **Kitty**, **Luciole**, **btop**, **fastfetch**, **ProtonPlus** (`proton-cachyos-slr`), **`discord-game-presence`**, filtro automático de launcher (`nox-launcher-filter`: lista inicial limpa mantendo ferramentas técnicas, jogos Steam e apps Waydroid pesquisáveis sem duplicatas) e atualizações nativas via **`pacman`/`paru`** (Topgrade removido) |
-| **Periféricos** | Regras udev/WirePlumber dedicadas para headset **HAVIT Fuxi H3** (`040b:0897`) e controle **8BitDo Ultimate 2 Wireless** (`2dc8:6012` DInput / Steam Input) |
+| **Desktop Integrado (`Pollen`)** | **`pollen-git`** homologado no commit `88110a43c013b7ecfbd0af9b19cd27378c9fb0e4` (`1.3.1.r1139.g88110a43c-1`) integrando **Umbriel** (`dwindle`, Samsung `2560x1440@165Hz` + AOC `1920x1080@100Hz` vertical `90°`), **Luciole**, Shell (barra superior e dock transparentes), Greeter, Login, Settings, Polkit, portal XDG e plugins Luau (`nox/mpvpaper`, `nox/launcher-hidden`), com gerenciamento de ciclo de vida e rollback via **`nox-pollen-ctl`** |
+| **Launcher & Aplicativos** | **Firefox Pure**, **Kitty**, **Luciole**, **btop**, **fastfetch**, **ProtonPlus** (`proton-cachyos-slr`), **`discord-game-presence`**, filtro dinâmico **`nox-launcher-filter`** (lista inicial limpa mantendo jogos Steam, apps Android Waydroid, ferramentas OpenJDK/Qt e exceções pessoais pesquisáveis naturalmente sem duplicatas) e atualizações nativas via **`pacman`/`paru`** |
+| **Periféricos & Desempenho** | Regras udev/WirePlumber dedicadas para headset **HAVIT Fuxi H3** (`040b:0897`) e controle **8BitDo Ultimate 2 Wireless** (`2dc8:6012` / `6013`), espelho `cdn77.cachyos.org` preferencial com fallback, compilação AUR adaptativa à RAM (`!lto`/jobs em hosts com `<10 GiB`) e boot em `10.86s` na VM de homologação |
 
 ---
 
-## Instalação Rápida (`v1.1.0`)
+## Instalação Rápida (`v1.2.0`)
 
 > **AVISO DESTRUTIVO:** O disco escolhido durante a instalação será **formatado integralmente** e **todos os dados existentes serão apagados permanentemente**. Faça backup antes de continuar.
 
-Inicie pela **ISO oficial do Arch Linux** (`archlinux-x86_64.iso` com **`archinstall 4.5`**) em modo UEFI 64 bits, com Secure Boot temporariamente desativado na BIOS e rede ativa (para Wi-Fi via `iwctl`, veja [`docs/INSTALLATION.md`](docs/INSTALLATION.md)), e execute o comando oficial da release **`v1.1.0`**:
+Inicie pela **ISO oficial do Arch Linux** (`archlinux-x86_64.iso` com **`archinstall 4.5`**) em modo UEFI 64 bits, com Secure Boot temporariamente desativado na BIOS e rede ativa (para Wi-Fi via `iwctl`, veja [`docs/INSTALLATION.md`](docs/INSTALLATION.md)), e execute o comando oficial da release **`v1.2.0`**:
 
 ```bash
-curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.1.0/i | sh
+curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.2.0/i | sh
 ```
 
 **Segurança e fluxo do instalador:**
-- O iniciador oficial [`i`](i) na tag imutável **`v1.1.0`** baixa e valida por **HTTPS + SHA-256** o assistente [`nox-install.py`](bootstrap/nox-install.py), que por sua vez valida [`user_configuration.json`](user_configuration.json) e o payload `v1.1.0` antes de qualquer ação em disco (cadeia completa em [`manifests/release.json`](manifests/release.json)).
+- O iniciador oficial [`i`](i) na tag imutável **`v1.2.0`** baixa e valida por **HTTPS + SHA-256** o assistente [`nox-install.py`](bootstrap/nox-install.py), que por sua vez valida [`user_configuration.json`](user_configuration.json) e o payload `v1.2.0` antes de qualquer ação em disco (cadeia completa em [`manifests/release.json`](manifests/release.json)).
 - No assistente **TUI Obsidian Purple**, você escolhe **Disco** (com confirmação exata do dispositivo), **Usuário e Senha** (`sudo` automático), **Hostname** (sugestão `Nox-Device-PC`), **Idioma / Teclado / Fuso** e, se desejar, ajusta extras discretos em **Opções Adicionais** (apps opcionais desmarcados por padrão, Btrfs/`@swap` e perfil de hardware) antes do resumo final, com progresso por etapa (`1/13`–`13/13`) e retomada segura (`--resume-chroot`).
-- Prefere o **método manual com hashes explícitos (`sha256sum -c -`)** ou precisa consultar as releases anteriores ([`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2), [`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1), [`v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0))? Veja [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
+- Prefere o **método manual com hashes explícitos (`sha256sum -c -`)** ou precisa consultar as releases anteriores ([`v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0), [`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2), [`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1), [`v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0))? Veja [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
 
 ---
 
@@ -72,20 +72,20 @@ curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-
 
 | Guia | Assunto |
 |---|---|
-| [`docs/INSTALLATION.md`](docs/INSTALLATION.md) | Guia completo (Wi-Fi `iwctl`, método manual com `sha256sum`, TUI e hashes `v1.1.0`–`v1.0.0`) |
+| [`docs/INSTALLATION.md`](docs/INSTALLATION.md) | Guia completo (Wi-Fi `iwctl`, método manual com `sha256sum`, TUI, `nox-pollen-ctl` e hashes `v1.2.0`–`v1.0.0`) |
 | [`docs/KERNELS-AND-EAC.md`](docs/KERNELS-AND-EAC.md) | Kernels futuros no Limine (`nox-kernel-ctl`) e requisitos oficiais EAC Linux v2 (`eac-setup`) |
 | [`docs/BOOTLOADER-ROADMAP.md`](docs/BOOTLOADER-ROADMAP.md) | Arquitetura atual **Limine** e análise de viabilidade para GRUB / `systemd-boot` |
-| [`docs/KEYBINDS_MIGRATION.md`](docs/KEYBINDS_MIGRATION.md) | Atalhos do compositor **Umbriel** e launcher **Noctalia** |
+| [`docs/KEYBINDS_MIGRATION.md`](docs/KEYBINDS_MIGRATION.md) | Atalhos do compositor **Umbriel** e IPC **`pollen-msg`** |
 | [`docs/SECURE-BOOT-MSI.md`](docs/SECURE-BOOT-MSI.md) | Ativação física do Secure Boot na **MSI PRO B650M-P** (`FQ0001`, `--microsoft`, Fases A–F) |
 | [`docs/SECURE-BOOT.md`](docs/SECURE-BOOT.md) | Arquitetura de **Secure Boot**, `sbctl` e fluxo de 5 estágios |
-| [`docs/RECOVERY.md`](docs/RECOVERY.md) | Manual de recuperação em 10 cenários (`pacman`/`paru`, `limine.conf`, `arch-chroot`) |
-| [`docs/POST_INSTALL_CHECKS.md`](docs/POST_INSTALL_CHECKS.md) | Checklist físico pós-instalação (`RX 9060 XT`, monitores 165/100 Hz, `AX210`, `Fuxi H3`, `8BitDo`) |
-| [`docs/INSTALLED-COMPONENTS.md`](docs/INSTALLED-COMPONENTS.md) | Inventário de pacotes ([`INSTALLED-PACKAGES.tsv`](docs/INSTALLED-PACKAGES.tsv)), serviços e hooks |
-| [`docs/TOPGRADE-PROTON-INTEGRATION.md`](docs/TOPGRADE-PROTON-INTEGRATION.md) | Remoção do Topgrade e fluxo vigente (`pacman` + `paru` + `ProtonPlus`) |
-| [`docs/FINAL-AUDIT-REPORT.md`](docs/FINAL-AUDIT-REPORT.md) | Auditoria de engenharia, testes automatizados e homologação em VMs limpas |
+| [`docs/RECOVERY.md`](docs/RECOVERY.md) | Manual de recuperação em 10 cenários (`pacman`/`paru`, `nox-pollen-ctl rollback`, `limine.conf`, `arch-chroot`) |
+| [`docs/POST_INSTALL_CHECKS.md`](docs/POST_INSTALL_CHECKS.md) | Checklist físico pós-instalação (`RX 9060 XT`, monitores 165/100 Hz, `HDR`/`VRR`, `AX210`, `Fuxi H3`, `8BitDo`) |
+| [`docs/INSTALLED-COMPONENTS.md`](docs/INSTALLED-COMPONENTS.md) | Inventário de pacotes ([`INSTALLED-PACKAGES.tsv`](docs/INSTALLED-PACKAGES.tsv)), serviços, plugins e hooks |
+| [`docs/TOPGRADE-PROTON-INTEGRATION.md`](docs/TOPGRADE-PROTON-INTEGRATION.md) | Remoção do Topgrade e fluxo vigente (`pacman` + `paru` + `nox-pollen-ctl` + `ProtonPlus`) |
+| [`docs/FINAL-AUDIT-REPORT.md`](docs/FINAL-AUDIT-REPORT.md) | Auditoria de engenharia, comparativo `v1.1.0` × `v1.2.0` e homologação em VMs limpas |
 | [`docs/CREDITS-AND-LICENSES.md`](docs/CREDITS-AND-LICENSES.md) | Autoria (`AGPL-3.0`) e créditos dos projetos upstream |
-| [`docs/RELEASE-NOTES-v1.1.0.md`](docs/RELEASE-NOTES-v1.1.0.md) | Notas da release `v1.1.0` |
-| [`docs/RELEASE-NOTES-v1.0.2.md`](docs/RELEASE-NOTES-v1.0.2.md) | Notas da release anterior `v1.0.2` |
+| [`docs/RELEASE-NOTES-v1.2.0.md`](docs/RELEASE-NOTES-v1.2.0.md) | Notas completas da release `v1.2.0` |
+| [`docs/RELEASE-NOTES-v1.1.0.md`](docs/RELEASE-NOTES-v1.1.0.md) | Notas da release anterior `v1.1.0` |
 
 ---
 
@@ -93,11 +93,11 @@ curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-
 
 - **Hardware-alvo específico:** exige CPU **`x86-64-v4`** (AMD Zen 4 / Zen 5) e **UEFI 64 bits**; calibrado para **MSI PRO B650M-P (`MS-7E27`)**, **Ryzen 5 7500F**, **Radeon RX 9060 XT**, **Intel AX210** e monitores Samsung Odyssey G5 (`DP-1`) + AOC 24B35 (`HDMI-A-1`).
 - **ISO homologada:** validado sobre a ISO oficial do Arch Linux com **`archinstall 4.5`** (`archlinux-x86_64.iso`).
-- **Validação física pendente:** toda a validação ponta a ponta da `v1.1.0` foi executada em VM QEMU/KVM OVMF (`ISO → Boot 1 → Boot 2`); verificações presenciais no hardware físico (`RX 9060 XT`, taxas reais `165 Hz`/`100 Hz`, `AX210`, dongle `Fuxi H3`, botões extras/giroscópio do `8BitDo Ultimate 2 Wireless`, `AULA F75` e política `FQ0001`/EAC com TPM 2.0 na BIOS) seguem documentadas em [`docs/POST_INSTALL_CHECKS.md`](docs/POST_INSTALL_CHECKS.md).
-- **Modelo de confiança:** sem chave PGP pré-instalada na ISO oficial do Arch Linux, a cadeia apoia-se na tag imutável `v1.1.0`, HTTPS estrito e verificação SHA-256 em cada estágio.
+- **Validação física pendente:** toda a validação ponta a ponta da `v1.2.0` foi executada em VM QEMU/KVM OVMF (`ISO → Boot 1 → Boot 2`); verificações presenciais no hardware físico (`RX 9060 XT`, captura de tela nativa com EGL de hardware, taxas reais `165 Hz`/`100 Hz`, HDR/VRR, `AX210`, dongle `Fuxi H3`, botões extras/giroscópio do `8BitDo Ultimate 2 Wireless`, `AULA F75`, desempenho real de jogos e política `FQ0001`/EAC com TPM 2.0 na BIOS) seguem documentadas em [`docs/POST_INSTALL_CHECKS.md`](docs/POST_INSTALL_CHECKS.md).
+- **Modelo de confiança:** sem chave PGP pré-instalada na ISO oficial do Arch Linux, a cadeia apoia-se na tag imutável `v1.2.0`, HTTPS estrito e verificação SHA-256 em cada estágio.
 
 ---
 
 ## Créditos e Licença
 
-Scripts, hooks, assistente e identidade visual originais deste repositório são licenciados sob **[GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)**. Créditos integrais dos componentes upstream pertencem aos projetos **Arch Linux**, **CachyOS**, **Limine**, **Umbriel**, **Noctalia Shell**, **sbctl**, **Snapper**, **snap-pac**, **limine-snapper-sync**, **ProtonPlus** e **discord-game-presence** ([`docs/CREDITS-AND-LICENSES.md`](docs/CREDITS-AND-LICENSES.md)).
+Scripts, hooks, assistente e identidade visual originais deste repositório são licenciados sob **[GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)**. Créditos integrais dos componentes upstream pertencem aos projetos **Arch Linux**, **CachyOS**, **Limine**, **Pollen Desktop** (**Umbriel**, **Luciole**, **Pollen Shell**, **Greeter**, **Login**, **Settings**, **Polkit**), **sbctl**, **Snapper**, **snap-pac**, **limine-snapper-sync**, **ProtonPlus** e **discord-game-presence** ([`docs/CREDITS-AND-LICENSES.md`](docs/CREDITS-AND-LICENSES.md)).

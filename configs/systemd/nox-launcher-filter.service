@@ -1,6 +1,8 @@
 [Unit]
-Description=Synchronize Noctalia launcher smart visibility rules (non-destructive)
+Description=Synchronize Pollen launcher smart visibility rules and hidden search index (non-destructive)
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
+ExecStartPre=/usr/bin/sleep 0.6
 ExecStart=/usr/local/libexec/nox/nox-launcher-filter sync

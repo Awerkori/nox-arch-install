@@ -1,6 +1,6 @@
 [Unit]
 Description=Nox Desktop Session Initialization (Display Profile, Dark Mode, XDG, Audio)
-After=umbriel-session.target pipewire.service wireplumber.service
+After=umbriel-session.target pollen-desktop.service pipewire.service wireplumber.service
 Wants=pipewire.service wireplumber.service
 
 [Service]

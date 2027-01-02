@@ -78,7 +78,7 @@ command -v "$SBCTL_BIN" >/dev/null 2>&1 || {
 }
 
 # Stage 1: Preparation of local per-install Secure Boot keys
-if "$SBCTL_BIN" setup --print-state --json 2>/dev/null | grep -q '"installed": true'; then
+if grep -q '"installed": true' < <("$SBCTL_BIN" setup --print-state --json 2>/dev/null); then
   pass "Stage 1 (Key Preparation): sbctl per-install private keys present"
 else
   fail "Stage 1 (Key Preparation): sbctl keys not generated"
@@ -93,7 +93,7 @@ fi
 
 # Stage 2: Signature of EFI binaries (and any kernel images present on ESP)
 for efi in "${BOOT_MP}/EFI/limine/limine_x64.efi" "${BOOT_MP}/EFI/BOOT/BOOTX64.EFI"; do
-  if [[ -s "$efi" ]] && "$SBCTL_BIN" verify "$efi" 2>/dev/null | grep -q 'is signed'; then
+  if [[ -s "$efi" ]] && grep -q 'is signed' < <("$SBCTL_BIN" verify "$efi" 2>/dev/null); then
     pass "Stage 2 (Binary Signature): ✓ $efi is signed"
   else
     fail "Stage 2 (Binary Signature): ✗ unsigned or missing EFI binary: $efi"
@@ -104,7 +104,7 @@ EAC_CA_CERT="${NOX_EAC_CA_CERT:-/usr/share/cachyos-eac/cachyos-eac-ca.crt}"
 while IFS= read -r kfile; do
   [[ -n "$kfile" && -f "$kfile" ]] || continue
   if [[ "$kfile" == *linux-cachyos-eac* ]]; then
-    if "$SBCTL_BIN" verify "$kfile" 2>/dev/null | grep -q 'is signed'; then
+    if grep -q 'is signed' < <("$SBCTL_BIN" verify "$kfile" 2>/dev/null); then
       fail "Stage 2 (EAC Kernel Signature): ✗ $kfile assinado com sbctl local (EAC exige assinatura exclusiva CachyOS CA)"
     elif [[ -f "$EAC_CA_CERT" ]] && command -v sbverify >/dev/null 2>&1; then
       if sbverify --cert "$EAC_CA_CERT" "$kfile" >/dev/null 2>&1; then
@@ -117,7 +117,7 @@ while IFS= read -r kfile; do
     fi
     continue
   fi
-  if "$SBCTL_BIN" verify "$kfile" 2>/dev/null | grep -q 'is signed'; then
+  if grep -q 'is signed' < <("$SBCTL_BIN" verify "$kfile" 2>/dev/null); then
     pass "Stage 2 (Kernel Signature): ✓ $kfile is signed"
   else
     fail "Stage 2 (Kernel Signature): ✗ unsigned kernel image: $kfile"

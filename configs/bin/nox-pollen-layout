@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate per-output Noctalia lockscreen widget geometry and mpvpaper assignments."""
+"""Generate per-output mpvpaper assignments for Pollen Desktop."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any
 
 WP_DIR = Path("/usr/share/nox-archinstall/wallpapers")
-ICON_EMBLEM_GIF = "/usr/share/nox-archinstall/icons/nox-lockscreen-emblem.gif"
 WP_LANDSCAPE_VIDEO = str(WP_DIR / "nox-g5-runtime.webm")
 WP_PORTRAIT_VIDEO = str(WP_DIR / "nox-aoc-runtime.webm")
 
@@ -150,125 +149,6 @@ def build_mpvpaper_assignments(outputs: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _safe_id(connector: str) -> str:
-    return "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in connector)
-
-
-def build_lockscreen_widgets_toml(outputs: list[dict[str, Any]]) -> str:
-    if not outputs:
-        outputs = [{"name": "Virtual-1", "width": 1920, "height": 1080}]
-
-    widget_order: list[str] = []
-    blocks: list[str] = [
-        "# Auto-generated architectural lockscreen layout for Project Nox",
-        "[lockscreen_widgets]",
-        "enabled = true",
-        "schema_version = 2",
-    ]
-
-    widget_blocks: list[str] = []
-    for idx, out in enumerate(outputs):
-        name = str(out.get("name", "")).strip() or f"output-{idx}"
-        w, h, _ = _output_dimensions(out)
-        sid = _safe_id(name)
-        cx = round(w * 0.5, 1)
-
-        emblem_id = f"lockscreen-widget-emblem-{sid}"
-        clock_id = f"lockscreen-widget-clock-{sid}"
-        date_id = f"lockscreen-widget-date-{sid}"
-        login_id = f"lockscreen-login-box@{name}"
-
-        emblem_cy = round(max(110.0, h * 0.145), 1)
-        clock_cy = round(max(emblem_cy + 114.0, h * 0.300), 1)
-        date_cy = round(clock_cy + 48.0, 1)
-        login_cy = round(max(date_cy + 132.0, h * 0.545), 1)
-
-        widget_order.extend([emblem_id, clock_id, date_id, login_id])
-
-        widget_blocks.extend(
-            [
-                "",
-                f'[lockscreen_widgets.widget."{emblem_id}"]',
-                'type = "sticker"',
-                f'output = "{name}"',
-                f"cx = {cx}",
-                f"cy = {emblem_cy}",
-                "box_width = 160.0",
-                "box_height = 160.0",
-                "rotation = 0.0",
-                f'[lockscreen_widgets.widget."{emblem_id}".settings]',
-                f'image_path = "{ICON_EMBLEM_GIF}"',
-                "opacity = 0.98",
-                "background = false",
-                "",
-                f'[lockscreen_widgets.widget."{clock_id}"]',
-                'type = "clock"',
-                f'output = "{name}"',
-                f"cx = {cx}",
-                f"cy = {clock_cy}",
-                "box_width = 340.0",
-                "box_height = 76.0",
-                "rotation = 0.0",
-                f'[lockscreen_widgets.widget."{clock_id}".settings]',
-                'clock_style = "digital"',
-                'format = "{:%H:%M}"',
-                'font_family = "Outfit"',
-                'color = "#f5f2ff"',
-                "center_text = true",
-                "shadow = true",
-                "background = false",
-                "",
-                f'[lockscreen_widgets.widget."{date_id}"]',
-                'type = "clock"',
-                f'output = "{name}"',
-                f"cx = {cx}",
-                f"cy = {date_cy}",
-                "box_width = 340.0",
-                "box_height = 24.0",
-                "rotation = 0.0",
-                f'[lockscreen_widgets.widget."{date_id}".settings]',
-                'clock_style = "digital"',
-                'format = "{:%A, %d %b %Y}"',
-                'font_family = "Plus Jakarta Sans"',
-                'color = "#d4c6f7"',
-                "center_text = true",
-                "shadow = false",
-                "background = false",
-                "",
-                f'[lockscreen_widgets.widget."{login_id}"]',
-                'type = "login_box"',
-                f'output = "{name}"',
-                f"cx = {cx}",
-                f"cy = {login_cy}",
-                "box_width = 520.0",
-                "box_height = 0.0",
-                "rotation = 0.0",
-                f'[lockscreen_widgets.widget."{login_id}".settings]',
-                'layout = "regular"',
-                "show_session_buttons = true",
-                "show_media = false",
-                "show_media_controls = false",
-                "show_weather = false",
-                'background_color = "surface_container"',
-                "background_opacity = 0.90",
-                "background_radius = 16",
-                "input_opacity = 0.94",
-                "input_radius = 10",
-                "center_password_text = false",
-                "show_caps_lock = true",
-                "show_keyboard_layout = false",
-                "show_password_reveal = true",
-                "show_login_button = true",
-                "show_unlock_hint = false",
-            ]
-        )
-
-    order_toml = ", ".join(f'"{wid}"' for wid in widget_order)
-    blocks.append(f"widget_order = [{order_toml}]")
-    blocks.extend(widget_blocks)
-    return "\n".join(blocks) + "\n"
-
-
 def _atomic_write(path: Path, content: str) -> None:
     if str(path) == "/dev/null" or path.is_char_device() or path.is_block_device():
         return
@@ -279,16 +159,15 @@ def _atomic_write(path: Path, content: str) -> None:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Generate Noctalia lockscreen layout and mpvpaper assignments.")
+    parser = argparse.ArgumentParser(description="Generate Pollen mpvpaper per-output assignments.")
     parser.add_argument("--input-json", default=None, help="Optional JSON file mocking umbriel outputs --json")
-    parser.add_argument("--lockscreen-out", default=None, help="Output path for nox-lockscreen-widgets.toml")
     parser.add_argument("--mpvpaper-out", default=None, help="Output path for mpvpaper/assignments.json")
-    parser.add_argument("--dry-run", action="store_true", help="Print generated TOML and JSON to stdout")
-    parser.add_argument("--init-once", action="store_true", help="Run once before Noctalia starts if marker is absent")
+    parser.add_argument("--dry-run", action="store_true", help="Print generated JSON to stdout")
+    parser.add_argument("--init-once", action="store_true", help="Run once if marker is absent")
     args = parser.parse_args(argv)
 
     state_home = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
-    marker = state_home / "noctalia/.nox-layout-seeded-v2"
+    marker = state_home / "pollen/.nox-layout-seeded-v1"
     if args.init_once and marker.exists():
         return 0
 
@@ -303,22 +182,13 @@ def main(argv: list[str]) -> int:
                 merged[o["name"]] = o
         outputs = list(merged.values())
 
-    toml_txt = build_lockscreen_widgets_toml(outputs)
     mpv_json = json.dumps(build_mpvpaper_assignments(outputs), indent=2) + "\n"
 
     if args.dry_run:
-        print(toml_txt)
-        print("---")
         print(mpv_json, end="")
         return 0
 
-    cfg_home = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-    state_home = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
-    ls_path = Path(args.lockscreen_out) if args.lockscreen_out else cfg_home / "noctalia/nox-lockscreen-widgets.toml"
-    mpv_path = Path(args.mpvpaper_out) if args.mpvpaper_out else state_home / "noctalia/mpvpaper/assignments.json"
-
-    if args.lockscreen_out != "none":
-        _atomic_write(ls_path, toml_txt)
+    mpv_path = Path(args.mpvpaper_out) if args.mpvpaper_out else state_home / "pollen/mpvpaper/assignments.json"
     if args.mpvpaper_out != "none":
         _atomic_write(mpv_path, mpv_json)
     if args.init_once:

@@ -1,23 +1,16 @@
-# mpvpaper video wallpaper. A headless [[service]] supervises one mpvpaper instance
-# per output (driven through a single long-lived helper process, so reassigning a
-# video never spawns a new stream). The [[panel]] is a per-output video picker and the
-# bar [[widget]] opens it. When a video is assigned to an output, the service asks the
-# host to drop its own wallpaper surface there (noctalia.setWallpaperEnabled) so the
-# mpvpaper surface shows through; clearing the video restores it.
-#
-# Requires the external `mpvpaper` command (which pulls in mpv). mpv is also used to
-# generate the picker thumbnails.
+# mpvpaper video wallpaper plugin for Pollen Desktop (plugin_api = 1).
+# Adapted from noctalia/mpvpaper with dual-monitor phase sync for Project Nox.
 
-id = "noctalia/mpvpaper"
+id = "nox/mpvpaper"
 name = "Video Wallpaper"
-version = "1.2.2"
-plugin_api = 43
-author = "noctalia"
+version = "1.3.0"
+plugin_api = 1
+author = "nox"
 license = "MIT"
 dependencies = ["mpvpaper", "mpv"]
 tags = ["wallpaper", "video"]
 icon = "movie"
-description = "Video wallpapers via mpvpaper."
+description = "Video wallpapers via mpvpaper with dual-monitor phase sync."
 
 [[setting]]
 key = "video_directory"
@@ -30,6 +23,7 @@ default = ""
 key = "mute"
 type = "bool"
 label_key = "settings.mute.label"
+description_key = "settings.mute.description"
 default = true
 
 [[setting]]
@@ -40,18 +34,6 @@ description_key = "settings.hardware_decode.description"
 default = true
 
 [[setting]]
-key = "auto_pause"
-type = "select"
-label_key = "settings.auto_pause.label"
-description_key = "settings.auto_pause.description"
-default = "full"
-options = [
-  { value = "off", label_key = "settings.auto_pause.options.off" },
-  { value = "max", label_key = "settings.auto_pause.options.max" },
-  { value = "full", label_key = "settings.auto_pause.options.full" },
-]
-
-[[setting]]
 key = "mpv_options"
 type = "string"
 label_key = "settings.mpv_options.label"
@@ -59,11 +41,23 @@ description_key = "settings.mpv_options.description"
 default = ""
 
 [[setting]]
-key = "run_as_systemd"
-type = "bool"
-label_key = "settings.run_as_systemd.label"
-description_key = "settings.run_as_systemd.description"
-default = false
+key = "auto_pause"
+type = "select"
+label_key = "settings.auto_pause.label"
+description_key = "settings.auto_pause.description"
+default = "full"
+
+  [[setting.options]]
+  value = "off"
+  label_key = "settings.auto_pause.options.off"
+
+  [[setting.options]]
+  value = "max"
+  label_key = "settings.auto_pause.options.max"
+
+  [[setting.options]]
+  value = "full"
+  label_key = "settings.auto_pause.options.full"
 
 [[setting]]
 key = "extract_last_frame"
@@ -73,13 +67,19 @@ description_key = "settings.extract_last_frame.description"
 default = true
 
 [[setting]]
+key = "run_as_systemd"
+type = "bool"
+label_key = "settings.run_as_systemd.label"
+description_key = "settings.run_as_systemd.description"
+default = false
+
+[[setting]]
 key = "cpu_quota"
 type = "int"
 label_key = "settings.cpu_quota.label"
 default = 0
 min = 0
-max = 1600
-step = 10
+max = 1000
 visible_when = { key = "run_as_systemd", values = ["true"] }
 
 [[setting]]
@@ -123,21 +123,18 @@ label_key = "settings.dual_sync.label"
 description_key = "settings.dual_sync.description"
 default = true
 
-# Headless background service: owns the mpvpaper logic and per-output assignments.
 [[service]]
 id = "service"
 entry = "mpvpaper_service.luau"
 
-# Per-output video picker.
 [[panel]]
 id = "picker"
 entry = "panel.luau"
 width = 920
 height = 780
-placement = "attached"
-position = "auto"
+placement = "floating"
+position = "center"
 
-# Bar tile that opens the picker.
 [[widget]]
 id = "mpvpaper"
 entry = "widget.luau"
@@ -148,7 +145,7 @@ entry = "widget.luau"
   label_key = "settings.glyph.label"
   default = "movie"
 
-# Control center shortcut that opens the picker.
-[[shortcut]]
-id = "shortcut"
-entry = "shortcut.luau"
+[[control]]
+id = "control"
+entry = "control.luau"
+presentation = "tile"

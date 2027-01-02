@@ -1,7 +1,10 @@
 [Unit]
-Description=Watch XDG application directories and Nox launcher policy for automatic Noctalia cleanup
+Description=Watch XDG application directories and Nox launcher policy for automatic Pollen cleanup
+StartLimitIntervalSec=0
 
 [Path]
+TriggerLimitIntervalSec=0
+TriggerLimitBurst=0
 PathChanged=/usr/share/applications
 PathChanged=/usr/local/share/applications
 PathChanged=/var/lib/flatpak/exports/share/applications

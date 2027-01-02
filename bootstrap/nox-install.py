@@ -34,16 +34,16 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-NOX_RELEASE_VERSION = "v1.1.0"
-OFFICIAL_CONFIG_COMMIT = "ee5dd2a4cfe9d3cab717f797fd881f8c340d9e7b"
+NOX_RELEASE_VERSION = "v1.2.0"
+OFFICIAL_CONFIG_COMMIT = "f24461166cc0580c388b6390fdf9ccf228f7f1ab"
 DEFAULT_CONFIG_URL = (
     f"https://raw.githubusercontent.com/Awerkori/nox-arch-install/{OFFICIAL_CONFIG_COMMIT}/user_configuration.json"
 )
-OFFICIAL_CONFIG_SHA256 = "acf42fdf968d17d50d2f35026aee80e3ae897edc850c567dfa9d684391114921"
+OFFICIAL_CONFIG_SHA256 = "f0ba095bc995aedc04286a9bad64c48ca495bd0b7dbc90a48f66ddfc2c735f01"
 OFFICIAL_PAYLOAD_URL = (
-    "https://github.com/Awerkori/nox-arch-install/releases/download/v1.1.0/nox-archinstall-payload-v1.1.0.tar.gz"
+    "https://github.com/Awerkori/nox-arch-install/releases/download/v1.2.0/nox-archinstall-payload-v1.2.0.tar.gz"
 )
-OFFICIAL_PAYLOAD_SHA256 = "d7169aba595a483848193598dc35d7409e78c62ace35327e77caab3f3065951c"
+OFFICIAL_PAYLOAD_SHA256 = "c74ed62a4182346ae8769e6e4ebbf74d16dd8929a0fd57fd937b7dc4b4e2f9b2"
 
 LEGACY_RC_TAG = "v1.0.0-rc10"
 LEGACY_RC_PREFIX = "v1.0.0-rc"
@@ -281,7 +281,7 @@ NOX_STAGES_ORDER: list[tuple[str, str]] = [
     ("20-cachyos-kernel", "Kernel linux-cachyos e Limine"),
     ("30-cachyos-settings", "Paru, otimizacoes CachyOS e sudo"),
     ("40-network", "Rede NetworkManager + iwd e BBR"),
-    ("50-desktop", "Desktop Umbriel, Noctalia e ProtonPlus"),
+    ("50-desktop", "Pollen Desktop (Umbriel, Luciole, Greeter) e ProtonPlus"),
     ("51-input-displays", "Teclado, idioma, monitores e Greeter"),
     ("52-audio", "Audio PipeWire, Bluetooth e Fuxi H3"),
     ("53-appearance", "Obsidian Purple, dock, launcher e fontes"),
@@ -1624,13 +1624,32 @@ def _init_curses_colors() -> dict[str, int]:
         bg = -1
     except curses.error:
         bg = curses.COLOR_BLACK
+    # Use high-contrast ANSI pairs on 8/16-color Linux VT consoles (avoiding black-on-brown/yellow)
+    # and true Obsidian Purple tones on 256-color terminals.
+    if getattr(curses, "COLORS", 8) >= 256:
+        curses.init_pair(1, 231, 54)   # white on deep obsidian purple header
+        curses.init_pair(2, 141, bg)   # soft violet accent
+        curses.init_pair(3, 220, bg)   # gold
+        curses.init_pair(4, 78, bg)    # emerald ok
+        curses.init_pair(5, 203, bg)   # crisp red warning
+        curses.init_pair(6, 231, 92)   # bright white on electric purple selected row
+        curses.init_pair(7, 250, bg)   # clean light gray readable muted text
+        return {
+            "header": curses.color_pair(1) | curses.A_BOLD,
+            "accent": curses.color_pair(2) | curses.A_BOLD,
+            "gold": curses.color_pair(3) | curses.A_BOLD,
+            "ok": curses.color_pair(4) | curses.A_BOLD,
+            "err": curses.color_pair(5) | curses.A_BOLD,
+            "sel": curses.color_pair(6) | curses.A_BOLD,
+            "muted": curses.color_pair(7),
+        }
     curses.init_pair(1, curses.COLOR_WHITE, curses.COLOR_MAGENTA)
     curses.init_pair(2, curses.COLOR_MAGENTA, bg)
     curses.init_pair(3, curses.COLOR_YELLOW, bg)
     curses.init_pair(4, curses.COLOR_GREEN, bg)
     curses.init_pair(5, curses.COLOR_RED, bg)
-    curses.init_pair(6, curses.COLOR_BLACK, curses.COLOR_YELLOW)
-    curses.init_pair(7, curses.COLOR_CYAN, bg)
+    curses.init_pair(6, curses.COLOR_WHITE, curses.COLOR_MAGENTA)
+    curses.init_pair(7, curses.COLOR_WHITE, bg)
     return {
         "header": curses.color_pair(1) | curses.A_BOLD,
         "accent": curses.color_pair(2) | curses.A_BOLD,
@@ -1678,24 +1697,23 @@ def _tui_draw_frame(
     banner = f" PROJECT NOX ARCHINSTALL {NOX_RELEASE_VERSION}  |  {title} "
     _safe_addnstr(stdscr, 0, 0, banner.ljust(max(1, max_x - 1)), max_x - 1, colors["header"])
 
-    # Step / readiness indicators
+    # Step / readiness indicators on a single row when terminal width permits, colored per pill
     row = 2
-    pills = []
+    cx = 2
     for i, st in enumerate(step_titles):
         is_done = done_flags[i] if (done_flags and i < len(done_flags)) else (i < step_idx)
         if is_done and i != step_idx:
-            pills.append(f"[✓] {st}")
+            pill, attr = f"[✓] {st}", colors["ok"]
         elif i == step_idx:
-            pills.append(f"[▶] {st}")
+            pill, attr = f"[▶] {st}", colors["gold"]
         else:
-            pills.append(f"[ ] {st}")
-    step_line = "  ".join(pills[:4])
-    step_line2 = "  ".join(pills[4:])
-    _safe_addnstr(stdscr, row, 2, step_line, w - 2, colors["gold"] if step_idx < 4 else colors["muted"])
+            pill, attr = f"[ ] {st}", colors["muted"]
+        if cx > 2 and cx + len(pill) >= max_x - 2:
+            row += 1
+            cx = 2
+        _safe_addnstr(stdscr, row, cx, pill, max(1, max_x - cx - 2), attr)
+        cx += len(pill) + 2
     row += 1
-    if step_line2:
-        _safe_addnstr(stdscr, row, 2, step_line2, w - 2, colors["gold"] if step_idx >= 4 else colors["muted"])
-        row += 1
     try:
         stdscr.hline(row, 1, curses.ACS_HLINE, max(1, max_x - 2))
     except curses.error:
@@ -1704,7 +1722,9 @@ def _tui_draw_frame(
     max_expl_row = max(row + 1, max_y // 2)
     for line in _wrap_explanation(explanation, w - 2):
         if row < min(max_expl_row, max_y - 5):
-            _safe_addnstr(stdscr, row, 2, line, w - 2, colors["muted"])
+            upper_l = line.upper()
+            line_attr = colors["err"] if any(k in upper_l for k in ("APAGAR TUDO", "APAGADAS PERMANENTEMENTE", "AVISO:")) else colors["muted"]
+            _safe_addnstr(stdscr, row, 2, line, w - 2, line_attr)
             row += 1
     try:
         stdscr.hline(max(0, max_y - 2), 1, curses.ACS_HLINE, max(1, max_x - 2))
@@ -1764,9 +1784,11 @@ def _tui_menu(
             enabled = item.get("enabled", True)
             prefix = "▶ " if i == cur else "  "
             badge = f"[{item['badge']}] " if item.get("badge") else ""
-            label = f"{prefix}{badge}{item['label']}"
+            raw_label = f"{prefix}{badge}{item['label']}"
+            row_w = max(10, max_x - 6)
+            label = raw_label.ljust(row_w) if i == cur else raw_label
             attr = colors["sel"] if i == cur else (colors["muted"] if not enabled else curses.A_NORMAL)
-            _safe_addnstr(stdscr, row, 3, label, max_x - 6, attr)
+            _safe_addnstr(stdscr, row, 3, label, row_w, attr)
             row += 1
             detail = item.get("detail", "")
             if detail and row < max_y - 2:
@@ -2112,7 +2134,7 @@ def _run_curses_wizard(
                 [
                     {"label": f"Idioma / Locale : {st['locale']}", "detail": "Idioma principal e formato regional."},
                     {"label": f"Layout Teclado  : {st['keyboard']}", "detail": "Usado no console TTY, Greeter e Umbriel."},
-                    {"label": f"Fuso Horario    : {st['timezone']}", "detail": "Relogio do sistema, Snapper e Noctalia."},
+                    {"label": f"Fuso Horario    : {st['timezone']}", "detail": "Relogio do sistema, Snapper e Pollen Desktop."},
                     {"label": "Voltar ao Menu Principal", "detail": ""},
                 ],
                 done_flags=_done_flags(st),
@@ -2266,7 +2288,7 @@ def _run_curses_wizard(
                 {"label": f"Aplicativos Opcionais   : {opt_txt}", "detail": "Escolha opcional por categorias (Steam, Discord, OBS, IDEs).", "action": "optional"},
                 {"label": f"Armazenamento Btrfs/@swap : compress={st['btrfs_compression']} | @swap={st['swap_mode']}", "detail": "Compressao Btrfs e politica de swapfile (padrao recomendado).", "action": "storage"},
                 {"label": f"Hardware (CPU/Perifericos): {st['cpu_profile']} ({eff_cpu}) | hw={st['hardware_peripherals']}", "detail": "Otimizacao CachyOS e regras especificas dos perifericos.", "action": "hardware"},
-                {"label": f"Rede & O que o Nox instala: {net_lbl}", "detail": "Kernel unico linux-cachyos, Limine + Snapper + sbctl, Umbriel + Noctalia.", "action": "info"},
+                {"label": f"Rede & O que o Nox instala: {net_lbl}", "detail": "Kernel unico linux-cachyos, Limine + Snapper + sbctl, Pollen Desktop.", "action": "info"},
                 {"label": "Restaurar padroes recomendados Nox", "detail": "Mantem disco, conta e hostname; restaura extras ao padrao.", "action": "reset"},
                 {"label": "Voltar ao Menu Principal", "detail": "", "action": "back"},
             ]
@@ -2302,7 +2324,7 @@ def _run_curses_wizard(
                 ]
                 info_expl = (
                     f"Configuracao : {config_mode_label} | Archinstall {archinstall_ver}\n"
-                    "Sistema base : kernel unico linux-cachyos + Limine (Snapper + sbctl) + Umbriel + Noctalia Obsidian Purple.\n"
+                    "Sistema base : kernel unico linux-cachyos + Limine (Snapper + sbctl) + Pollen Desktop Obsidian Purple.\n"
                     "Kernels extras no futuro: suportados pos-instalacao via pacman + nox-kernel-ctl (ver docs/KERNELS-AND-EAC.md)."
                 )
                 _tui_menu(stdscr, colors, 4, step_titles, "Rede & Arquitetura do Sistema", info_expl, info_items, done_flags=_done_flags(st))
@@ -2344,7 +2366,7 @@ def _run_curses_wizard(
             ]
 
             expl = (
-                f"Nox Padrao: kernel unico linux-cachyos + Limine (Snapper + sbctl) + Umbriel + Noctalia Obsidian Purple.\n"
+                f"Nox Padrao: kernel unico linux-cachyos + Limine (Snapper + sbctl) + Pollen Desktop Obsidian Purple.\n"
                 f"Payload {payload_sha[:10]}... | Navegue livremente pelas opcoes e selecione INSTALAR quando estiver pronto."
             )
             cur_step = 5 if (disk_ok and user_ok) else (0 if not disk_ok else 1)
@@ -2401,7 +2423,7 @@ def _run_curses_wizard(
                     f"Disco alvo     : {d_final['path']} ({d_final['model']}, {d_final['size_gib']:.1f} GiB) — APAGAR TUDO\n"
                     f"Usuario / Host : {state['username']} (sudo/wheel, root bloqueado) @ {state['hostname']}\n"
                     f"Idioma/Teclado : {state['locale']} | {state['keyboard']} | Fuso: {state['timezone']}\n"
-                    f"Sistema Nox    : linux-cachyos (unico) | Limine (Snapper + sbctl) | Umbriel + Noctalia\n"
+                    f"Sistema Nox    : linux-cachyos (unico) | Limine (Snapper + sbctl) | Pollen Desktop\n"
                     f"Extras         : Btrfs={state['btrfs_compression']} | @swap={state['swap_mode']} | CPU={eff_cpu} | Apps={', '.join(state['optional_packages']) or 'nenhum'}"
                 )
                 act_f, f_idx = _tui_menu(
@@ -2438,7 +2460,7 @@ def _run_linear_wizard(
     cli_args: argparse.Namespace,
 ) -> dict[str, Any] | None:
     print(theme.header("Menu Interativo (Modo Texto)", "Instalacao enxuta e personalizavel do Project Nox"))
-    print(f"  * Sistema padrao : linux-cachyos (unico) + Limine (Snapper + sbctl) + Umbriel + Noctalia")
+    print(f"  * Sistema padrao : linux-cachyos (unico) + Limine (Snapper + sbctl) + Pollen Desktop")
     print(f"  * Configuracao   : {config_mode_label}")
     print(f"  * Payload        : {payload_url} ({payload_sha[:16]}...) | Archinstall {archinstall_ver}")
     if net_diag:

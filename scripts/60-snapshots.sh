@@ -65,7 +65,7 @@ if ! snapper --no-dbus -c root get-config >/dev/null 2>&1; then
 fi
 
 # Inform limine-snapper-sync when /.snapshots is backed by top-level /@.snapshots
-if findmnt -no OPTIONS /.snapshots 2>/dev/null | tr ',' '\n' | grep -qE '^subvol=/?@\.snapshots$'; then
+if grep -qE '^subvol=/?@\.snapshots$' < <(findmnt -no OPTIONS /.snapshots 2>/dev/null | tr ',' '\n'); then
   sed -i '/^ROOT_SNAPSHOTS_PATH=/d' /etc/default/limine
   printf 'ROOT_SNAPSHOTS_PATH="/@.snapshots"\n' >>/etc/default/limine
 fi

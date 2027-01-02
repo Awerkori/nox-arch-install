@@ -70,7 +70,7 @@ stage_human_title() {
     20-cachyos-kernel) echo "Kernel linux-cachyos, Limine e boot" ;;
     30-cachyos-settings) echo "Paru, otimizacoes CachyOS, SCX e sudo" ;;
     40-network) echo "Rede NetworkManager + iwd e TCP BBR" ;;
-    50-desktop) echo "Desktop Umbriel, Noctalia, Firefox Pure e ProtonPlus" ;;
+    50-desktop) echo "Pollen Desktop (Umbriel, Luciole, Greeter), Firefox Pure e ProtonPlus" ;;
     51-input-displays) echo "Teclado, localizacao, monitores e Greeter" ;;
     52-audio) echo "Audio PipeWire, WirePlumber, Bluetooth e Fuxi H3" ;;
     53-appearance) echo "Tema Obsidian Purple, dock, launcher e fontes" ;;

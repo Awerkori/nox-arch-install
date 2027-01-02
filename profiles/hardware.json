@@ -1,11 +1,23 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "profile_name": "nox-zen4-desktop",
+  "motherboard": {
+    "vendor": "Micro-Star International Co., Ltd.",
+    "model": "PRO B650M-P (MS-7E27)"
+  },
   "cpu": {
+    "model": "AMD Ryzen 5 7500F 6-Core Processor",
     "required_isa": "x86-64-v4",
     "preferred_arch_tier": "znver4",
     "zen_families": [25, 26],
     "fallback_profile": "generic-v4-or-abort"
+  },
+  "gpu": {
+    "vendor": "AMD/ATI",
+    "model": "Navi 44 [Radeon RX 9060 XT]",
+    "pci_id": "1002:7590",
+    "driver": "amdgpu",
+    "vulkan_icd": "RADV"
   },
   "displays": {
     "primary": {
@@ -41,14 +53,22 @@
     "xkb_variant": "intl",
     "xkb_options": "",
     "vconsole_keymap": "us-acentos",
-    "reference_device": "Aula F75 (Compx 2.4G Wireless Receiver)"
+    "reference_device": "Aula F75 (Compx 2.4G Wireless Receiver, 3554:fa09)"
+  },
+  "peripherals": {
+    "gamepad_8bitdo_u2w": {
+      "model": "8BitDo Ultimate 2 Wireless",
+      "dinput_product_id": "6012",
+      "xinput_product_id": "310b",
+      "receiver_idle_product_id": "6013",
+      "usb_ids": ["2dc8:6012", "2dc8:6013"]
+    }
   },
   "audio": {
+    "onboard_codec": "Realtek ALC1220 (MSI 1462:9e27)",
     "fuxi_h3": {
       "card_id": "FuxiH3",
-      "usb_vendor_id": "040b",
-      "usb_product_id": "0897",
-      "alsa_input_node": "alsa_input.usb-XiiSound_Technology_Corporation_Fuxi-H3-00.mono-fallback",
+      "usb_id": "040b:0897",
       "vendor_match": "XiiSound",
       "model_match": "Fuxi-H3",
       "preferred_profile": "output:iec958-stereo+input:mono-fallback",
@@ -58,19 +78,13 @@
       "mixer_digital_value": 100
     }
   },
-  "peripherals": {
-    "gamepad_8bitdo_u2w": {
-      "name": "8BitDo Ultimate 2 Wireless",
-      "usb_vendor_id": "2dc8",
-      "dinput_product_id": "6012",
-      "xinput_product_id": "310b",
-      "receiver_idle_product_id": "6013",
-      "dinput_boot_combo": "B + Home",
-      "udev_rule": "/etc/udev/rules.d/71-8bitdo-u2w.rules"
-    }
-  },
   "network": {
+    "ethernet_pci_id": "10ec:8125",
+    "ethernet_driver": "r8169",
+    "wifi_pci_id": "8086:2725",
+    "wifi_model": "Intel Wi-Fi 6E AX210",
     "wifi_driver": "iwlwifi",
+    "bluetooth_usb_id": "8087:0032",
     "disable_tso_for_driver": "iwlwifi",
     "iwd_disable_roaming_scan": true,
     "tcp_congestion_control": "bbr",

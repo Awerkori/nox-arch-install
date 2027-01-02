@@ -172,7 +172,7 @@ EOF
 chmod 0644 /etc/default/limine
 
 # 4b. Generate unique per-installation Secure Boot keys (never shipped in repo) & install boot/enroll hooks
-if ! sbctl setup --print-state --json 2>/dev/null | grep -q '"installed": true'; then
+if ! grep -q '"installed": true' < <(sbctl setup --print-state --json 2>/dev/null); then
   nox_info "Gerando chaves privadas individuais de Secure Boot (sbctl create-keys)..."
   sbctl create-keys
 fi
