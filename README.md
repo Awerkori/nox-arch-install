@@ -10,8 +10,8 @@
 
 <p align="center">
   <a href="https://github.com/Awerkori/nox-arch-install/actions/workflows/ci.yml"><img src="https://github.com/Awerkori/nox-arch-install/actions/workflows/ci.yml/badge.svg?branch=main" alt="Nox Archinstall CI" /></a>
-  <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.0"><img src="https://img.shields.io/badge/release-v1.2.0%20est%C3%A1vel-7c3aed?style=flat-square" alt="Release v1.2.0" /></a>
-  <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/anterior-v1.1.0%20est%C3%A1vel-4c1d95?style=flat-square" alt="Release estável v1.1.0" /></a>
+  <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.1"><img src="https://img.shields.io/badge/release-v1.2.1%20est%C3%A1vel-7c3aed?style=flat-square" alt="Release v1.2.1" /></a>
+  <a href="https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.0"><img src="https://img.shields.io/badge/anterior-v1.2.0%20est%C3%A1vel-4c1d95?style=flat-square" alt="Release estável v1.2.0" /></a>
   <img src="https://img.shields.io/badge/arch-x86--64--v4%20%C2%B7%20linux--cachyos-5b21b6?style=flat-square" alt="Arquitetura x86-64-v4 e linux-cachyos" />
   <img src="https://img.shields.io/badge/boot-Limine%20%C2%B7%20BLAKE2B%20%C2%B7%20sbctl-a855f7?style=flat-square" alt="Limine BLAKE2B e sbctl" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-AGPL--3.0-1f1635?style=flat-square" alt="Licença AGPL-3.0" /></a>
@@ -37,34 +37,34 @@ Ele parte da **ISO oficial do Arch Linux** (`archinstall 4.5`) e automatiza toda
 
 ---
 
-## O que a `v1.2.0` inclui
+## O que a `v1.2.1` inclui
 
 | Camada | Especificação Técnica |
 |---|---|
-| **Instalador & Sistema Base** | Arch Linux oficial (`en_CA.UTF-8`, `America/Sao_Paulo`, `sudo` via `wheel`, `root` bloqueado) com assistente **TUI Obsidian Purple** corrigido para alto contraste em VT (`--no-tui` em modo texto) |
+| **Instalador & Sistema Base** | Arch Linux oficial (`en_CA.UTF-8`, `America/Sao_Paulo`, `sudo` via `wheel`, `root` bloqueado) com assistente **TUI Obsidian Purple** de alto contraste em VT (`--no-tui` em modo texto), sanitizador monotônico de progresso do `pacman`/`archinstall 4.5` e `_ensure_resume_fstab()` para retomada segura |
 | **Kernel** | **`linux-cachyos` único** por padrão (`x86-64-v4` / `znver4`); infraestrutura preservada para gerenciar manualmente múltiplos kernels no Limine (`nox-kernel-ctl`) e guia de requisitos EAC Linux v2 ([`KERNELS-AND-EAC.md`](docs/KERNELS-AND-EAC.md)) |
-| **Armazenamento & Snapshots** | GPT UEFI (`/boot` 4 GiB FAT32 + Btrfs `zstd`: `@`, `@home`, `@log`, `@pkg`, `@.snapshots`, `@swap` + `zram0`), snapshots PRE/POST automáticos (`Snapper` máx. 2 + consolidação `paru`) e restauração assistida (`Limine` / `limine-snapper-restore`) |
-| **Boot & Segurança** | **Limine** com verificação **BLAKE2B** (`nox-limine-integrity`), chaves individuais via **`sbctl`**, `UMASK 022` isolado no alvo e verificações fail-closed |
-| **Desktop Integrado (`Pollen`)** | **`pollen-git`** homologado no commit `88110a43c013b7ecfbd0af9b19cd27378c9fb0e4` (`1.3.1.r1139.g88110a43c-1`) integrando **Umbriel** (`dwindle`, Samsung `2560x1440@165Hz` + AOC `1920x1080@100Hz` vertical `90°`), **Luciole**, Shell (barra superior e dock transparentes), Greeter, Login, Settings, Polkit, portal XDG e plugins Luau (`nox/mpvpaper`, `nox/launcher-hidden`), com gerenciamento de ciclo de vida e rollback via **`nox-pollen-ctl`** |
-| **Launcher & Aplicativos** | **Firefox Pure**, **Kitty**, **Luciole**, **btop**, **fastfetch**, **ProtonPlus** (`proton-cachyos-slr`), **`discord-game-presence`**, filtro dinâmico **`nox-launcher-filter`** (lista inicial limpa mantendo jogos Steam, apps Android Waydroid, ferramentas OpenJDK/Qt e exceções pessoais pesquisáveis naturalmente sem duplicatas) e atualizações nativas via **`pacman`/`paru`** |
-| **Periféricos & Desempenho** | Regras udev/WirePlumber dedicadas para headset **HAVIT Fuxi H3** (`040b:0897`) e controle **8BitDo Ultimate 2 Wireless** (`2dc8:6012` / `6013`), espelho `cdn77.cachyos.org` preferencial com fallback, compilação AUR adaptativa à RAM (`!lto`/jobs em hosts com `<10 GiB`) e boot em `10.86s` na VM de homologação |
+| **Armazenamento & Snapshots** | GPT UEFI (`/boot` 4 GiB FAT32 + Btrfs `zstd`: `@`, `@home`, `@log`, `@pkg`, `@.snapshots`, `@swap` + `zram0`), snapshots PRE/POST automáticos (`Snapper` máx. 2 + consolidação `paru`) e restauração assistida (`Limine` / `limine-snapper-restore` compatível com `Choice [r/l/c]:`) |
+| **Boot & Segurança** | **Limine** com verificação **BLAKE2B** (`nox-limine-integrity --fast-check`), chaves individuais via **`sbctl`**, `UMASK 022` isolado no alvo e verificações fail-closed |
+| **Desktop Integrado (`Pollen`)** | **`pollen-git`** homologado no commit `bdf3d3a38ce0e934a2dd4437a054a87a18befe7a` (`1.3.1.r1142.gbdf3d3a38-1`) integrando **Umbriel** (`dwindle`, Samsung `2560x1440@165Hz` + AOC `1920x1080@100Hz` vertical `90°`), **Luciole** (`settings.toml`), Shell (barra superior e dock transparentes), **notificações seletivas & OSD minimalista** (`nox-notifications.toml`), Greeter (`user = "pollen-greeter"` + `tmpfiles.d`), Login, Settings, Polkit, portal XDG, plugins Luau (`nox/mpvpaper` com auto-pause, `nox/launcher-hidden`) e **`nox-pollen-ctl`** |
+| **Launcher & Aplicativos** | **Firefox Pure**, **Kitty**, **Luciole**, **btop**, **fastfetch**, **ProtonPlus** (`proton-cachyos-slr`), **`discord-game-presence`**, filtro dinâmico **`nox-launcher-filter`** (corrigindo `md.obsidian.Obsidian.desktop`, `org.zaproxy.ZAP.desktop`, `io.mpv.Mpv.desktop`, Bottles/Wine e duplicata Fluxer, com pesquisa natural sem prefixos e proteção anti-loop) e atualizações nativas via **`pacman`/`paru`** |
+| **Periféricos & Desempenho** | Perfil adaptativo (`hw-detect.sh`), `TCP BBR` + `tcp_slow_start_after_idle=0`, `99-nox-dns.conf`, `vm.dirty_bytes` por faixa de RAM, `user-.slice` OOM protection, `65-nox-io.rules`, `70-nox-input-power.rules`, `80-nox-r8169-eee.rules`, `ananicy-cpp` sem conflito com `scx_lavd`, `nox-gamemode-hook`, regras **HAVIT Fuxi H3** / **8BitDo Ultimate 2 Wireless** e boot **`1.089s` kernel / `1.868s` userspace** (6 GiB / 4 vCPU, **-64.4%** vs `v1.2.0`) |
 
 ---
 
-## Instalação Rápida (`v1.2.0`)
+## Instalação Rápida (`v1.2.1`)
 
 > **AVISO DESTRUTIVO:** O disco escolhido durante a instalação será **formatado integralmente** e **todos os dados existentes serão apagados permanentemente**. Faça backup antes de continuar.
 
-Inicie pela **ISO oficial do Arch Linux** (`archlinux-x86_64.iso` com **`archinstall 4.5`**) em modo UEFI 64 bits, com Secure Boot temporariamente desativado na BIOS e rede ativa (para Wi-Fi via `iwctl`, veja [`docs/INSTALLATION.md`](docs/INSTALLATION.md)), e execute o comando oficial da release **`v1.2.0`**:
+Inicie pela **ISO oficial do Arch Linux** (`archlinux-x86_64.iso` com **`archinstall 4.5`**) em modo UEFI 64 bits, com Secure Boot temporariamente desativado na BIOS e rede ativa (para Wi-Fi via `iwctl`, veja [`docs/INSTALLATION.md`](docs/INSTALLATION.md)), e execute o comando oficial da release **`v1.2.1`**:
 
 ```bash
-curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.2.0/i | sh
+curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-install/v1.2.1/i | sh
 ```
 
 **Segurança e fluxo do instalador:**
-- O iniciador oficial [`i`](i) na tag imutável **`v1.2.0`** baixa e valida por **HTTPS + SHA-256** o assistente [`nox-install.py`](bootstrap/nox-install.py), que por sua vez valida [`user_configuration.json`](user_configuration.json) e o payload `v1.2.0` antes de qualquer ação em disco (cadeia completa em [`manifests/release.json`](manifests/release.json)).
+- O iniciador oficial [`i`](i) na tag imutável **`v1.2.1`** baixa e valida por **HTTPS + SHA-256** o assistente [`nox-install.py`](bootstrap/nox-install.py), que por sua vez valida [`user_configuration.json`](user_configuration.json) e o payload `v1.2.1` antes de qualquer ação em disco (cadeia completa em [`manifests/release.json`](manifests/release.json)).
 - No assistente **TUI Obsidian Purple**, você escolhe **Disco** (com confirmação exata do dispositivo), **Usuário e Senha** (`sudo` automático), **Hostname** (sugestão `Nox-Device-PC`), **Idioma / Teclado / Fuso** e, se desejar, ajusta extras discretos em **Opções Adicionais** (apps opcionais desmarcados por padrão, Btrfs/`@swap` e perfil de hardware) antes do resumo final, com progresso por etapa (`1/13`–`13/13`) e retomada segura (`--resume-chroot`).
-- Prefere o **método manual com hashes explícitos (`sha256sum -c -`)** ou precisa consultar as releases anteriores ([`v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0), [`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2), [`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1), [`v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0))? Veja [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
+- Prefere o **método manual com hashes explícitos (`sha256sum -c -`)** ou precisa consultar as releases anteriores ([`v1.2.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.2.0), [`v1.1.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.1.0), [`v1.0.2`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.2), [`v1.0.1`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.1), [`v1.0.0`](https://github.com/Awerkori/nox-arch-install/releases/tag/v1.0.0))? Veja [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
 
 ---
 
@@ -72,7 +72,7 @@ curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-
 
 | Guia | Assunto |
 |---|---|
-| [`docs/INSTALLATION.md`](docs/INSTALLATION.md) | Guia completo (Wi-Fi `iwctl`, método manual com `sha256sum`, TUI, `nox-pollen-ctl` e hashes `v1.2.0`–`v1.0.0`) |
+| [`docs/INSTALLATION.md`](docs/INSTALLATION.md) | Guia completo (Wi-Fi `iwctl`, método manual com `sha256sum`, TUI, `nox-pollen-ctl` e hashes `v1.2.1`–`v1.0.0`) |
 | [`docs/KERNELS-AND-EAC.md`](docs/KERNELS-AND-EAC.md) | Kernels futuros no Limine (`nox-kernel-ctl`) e requisitos oficiais EAC Linux v2 (`eac-setup`) |
 | [`docs/BOOTLOADER-ROADMAP.md`](docs/BOOTLOADER-ROADMAP.md) | Arquitetura atual **Limine** e análise de viabilidade para GRUB / `systemd-boot` |
 | [`docs/KEYBINDS_MIGRATION.md`](docs/KEYBINDS_MIGRATION.md) | Atalhos do compositor **Umbriel** e IPC **`pollen-msg`** |
@@ -82,9 +82,10 @@ curl --proto '=https' -fsSL https://raw.githubusercontent.com/Awerkori/nox-arch-
 | [`docs/POST_INSTALL_CHECKS.md`](docs/POST_INSTALL_CHECKS.md) | Checklist físico pós-instalação (`RX 9060 XT`, monitores 165/100 Hz, `HDR`/`VRR`, `AX210`, `Fuxi H3`, `8BitDo`) |
 | [`docs/INSTALLED-COMPONENTS.md`](docs/INSTALLED-COMPONENTS.md) | Inventário de pacotes ([`INSTALLED-PACKAGES.tsv`](docs/INSTALLED-PACKAGES.tsv)), serviços, plugins e hooks |
 | [`docs/TOPGRADE-PROTON-INTEGRATION.md`](docs/TOPGRADE-PROTON-INTEGRATION.md) | Remoção do Topgrade e fluxo vigente (`pacman` + `paru` + `nox-pollen-ctl` + `ProtonPlus`) |
-| [`docs/FINAL-AUDIT-REPORT.md`](docs/FINAL-AUDIT-REPORT.md) | Auditoria de engenharia, comparativo `v1.1.0` × `v1.2.0` e homologação em VMs limpas |
+| [`docs/FINAL-AUDIT-REPORT.md`](docs/FINAL-AUDIT-REPORT.md) | Auditoria de engenharia, comparativo `v1.2.0` × `v1.2.1` e homologação em VMs limpas |
 | [`docs/CREDITS-AND-LICENSES.md`](docs/CREDITS-AND-LICENSES.md) | Autoria (`AGPL-3.0`) e créditos dos projetos upstream |
-| [`docs/RELEASE-NOTES-v1.2.0.md`](docs/RELEASE-NOTES-v1.2.0.md) | Notas completas da release `v1.2.0` |
+| [`docs/RELEASE-NOTES-v1.2.1.md`](docs/RELEASE-NOTES-v1.2.1.md) | Notas completas da release `v1.2.1` |
+| [`docs/RELEASE-NOTES-v1.2.0.md`](docs/RELEASE-NOTES-v1.2.0.md) | Notas da release anterior `v1.2.0` |
 | [`docs/RELEASE-NOTES-v1.1.0.md`](docs/RELEASE-NOTES-v1.1.0.md) | Notas da release anterior `v1.1.0` |
 
 ---
